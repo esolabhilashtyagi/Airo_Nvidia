@@ -108,7 +108,7 @@ export function CoachPage() {
       const result = await coachApi.chat(text, conversation?.id);
       setMessage('');
       setCoachStatus(result.ai_status === 'ai_generated'
-        ? 'Response ready.'
+        ? ''
         : 'Your message was saved. A response is temporarily unavailable; you can retry later.');
       setConversation(await coachApi.getConversation(result.conversation_id));
       const history = await coachApi.listConversations();

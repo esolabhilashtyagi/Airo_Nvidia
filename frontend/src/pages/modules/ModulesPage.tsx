@@ -18,6 +18,7 @@ export function ModulesPage() {
   const [broadTopic, setBroadTopic] = useState('');
   const [subtopicCount, setSubtopicCount] = useState(4);
   const [exploringTopic, setExploringTopic] = useState(false);
+  const [newlyGeneratedId, setNewlyGeneratedId] = useState<string | null>(null);
   const [topicError, setTopicError] = useState('');
   const [exploredTopics, setExploredTopics] = useState<TopicExploration[]>(() => {
     try {
@@ -31,8 +32,10 @@ export function ModulesPage() {
   const [completedSubtopics, setCompletedSubtopics] = useState<Record<string, number[]>>({});
   const [activeResTab, setActiveResTab] = useState<Record<string, 'videos' | 'blogs' | 'courses'>>({});
   const requestedModuleId = searchParams.get('moduleId');
-  const selectedTopic = exploredTopics.find((t) => `topic:${t.broad_topic}` === selectedId) ?? exploredTopics[0] ?? null;
-  const selected = selectedTopic ? null : (requestedModuleId ? (modules.find((module) => module.id === requestedModuleId) ?? null) : null);
+  const selectedTopic = exploredTopics.find((t) => `topic:${t.broad_topic}` === selectedId) ?? null;
+  const selected = !selectedTopic
+    ? (modules.find((module) => module.id === (selectedId || requestedModuleId)) ?? modules[0] ?? null)
+    : null;
 
   useEffect(() => {
     try {
@@ -48,7 +51,7 @@ export function ModulesPage() {
     try {
       const [profileRes, modsRes] = await Promise.all([
         candidatesApi.getProfile().catch(() => null),
-        requestedModuleId ? modulesApi.listModules().catch(() => []) : Promise.resolve([]),
+        modulesApi.listModules().catch(() => []),
       ]);
       setModules(modsRes ?? []);
 
@@ -61,9 +64,11 @@ export function ModulesPage() {
 
       if (requestedModuleId && modsRes?.some((m) => m.id === requestedModuleId)) {
         setSelectedId(requestedModuleId);
+      } else if (modsRes && modsRes.length > 0) {
+        setSelectedId(modsRes[0].id);
       } else if (exploredTopics.length > 0) {
         setSelectedId((cur) => cur || `topic:${exploredTopics[0].broad_topic}`);
-      } else if (derived.length > 0) {
+      } else if (derived.length > 0 && typeof modulesApi.exploreTopic === 'function') {
         const autoData = await modulesApi.exploreTopic(derived[0], subtopicCount);
         if (autoData) {
           setExploredTopics([autoData]);
@@ -117,7 +122,10 @@ export function ModulesPage() {
           data,
           ...prev.filter((t) => t.broad_topic.toLowerCase() !== data.broad_topic.toLowerCase()),
         ]);
-        setSelectedId(`topic:${data.broad_topic}`);
+        const genId = `topic:${data.broad_topic}`;
+        setSelectedId(genId);
+        setNewlyGeneratedId(genId);
+        setTimeout(() => setNewlyGeneratedId(null), 2000);
         if (!topicOverride) setBroadTopic('');
       }
     } catch (err) {
@@ -175,10 +183,21 @@ export function ModulesPage() {
           <button
             type="submit"
             disabled={exploringTopic}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:opacity-50"
           >
             <Sparkles className="h-4 w-4" />
-            <span>{exploringTopic ? 'Generating…' : 'Explore topic'}</span>
+            {exploringTopic ? (
+              <span className="inline-flex items-center">
+                Generating
+                <span className="ml-1 inline-flex space-x-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-white animate-bounce [animation-delay:-0.3s]" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-white animate-bounce [animation-delay:-0.15s]" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-white animate-bounce" />
+                </span>
+              </span>
+            ) : (
+              <span>Explore topic</span>
+            )}
           </button>
         </form>
         {profileTopics.length > 0 && (
@@ -210,6 +229,7 @@ export function ModulesPage() {
           <nav aria-label="Available learning modules" className="space-y-2">
             {exploredTopics.map((topic) => {
               const isSelected = selectedTopic?.broad_topic === topic.broad_topic;
+              const isNew = newlyGeneratedId === `topic:${topic.broad_topic}`;
               const doneCount = (completedSubtopics[topic.broad_topic] ?? []).length;
               const pct = topic.subtopics.length ? Math.round((doneCount / topic.subtopics.length) * 100) : 0;
               return (
@@ -217,7 +237,13 @@ export function ModulesPage() {
                   key={`topic:${topic.broad_topic}`}
                   type="button"
                   onClick={() => setSelectedId(`topic:${topic.broad_topic}`)}
-                  className={`w-full rounded-xl border p-4 text-left ${isSelected ? 'border-violet-500 bg-violet-50' : 'border-slate-200 bg-white hover:border-slate-300'}`}
+                  className={`w-full rounded-xl border p-4 text-left transition-all duration-300 ${
+                    isNew
+                      ? 'border-violet-500 bg-violet-50/90 shadow-[0_0_22px_rgba(139,92,246,0.55)] ring-2 ring-violet-400 animate-pulse'
+                      : isSelected
+                      ? 'border-violet-500 bg-violet-50'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
+                  }`}
                 >
                   <span className="block font-semibold text-slate-900">{topic.broad_topic}</span>
                   <span className="mt-1 block text-xs text-slate-600">{topic.ai_generated ? 'AI Topic' : 'Topic'} · {topic.subtopics.length} subtopics</span>

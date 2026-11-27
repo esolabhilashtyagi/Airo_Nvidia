@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, Bell, LogOut, User as UserIcon, Menu } from 'lucide-react';
+import { Search, Bell, LogOut, User as UserIcon, Menu, ChevronDown } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { systemApi } from '../../api/services';
@@ -80,17 +80,18 @@ export const Navbar: React.FC<{ onMenuClick?: () => void }> = ({ onMenuClick }) 
           )}
         </div>
 
-        {/* User Profile Avatar Dropdown */}
+        {/* User Profile Dropdown */}
         <div className="relative">
           <button
             onClick={() => setShowUserMenu(!showUserMenu)}
             aria-label={`Open user menu for ${user?.full_name || 'account'}`}
             aria-expanded={showUserMenu}
-            className="flex items-center gap-2 p-1 rounded-lg hover:bg-slate-100 transition-colors"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-violet-200/90 text-violet-700 hover:bg-violet-50/50 hover:border-violet-300 transition-colors shadow-2xs text-xs font-semibold"
           >
-            <div className="w-8 h-8 rounded-full bg-violet-600 text-white font-semibold flex items-center justify-center text-xs shadow-sm">
-              {user?.full_name ? user.full_name[0].toUpperCase() : 'U'}
-            </div>
+            <span className="truncate max-w-[130px] sm:max-w-[180px]">
+              {user?.full_name || 'Candidate'}
+            </span>
+            <ChevronDown className="w-3.5 h-3.5 text-violet-600 shrink-0" />
           </button>
 
           {showUserMenu && (
