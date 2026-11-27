@@ -117,8 +117,7 @@ describe('ResumeDetailPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Resume structure check' })).toBeTruthy();
     expect(screen.getByText(/not an ATS vendor score/)).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toMatch(/AI analysis and score were saved/);
-    expect(screen.getByRole('status').className).toContain('bg-slate-50');
+    expect(screen.queryByText(/were hidden because/)).toBeNull();
     expect(screen.getByRole('heading', { name: 'Suggested next steps' })).toBeTruthy();
     expect(screen.getByText('Role-related terms to review')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();

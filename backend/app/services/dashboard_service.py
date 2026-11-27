@@ -72,14 +72,23 @@ class DashboardService:
             interview_score=avg_interview_score if mock_interviews_completed > 0 else None,
         )
 
+        # 5. Fetch learning module completion
+        mod_q = select(func.count(CandidateModuleProgress.id), func.avg(CandidateModuleProgress.completion_percentage)).where(
+            CandidateModuleProgress.candidate_profile_id == candidate_profile.id
+        )
+        mod_res = await db.execute(mod_q)
+        mod_count, mod_avg = mod_res.one()
+        modules_count = mod_count or 0
+        avg_completion = round(float(mod_avg or 0.0), 1)
+
         # Cards
         metrics = [
             DashboardMetricCard(
-                title="Interview Readiness",
-                value=f"{readiness_score}%",
-                change_text=f"{readiness_factors['coverage_percent']}% evidence coverage",
-                change_type="positive" if readiness_score >= 70 else "neutral",
-                icon="Award"
+                title="Learning Progress",
+                value=f"{avg_completion}%" if modules_count > 0 else "Explore",
+                change_text=f"{modules_count} module(s) active" if modules_count > 0 else "Browse learning modules",
+                change_type="positive" if modules_count > 0 else "neutral",
+                icon="BookOpen"
             ),
             DashboardMetricCard(
                 title="Resume Score",

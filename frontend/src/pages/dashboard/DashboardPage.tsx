@@ -92,10 +92,11 @@ export const DashboardPage: React.FC = () => {
 
   const getMetricHref = (title: string) => {
     const t = title.toLowerCase();
+    if (t.includes('learning') || t.includes('module')) return '/modules';
     if (t.includes('resume')) return '/resume';
     if (t.includes('test')) return '/testing';
-    if (t.includes('interview') && !t.includes('readiness')) return '/interviews';
-    if (t.includes('readiness')) return '#readiness-calculator';
+    if (t.includes('interview')) return '/interviews';
+    if (t.includes('practice') || t.includes('question')) return '/question-bank';
     return undefined;
   };
 
@@ -125,7 +126,7 @@ export const DashboardPage: React.FC = () => {
                 to="/coach"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-violet-700 px-4 py-2 text-xs font-bold text-white shadow-2xs shadow-violet-900/10 transition-colors hover:bg-violet-800"
               >
-                <Bot className="w-4 h-4" /> Consult Career Coach
+                <Bot className="w-4.5 h-4.5 stroke-[2.5]" /> Consult Career Coach
               </Link>
               <Link
                 to="/testing"
@@ -163,17 +164,31 @@ export const DashboardPage: React.FC = () => {
 
       {/* 4 Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {overview?.metrics?.map((metric, i) => (
-          <MetricCard
-            key={i}
-            title={metric.title}
-            value={metric.value}
-            changeText={metric.change_text}
-            changeType={metric.change_type}
-            iconName={metric.icon}
-            href={getMetricHref(metric.title)}
-          />
-        ))}
+        {overview?.metrics?.map((metric, i) => {
+          const isReadiness = metric.title.toLowerCase().includes('interview readiness');
+          const title = isReadiness ? 'Learning Progress' : metric.title;
+          const value = isReadiness
+            ? (analytics?.module_completion_percentage != null
+              ? `${Math.round(analytics.module_completion_percentage)}%`
+              : 'Explore')
+            : metric.value;
+          const changeText = isReadiness
+            ? 'Active learning modules'
+            : metric.change_text;
+          const iconName = isReadiness ? 'BookOpen' : metric.icon;
+
+          return (
+            <MetricCard
+              key={i}
+              title={title}
+              value={value}
+              changeText={changeText}
+              changeType={metric.change_type}
+              iconName={iconName}
+              href={getMetricHref(title)}
+            />
+          );
+        })}
       </div>
 
       <DeferredDashboardCharts

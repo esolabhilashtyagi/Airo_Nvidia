@@ -1,10 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, Award, CheckCircle2, FileText, Video, ArrowUpRight, type LucideIcon } from 'lucide-react';
+import { Activity, Award, BookOpen, CheckCircle2, FileText, Video, ArrowUpRight, type LucideIcon } from 'lucide-react';
 
 const metricIcons: Record<string, LucideIcon> = {
   Activity,
   Award,
+  BookOpen,
   CheckCircle2,
   FileText,
   Video,
