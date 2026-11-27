@@ -47,15 +47,15 @@ export const MetricCard: React.FC<MetricCardProps> = ({
             {title}
           </span>
           <div className="flex items-center gap-1.5">
-            <div className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
+            <div className={`w-10 h-10 rounded-lg flex items-center justify-center transition-colors ${
               iconName === 'FileText'
-                ? 'bg-slate-100 text-slate-600 group-hover:bg-violet-50 group-hover:text-violet-600'
-                : 'bg-violet-50 text-violet-600 group-hover:bg-violet-100 group-hover:text-violet-700'
+                ? 'bg-slate-100 text-slate-700 group-hover:bg-violet-50 group-hover:text-violet-700'
+                : 'bg-violet-50 text-violet-700 group-hover:bg-violet-100 group-hover:text-violet-800'
             }`}>
-              <IconComponent className="w-4 h-4" />
+              <IconComponent className="w-5 h-5" />
             </div>
             {href && (
-              <ArrowUpRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-violet-600 transition-colors" />
+              <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-violet-700 transition-colors" />
             )}
           </div>
         </div>

@@ -160,7 +160,7 @@ export const DashboardPage: React.FC = () => {
       {/* Explainable Readiness Methodology Section */}
       <div id="readiness-calculator" className="scroll-mt-6 bg-white rounded-xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs">
         <div className="flex items-center gap-2 mb-2.5">
-          <Award className="w-5 h-5 text-violet-600" />
+          <Award className="w-5 h-5 text-violet-700" />
           <h3 className="text-sm font-bold text-slate-900">How your readiness estimate is calculated</h3>
         </div>
         <p className="text-xs text-slate-500 mb-3.5">
@@ -182,40 +182,40 @@ export const DashboardPage: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="p-5 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
           <div>
-            <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center mb-3">
+            <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center mb-3">
               <FileText className="w-5 h-5" />
             </div>
             <h4 className="font-semibold text-slate-900 text-sm">Resume Intelligence</h4>
             <p className="text-xs text-slate-500 mt-1">Upload your resume for structured feedback and role-specific suggestions.</p>
           </div>
-          <Link to="/resume" className="mt-4 text-xs font-bold text-violet-600 hover:text-violet-700 flex items-center gap-1">
-            Open Resume Studio <ArrowRight className="w-3.5 h-3.5" />
+          <Link to="/resume" className="mt-4 text-xs font-bold text-violet-700 hover:text-violet-800 flex items-center gap-1.5">
+            Open Resume Studio <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
         <div className="p-5 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
           <div>
-            <div className="w-9 h-9 rounded-lg bg-violet-50 text-violet-700 flex items-center justify-center mb-3">
+            <div className="w-10 h-10 rounded-lg bg-violet-50 text-violet-700 flex items-center justify-center mb-3">
               <HelpCircle className="w-5 h-5" />
             </div>
             <h4 className="font-semibold text-slate-900 text-sm">Centralized Question Bank</h4>
             <p className="text-xs text-slate-500 mt-1">Browse practice questions by industry, role, and difficulty.</p>
           </div>
-          <Link to="/question-bank" className="mt-4 text-xs font-bold text-violet-700 hover:text-violet-800 flex items-center gap-1">
-            Browse Questions <ArrowRight className="w-3.5 h-3.5" />
+          <Link to="/question-bank" className="mt-4 text-xs font-bold text-violet-700 hover:text-violet-800 flex items-center gap-1.5">
+            Browse Questions <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
         <div className="p-5 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
           <div>
-            <div className="w-9 h-9 rounded-lg bg-violet-50 text-violet-700 flex items-center justify-center mb-3">
+            <div className="w-10 h-10 rounded-lg bg-violet-50 text-violet-700 flex items-center justify-center mb-3">
               <Video className="w-5 h-5" />
             </div>
             <h4 className="font-semibold text-slate-900 text-sm">Mock Interview</h4>
             <p className="text-xs text-slate-500 mt-1">Practice role-focused technical and behavioral interview questions.</p>
           </div>
-          <Link to="/interviews" className="mt-4 text-xs font-bold text-violet-700 hover:text-violet-800 flex items-center gap-1">
-            Launch Simulation <ArrowRight className="w-3.5 h-3.5" />
+          <Link to="/interviews" className="mt-4 text-xs font-bold text-violet-700 hover:text-violet-800 flex items-center gap-1.5">
+            Launch Simulation <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       </div>

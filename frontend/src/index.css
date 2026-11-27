@@ -9,6 +9,11 @@
   body {
     @apply bg-[#faf9ff] text-slate-900 antialiased font-sans selection:bg-violet-500 selection:text-white;
   }
+
+  /* Make all Lucide icons across the website solid, crisp, and defined like the notification icon */
+  svg.lucide {
+    stroke-width: 2.25px;
+  }
 }
 
 /* Custom scrollbars */

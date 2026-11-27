@@ -63,7 +63,7 @@ export const Navbar: React.FC<{ onMenuClick?: () => void }> = ({ onMenuClick }) 
         <div className="relative">
           <button
             onClick={() => void openNotifications()}
-            className="p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 relative transition-colors"
+            className="p-2 rounded-lg text-slate-700 hover:text-slate-900 hover:bg-slate-100 relative transition-colors"
             aria-label="Notifications"
           >
             <Bell className="w-5 h-5" />

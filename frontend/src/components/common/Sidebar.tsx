@@ -75,8 +75,8 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onNavigate?: () => void }
               {({ isActive }) => (
                 <>
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border ${item.name === 'My Resume' ? (isActive ? 'border-white/40 bg-white/15 text-slate-200' : 'border-slate-200 bg-white text-slate-500') : (isActive ? 'border-white/40 bg-white/15' : 'border-violet-200 bg-white')}`}>
-                      <item.icon className="h-[18px] w-[18px] shrink-0" />
+                    <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border ${item.name === 'My Resume' ? (isActive ? 'border-white/40 bg-white/15 text-white' : 'border-slate-200 bg-white text-slate-700') : (isActive ? 'border-white/40 bg-white/15 text-white' : 'border-violet-200 bg-white text-violet-700')}`}>
+                      <item.icon className="h-5 w-5 shrink-0" />
                     </span>
                     <span>{item.name}</span>
                   </div>
