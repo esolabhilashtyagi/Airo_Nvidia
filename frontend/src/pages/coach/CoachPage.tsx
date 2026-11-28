@@ -226,7 +226,7 @@ export function CoachPage() {
       <header className="rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-indigo-50 p-6 text-slate-900 shadow-sm shadow-violet-950/5 sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-800">Career coach</p>
         <h1 className="mt-2 text-3xl font-bold text-slate-950">Build a grounded plan for your next move</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Recommendations use your profile and published learning content. Self-reported skills are kept separate from assessed evidence.</p>
+        <p className="mt-2 max-w-none text-sm leading-6 text-slate-600 sm:whitespace-nowrap xl:whitespace-normal">Recommendations use your profile and published learning content. Self-reported skills are kept separate from assessed evidence.</p>
       </header>
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 

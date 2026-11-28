@@ -93,7 +93,7 @@ export function InterviewPage() {
     <header>
       <p className="text-sm font-semibold text-violet-700">Interview practice</p>
       <h1 className="mt-1 text-3xl font-bold text-slate-900">Mock interview</h1>
-      <p className="mt-2 text-slate-600">Practice role-specific questions, follow-ups, and get structured feedback.</p>
+      <p className="mt-2 text-slate-600 sm:whitespace-nowrap xl:whitespace-normal">Practice role-specific questions, follow-ups, and get structured feedback.</p>
     </header>
     {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
 

@@ -75,7 +75,7 @@ export function ResumeLibraryPage() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-violet-700">Resume intelligence</p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">My resumes</h1>
-          <p className="mt-1 text-sm text-slate-500">Upload a resume to extract its contents and request role-aware feedback.</p>
+          <p className="mt-1 text-sm text-slate-500 sm:whitespace-nowrap xl:whitespace-normal">Upload a resume to extract its contents and request role-aware feedback.</p>
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading} className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-60">

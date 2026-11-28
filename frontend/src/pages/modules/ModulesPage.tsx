@@ -155,7 +155,7 @@ export function ModulesPage() {
       <header>
         <p className="text-sm font-semibold text-violet-700">Learning</p>
         <h1 className="mt-1 text-3xl font-bold text-slate-900">Learning Modules</h1>
-        <p className="mt-2 text-slate-600">Continue published modules or explore any broad topic broken into subtopics with top-viewed videos, blogs, and courses.</p>
+        <p className="mt-2 text-slate-600 sm:whitespace-nowrap xl:whitespace-normal">Continue published modules or explore any broad topic broken into subtopics with top-viewed videos, blogs, and courses.</p>
       </header>
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">

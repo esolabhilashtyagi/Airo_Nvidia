@@ -124,11 +124,8 @@ export const DashboardPage: React.FC = () => {
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Link
                 to="/coach"
-                className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-700 via-violet-700 to-indigo-700 px-4 py-2 text-xs font-semibold text-white shadow-xs shadow-violet-950/15 transition-all duration-200 hover:shadow-md hover:shadow-violet-950/20 hover:brightness-105 active:scale-[0.99]"
+                className="group inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-white/95 px-4 py-2 text-xs font-semibold text-slate-800 shadow-2xs transition-all duration-200 hover:border-violet-300 hover:bg-violet-50/60 active:scale-[0.99]"
               >
-                <span className="flex h-5 w-5 items-center justify-center rounded-md bg-white/20 text-white shadow-2xs transition-transform duration-200 group-hover:scale-105">
-                  <Bot className="w-3.5 h-3.5 stroke-[2.5]" />
-                </span>
                 <span className="tracking-tight">Consult Career Coach</span>
               </Link>
               <Link
