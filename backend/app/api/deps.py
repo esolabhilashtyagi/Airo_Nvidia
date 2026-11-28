@@ -9,7 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.database import get_async_db
 from app.core.security import decode_token
-from app.models.candidate import CandidateProfile
+from app.models.candidate import CandidateProfile, CandidateTargetCompany
 from app.models.system import RefreshTokenSession
 from app.models.user import User, UserRole
 
@@ -124,7 +124,7 @@ async def get_current_candidate_profile(
         .options(
             selectinload(CandidateProfile.education_history),
             selectinload(CandidateProfile.experience_history),
-            selectinload(CandidateProfile.target_companies),
+            selectinload(CandidateProfile.target_companies).selectinload(CandidateTargetCompany.company),
             selectinload(CandidateProfile.industry)
         )
     )

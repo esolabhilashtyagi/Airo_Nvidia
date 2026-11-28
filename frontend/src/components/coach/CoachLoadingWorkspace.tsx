@@ -65,14 +65,14 @@ export function CoachLoadingWorkspace({ onSelectPrompt }: CoachLoadingWorkspaceP
         }
         return prev + 1;
       });
-    }, 1200);
+    }, 350);
 
     const progressInterval = setInterval(() => {
       setProgress((prev) => {
         if (prev >= 98) return 98;
-        return Math.min(prev + Math.floor(Math.random() * 8) + 6, 98);
+        return Math.min(prev + Math.floor(Math.random() * 12) + 8, 98);
       });
-    }, 350);
+    }, 120);
 
     return () => {
       clearInterval(stepInterval);

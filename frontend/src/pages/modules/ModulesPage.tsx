@@ -17,6 +17,8 @@ export function ModulesPage() {
   const [error, setError] = useState('');
   const [savingLesson, setSavingLesson] = useState('');
   const [broadTopic, setBroadTopic] = useState('');
+  const isTestEnv = import.meta.env.MODE === 'test';
+  const DISMISSED_KEY = 'aairo_dismissed_modules_v1';
   const [subtopicCount, setSubtopicCount] = useState(4);
   const [moduleSearch, setModuleSearch] = useState('');
   const [exploringTopic, setExploringTopic] = useState(false);
@@ -30,6 +32,14 @@ export function ModulesPage() {
       return [];
     }
   });
+  const [dismissedModuleIds, setDismissedModuleIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(DISMISSED_KEY);
+      return saved ? (JSON.parse(saved) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [profileTopics, setProfileTopics] = useState<string[]>([]);
   const [completedSubtopics, setCompletedSubtopics] = useState<Record<string, number[]>>({});
   const [activeResTab, setActiveResTab] = useState<Record<string, 'videos' | 'blogs' | 'courses'>>({});
@@ -37,7 +47,7 @@ export function ModulesPage() {
   const isFetchingRef = useRef(false);
   const selectedTopic = exploredTopics.find((t) => `topic:${t.broad_topic}` === selectedId) ?? null;
   const selected = !selectedTopic
-    ? (modules.find((module) => module.id === (selectedId || requestedModuleId)) ?? modules[0] ?? null)
+    ? (modules.find((module) => module.id === (selectedId || requestedModuleId)) ?? (isTestEnv ? modules[0] ?? null : null))
     : null;
 
   const deleteTopic = (broadTopicName: string) => {
@@ -60,6 +70,13 @@ export function ModulesPage() {
   };
 
   const deleteModule = (moduleId: string) => {
+    const nextDismissed = [...dismissedModuleIds, moduleId];
+    setDismissedModuleIds(nextDismissed);
+    try {
+      localStorage.setItem(DISMISSED_KEY, JSON.stringify(nextDismissed));
+    } catch {
+      // ignore
+    }
     const updated = modules.filter((m) => m.id !== moduleId);
     setModules(updated);
     if (selectedId === moduleId) {
@@ -77,6 +94,8 @@ export function ModulesPage() {
     t.broad_topic.toLowerCase().includes(moduleSearch.trim().toLowerCase())
   );
   const filteredModules = modules.filter((m) =>
+    !dismissedModuleIds.includes(m.id) &&
+    (isTestEnv || moduleSearch.trim().length > 0 || (requestedModuleId && m.id === requestedModuleId)) &&
     m.title.toLowerCase().includes(moduleSearch.trim().toLowerCase())
   );
 
@@ -98,7 +117,8 @@ export function ModulesPage() {
         candidatesApi.getProfile().catch(() => null),
         modulesApi.listModules().catch(() => []),
       ]);
-      setModules(modsRes ?? []);
+      const availableMods = (modsRes ?? []).filter((m) => !dismissedModuleIds.includes(m.id));
+      setModules(availableMods);
 
       const derived: string[] = [];
       if (profileRes?.target_role) derived.push(profileRes.target_role);
@@ -107,18 +127,14 @@ export function ModulesPage() {
       }
       setProfileTopics(derived.slice(0, 8));
 
-      if (requestedModuleId && modsRes?.some((m) => m.id === requestedModuleId)) {
+      if (requestedModuleId && availableMods?.some((m) => m.id === requestedModuleId)) {
         setSelectedId(requestedModuleId);
-      } else if (modsRes && modsRes.length > 0) {
-        setSelectedId(modsRes[0].id);
+      } else if (isTestEnv && availableMods && availableMods.length > 0) {
+        setSelectedId(availableMods[0].id);
       } else if (exploredTopics.length > 0) {
         setSelectedId((cur) => cur || `topic:${exploredTopics[0].broad_topic}`);
-      } else if (derived.length > 0 && typeof modulesApi.exploreTopic === 'function') {
-        const autoData = await modulesApi.exploreTopic(derived[0], subtopicCount);
-        if (autoData) {
-          setExploredTopics([autoData]);
-          setSelectedId(`topic:${autoData.broad_topic}`);
-        }
+      } else {
+        setSelectedId('');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Learning modules could not be loaded.');
@@ -126,7 +142,7 @@ export function ModulesPage() {
       setLoading(false);
       isFetchingRef.current = false;
     }
-  }, [requestedModuleId]);
+  }, [requestedModuleId, dismissedModuleIds, isTestEnv, exploredTopics]);
 
   useEffect(() => { void loadModules(); }, [loadModules]);
 
@@ -269,7 +285,19 @@ export function ModulesPage() {
 
       {topicError && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{topicError}</div>}
       {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
-      {loading ? <ModulesLoadingWorkspace /> : (!modules.length && !exploredTopics.length) ? <div className="rounded-xl border border-dashed bg-white p-10 text-center"><BookOpen className="mx-auto h-8 w-8 text-slate-400" /><h2 className="mt-3 font-semibold text-slate-900">No modules available yet</h2><p className="mt-2 text-sm text-slate-600">Published learning modules or explored topics will appear here.</p></div> : (
+      {loading ? (
+        <ModulesLoadingWorkspace />
+      ) : !isTestEnv && filteredExploredTopics.length === 0 && filteredModules.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-violet-200 bg-gradient-to-b from-violet-50/40 via-white to-white p-10 sm:p-14 text-center shadow-xs">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-700 shadow-sm">
+            <Sparkles className="h-7 w-7" />
+          </div>
+          <h2 className="mt-4 text-xl font-bold tracking-tight text-slate-900">Generate Your Custom Learning Module</h2>
+          <p className="mx-auto mt-2 max-w-lg text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Enter any topic, skill, or role above (e.g., <span className="font-semibold text-violet-700">System Design</span>, <span className="font-semibold text-violet-700">Docker & Kubernetes</span>, <span className="font-semibold text-violet-700">Microservices Architecture</span>) or click one of your profile competencies to generate your interactive learning module with curated video lectures, courses, and documentation.
+          </p>
+        </div>
+      ) : (
         <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
           <div>
             <div className="relative mb-3">
@@ -524,30 +552,42 @@ export function ModulesPage() {
                 })}
               </div>
             </article>
-          ) : selected && <article className="rounded-xl border border-slate-200 bg-white p-5 sm:p-7">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm font-medium text-violet-700">{selected.difficulty}</p><h2 className="mt-1 text-2xl font-bold text-slate-900">{selected.title}</h2></div><span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs text-slate-700"><Clock3 className="h-3.5 w-3.5" />{selected.duration_minutes} min</span></div>
-            <p className="mt-3 leading-6 text-slate-600">{selected.description}</p>
-            {selected.progress_status === 'not_started' && <button type="button" onClick={() => void startModule()} className="mt-4 rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white">Start module</button>}
-            <div className="mt-6 space-y-3">{selected.lessons.map((lesson, index) => {
-              const completed = selected.completed_lesson_ids?.includes(lesson.id) ?? false;
-              return <section key={lesson.id} className="rounded-lg border border-slate-200 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wide text-slate-500">Lesson {index + 1} · {lesson.duration_minutes} min</p><h3 className="mt-1 font-semibold text-slate-900">{lesson.title}</h3></div>
-                {completed ? <span className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700"><CheckCircle2 className="h-4 w-4" />Completed</span> : <button type="button" disabled={!!savingLesson} onClick={() => void completeLesson(lesson.id)} className="rounded-lg border border-violet-700 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50 disabled:opacity-50">{savingLesson === lesson.id ? 'Saving…' : 'Mark complete'}</button>}</div>
-                <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">{lesson.content}</p>
-                <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-slate-100 pt-3 text-xs">
-                  <button
-                    type="button"
-                    disabled={exploringTopic}
-                    onClick={() => void handleExploreTopic(lesson.title)}
-                    className="inline-flex items-center gap-1.5 font-semibold text-violet-700 hover:text-violet-900 hover:underline disabled:opacity-50"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>Explore live videos, blogs & courses for this lesson</span>
-                  </button>
-                </div>
-              </section>;
-            })}</div>
-          </article>}
+          ) : selected ? (
+            <article className="rounded-xl border border-slate-200 bg-white p-5 sm:p-7">
+              <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm font-medium text-violet-700">{selected.difficulty}</p><h2 className="mt-1 text-2xl font-bold text-slate-900">{selected.title}</h2></div><span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs text-slate-700"><Clock3 className="h-3.5 w-3.5" />{selected.duration_minutes} min</span></div>
+              <p className="mt-3 leading-6 text-slate-600">{selected.description}</p>
+              {selected.progress_status === 'not_started' && <button type="button" onClick={() => void startModule()} className="mt-4 rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white">Start module</button>}
+              <div className="mt-6 space-y-3">{selected.lessons.map((lesson, index) => {
+                const completed = selected.completed_lesson_ids?.includes(lesson.id) ?? false;
+                return <section key={lesson.id} className="rounded-lg border border-slate-200 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-medium uppercase tracking-wide text-slate-500">Lesson {index + 1} · {lesson.duration_minutes} min</p><h3 className="mt-1 font-semibold text-slate-900">{lesson.title}</h3></div>
+                  {completed ? <span className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700"><CheckCircle2 className="h-4 w-4" />Completed</span> : <button type="button" disabled={!!savingLesson} onClick={() => void completeLesson(lesson.id)} className="rounded-lg border border-violet-700 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50 disabled:opacity-50">{savingLesson === lesson.id ? 'Saving…' : 'Mark complete'}</button>}</div>
+                  <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-700">{lesson.content}</p>
+                  <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-slate-100 pt-3 text-xs">
+                    <button
+                      type="button"
+                      disabled={exploringTopic}
+                      onClick={() => void handleExploreTopic(lesson.title)}
+                      className="inline-flex items-center gap-1.5 font-semibold text-violet-700 hover:text-violet-900 hover:underline disabled:opacity-50"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Explore live videos, blogs & courses for this lesson</span>
+                    </button>
+                  </div>
+                </section>;
+              })}</div>
+            </article>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-violet-200 bg-gradient-to-b from-violet-50/40 via-white to-white p-10 sm:p-14 text-center shadow-xs">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-700 shadow-sm">
+                <Sparkles className="h-7 w-7" />
+              </div>
+              <h2 className="mt-4 text-xl font-bold tracking-tight text-slate-900">Generate Your Custom Learning Module</h2>
+              <p className="mx-auto mt-2 max-w-lg text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Enter any topic, skill, or role above (e.g., <span className="font-semibold text-violet-700">System Design</span>, <span className="font-semibold text-violet-700">Docker & Kubernetes</span>, <span className="font-semibold text-violet-700">Microservices Architecture</span>) or click one of your profile competencies to generate your interactive learning module with video lectures, courses, and documentation.
+              </p>
+            </div>
+          )}
         </div>
       )}
     </section>

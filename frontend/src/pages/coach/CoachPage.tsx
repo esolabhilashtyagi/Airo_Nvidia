@@ -106,13 +106,26 @@ function CoachMessageText({ text }: { text: string }) {
   );
 }
 
+const COACH_CACHE_KEY = 'aairo_coach_workspace_cache_v1';
+
 export function CoachPage() {
-  const [skillGap, setSkillGap] = useState<SkillGap | null>(null);
-  const [roadmap, setRoadmap] = useState<Roadmap | null>(null);
-  const [conversations, setConversations] = useState<Awaited<ReturnType<typeof coachApi.listConversations>>>([]);
-  const [conversation, setConversation] = useState<Conversation | null>(null);
+  const cachedData = (() => {
+    try {
+      const item = sessionStorage.getItem(COACH_CACHE_KEY);
+      return item ? JSON.parse(item) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const [skillGap, setSkillGap] = useState<SkillGap | null>(cachedData?.skillGap || null);
+  const [roadmap, setRoadmap] = useState<Roadmap | null>(cachedData?.roadmap || null);
+  const [conversations, setConversations] = useState<Awaited<ReturnType<typeof coachApi.listConversations>>>(
+    cachedData?.conversations || []
+  );
+  const [conversation, setConversation] = useState<Conversation | null>(cachedData?.conversation || null);
   const [message, setMessage] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cachedData);
   const [sending, setSending] = useState(false);
   const [isBuildingRoadmap, setIsBuildingRoadmap] = useState(false);
   const [error, setError] = useState('');
@@ -131,10 +144,30 @@ export function CoachPage() {
       setSkillGap(gaps);
       setRoadmap(activeRoadmap);
       setConversations(history || []);
-      if (history && history[0]) setConversation(await coachApi.getConversation(history[0].id));
-      else setConversation(null);
+      let activeConv: Conversation | null = null;
+      if (history && history[0]) {
+        activeConv = await coachApi.getConversation(history[0].id);
+        setConversation(activeConv);
+      } else {
+        setConversation(null);
+      }
+      try {
+        sessionStorage.setItem(
+          COACH_CACHE_KEY,
+          JSON.stringify({
+            skillGap: gaps,
+            roadmap: activeRoadmap,
+            conversations: history || [],
+            conversation: activeConv,
+          })
+        );
+      } catch {
+        // ignore cache write error
+      }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Coach data could not be loaded.');
+      if (!cachedData) {
+        setError(caught instanceof Error ? caught.message : 'Coach data could not be loaded.');
+      }
     } finally {
       setLoading(false);
       isFetchingRef.current = false;

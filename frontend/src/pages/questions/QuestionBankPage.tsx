@@ -1,5 +1,5 @@
 import { RequiredLabel } from '../../components/common/RequiredMark';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Bookmark, Search, ArrowRight, AlertCircle, Sparkles, Globe, Download, CheckCircle, ExternalLink, Code2, Copy, Check, X } from 'lucide-react';
 import { apiClient } from '../../api/client';
@@ -128,6 +128,13 @@ export function QuestionBankPage() {
 
   const [entityMode, setEntityMode] = useState<'company' | 'startup'>('company');
   const [flowStep, setFlowStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const questionsSectionRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if ((companyQuestions.length > 0 || synthesizedRoundQs.length > 0) && !companyLoading) {
+      questionsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [companyQuestions.length, synthesizedRoundQs.length, companyLoading]);
 
   const effectiveRole = targetRole === 'custom' ? customRoleInput.trim() || 'Software Engineer' : targetRole;
   const isStartupOrUnindexed =
@@ -1379,181 +1386,179 @@ export function QuestionBankPage() {
             </div>
           )}
 
-          {/* Main Content Grid: Questions + Interactive Practice Pane */}
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)]">
-            {/* Question Cards List */}
-            <div>
-              {companyLoading ? (
-                <div className="rounded-2xl border bg-white p-10 text-center text-slate-600 shadow-2xs">
-                  <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-violet-700 border-t-transparent"></div>
-                  <p className="mt-2 text-sm font-medium">Loading authentic interview questions for {selectedCompany}…</p>
-                </div>
-              ) : (synthesizedRoundQs.length > 0 || companyQuestions.length > 0) ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {(synthesizedRoundQs.length > 0 ? synthesizedRoundQs : companyQuestions).map((q: any) => {
-                    const isSelected = selectedCompanyQ?.question_text === q.question_text || selectedCompanyQ?.id === q.id;
-                    return (
-                      <article
-                        key={q.id || q.question_text}
-                        onClick={() => openCompanyQuestion(q)}
-                        className={`group cursor-pointer rounded-2xl border p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 ${
-                          isSelected
-                            ? 'border-violet-600 bg-violet-50/60 ring-2 ring-violet-500/25 shadow-xs'
-                            : 'border-slate-200/90 bg-white hover:border-violet-300 shadow-2xs'
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="inline-block rounded-md bg-violet-100/80 px-2.5 py-0.5 text-[11px] font-bold text-violet-800">
-                                {q.company_name || q.company || selectedCompany}
-                              </span>
-                              <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-                                {q.interview_round || `Round ${q.round_number || 1}`}
-                              </span>
-                              <span
-                                className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                                  (q.difficulty || '').toLowerCase() === 'hard'
-                                    ? 'bg-rose-50 text-rose-700'
-                                    : (q.difficulty || '').toLowerCase() === 'medium'
-                                      ? 'bg-amber-50 text-amber-700'
-                                      : 'bg-emerald-50 text-emerald-700'
-                                }`}
-                              >
-                                {q.difficulty || 'Medium'}
+          {/* Main Content Grid: Questions + Interactive Practice Pane (Only visible when company selected or questions loaded) */}
+          {Boolean(selectedCompany || companyLoading || companyQuestions.length > 0 || synthesizedRoundQs.length > 0) && (
+            <div ref={questionsSectionRef} className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)] pt-2">
+              {/* Question Cards List */}
+              <div>
+                {companyLoading ? (
+                  <div className="rounded-2xl border bg-white p-10 text-center text-slate-600 shadow-2xs">
+                    <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-violet-700 border-t-transparent"></div>
+                    <p className="mt-2 text-sm font-medium">Loading authentic interview questions for {selectedCompany}…</p>
+                  </div>
+                ) : (synthesizedRoundQs.length > 0 || companyQuestions.length > 0) ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {(synthesizedRoundQs.length > 0 ? synthesizedRoundQs : companyQuestions).map((q: any) => {
+                      const isSelected = selectedCompanyQ?.question_text === q.question_text || selectedCompanyQ?.id === q.id;
+                      return (
+                        <article
+                          key={q.id || q.question_text}
+                          onClick={() => openCompanyQuestion(q)}
+                          className={`group cursor-pointer rounded-2xl border p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 ${
+                            isSelected
+                              ? 'border-violet-600 bg-violet-50/60 ring-2 ring-violet-500/25 shadow-xs'
+                              : 'border-slate-200/90 bg-white hover:border-violet-300 shadow-2xs'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="inline-block rounded-md bg-violet-100/80 px-2.5 py-0.5 text-[11px] font-bold text-violet-800">
+                                  {q.company_name || q.company || selectedCompany}
+                                </span>
+                                <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                                  {q.interview_round || `Round ${q.round_number || 1}`}
+                                </span>
+                                <span
+                                  className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                                    (q.difficulty || '').toLowerCase() === 'hard'
+                                      ? 'bg-rose-50 text-rose-700'
+                                      : (q.difficulty || '').toLowerCase() === 'medium'
+                                        ? 'bg-amber-50 text-amber-700'
+                                        : 'bg-emerald-50 text-emerald-700'
+                                  }`}
+                                >
+                                  {q.difficulty || 'Medium'}
+                                </span>
+                              </div>
+                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 shrink-0">
+                                ✓ Verified
                               </span>
                             </div>
-                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 shrink-0">
-                              ✓ Verified
+
+                            <h3 className="mt-3 text-sm font-semibold leading-snug text-slate-900 group-hover:text-violet-900 transition-colors line-clamp-3">
+                              {q.question_text}
+                            </h3>
+
+                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+                              {q.category && <span className="rounded bg-slate-100 px-2 py-0.5 font-medium">{q.category}</span>}
+                              {(q.job_role || q.role) && <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-500">{q.job_role || q.role}</span>}
+                            </div>
+                          </div>
+
+                          <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 group-hover:text-violet-800">
+                              <span>{isSelected ? 'Currently practicing' : 'Practice this question'}</span>
+                              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                             </span>
+                            {q.source_platform && (
+                              <span className="text-[10px] text-slate-400 truncate max-w-[110px]">{q.source_platform}</span>
+                            )}
                           </div>
-
-                          <h3 className="mt-3 text-sm font-semibold leading-snug text-slate-900 group-hover:text-violet-900 transition-colors line-clamp-3">
-                            {q.question_text}
-                          </h3>
-
-                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
-                            {q.category && <span className="rounded bg-slate-100 px-2 py-0.5 font-medium">{q.category}</span>}
-                            {(q.job_role || q.role) && <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-500">{q.job_role || q.role}</span>}
-                          </div>
-                        </div>
-
-                        <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 group-hover:text-violet-800">
-                            <span>{isSelected ? 'Currently practicing' : 'Practice this question'}</span>
-                            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                          </span>
-                          {q.source_platform && (
-                            <span className="text-[10px] text-slate-400 truncate max-w-[110px]">{q.source_platform}</span>
-                          )}
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-600 shadow-2xs">
-                  <p className="font-bold text-slate-800 text-base">
-                    {!selectedCompany ? 'Choose a company or startup above' : 'No questions found'}
-                  </p>
-                  <p className="mt-1 text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-                    {!selectedCompany
-                      ? 'Pick a company or startup from suggestions above to explore real questions.'
-                      : `Try broadening your round or difficulty filters for ${selectedCompany}.`}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Interactive Practice Side Pane */}
-            <aside className="h-fit rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-6">
-              {selectedCompanyQ ? (
-                <>
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div>
-                      <span className="rounded-md bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800">
-                        {selectedCompanyQ.company_name}
-                      </span>
-                      <span className="ml-2 text-xs font-semibold text-slate-500">{selectedCompanyQ.interview_round}</span>
-                    </div>
-                    <span className="text-xs font-semibold uppercase text-violet-700">{selectedCompanyQ.difficulty}</span>
+                        </article>
+                      );
+                    })}
                   </div>
+                ) : (
+                  <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-slate-500 shadow-2xs">
+                    <p className="font-semibold text-slate-800 text-sm">No questions found</p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Try broadening your round or difficulty filters for {selectedCompany}.
+                    </p>
+                  </div>
+                )}
+              </div>
 
-                  <h2 className="mt-3 text-lg font-bold text-slate-900">Practice Interview Problem</h2>
-                  <p className="mt-2 text-sm leading-6 text-slate-700">{selectedCompanyQ.question_text}</p>
-
-                  <label htmlFor="company-answer" className="mt-4 block text-sm font-medium text-slate-800">
-                    <RequiredLabel>Your solution approach & code</RequiredLabel>
-                  </label>
-                  <textarea
-                    id="company-answer"
-                    value={companyAnswer}
-                    onChange={(e) => setCompanyAnswer(e.target.value)}
-                    rows={7}
-                    disabled={evaluatingCompany || !!companyResult}
-                    className="mt-2 w-full rounded-lg border p-3 font-mono text-xs focus:border-violet-500 focus:outline-none"
-                    placeholder="1. Clarify constraints & edge cases...&#10;2. Outline algorithm & data structure...&#10;3. State Big-O time and space complexity...&#10;4. Provide implementation code..."
-                  />
-
-                  {!companyResult && (
-                    <button
-                      type="button"
-                      onClick={() => void submitCompanyAnswer()}
-                      disabled={evaluatingCompany || companyAnswer.trim().length < 5}
-                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-800 disabled:opacity-50"
-                    >
-                      {evaluatingCompany ? (
-                        <>
-                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
-                          <span>Evaluating against {selectedCompanyQ.company_name} rubric…</span>
-                        </>
-                      ) : (
-                        <span>Evaluate Solution</span>
-                      )}
-                    </button>
-                  )}
-
-                  {companyResult && (
-                    <div role="status" className="mt-4 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
-                      <div className="flex items-center justify-between">
-                        <span
-                          className={`rounded-md px-2.5 py-1 text-xs font-bold ${companyResult.is_correct ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                            }`}
-                        >
-                          {companyResult.is_correct ? 'Meets Standards' : 'Needs Optimization'} · {companyResult.score_percentage}%
-                        </span>
-                        <span className="text-xs text-slate-500">Benchmark Assessment</span>
-                      </div>
-                      <p className="text-slate-800 font-medium">{companyResult.feedback}</p>
+              {/* Interactive Practice Side Pane */}
+              <aside className="h-fit rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-6">
+                {selectedCompanyQ ? (
+                  <>
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <div>
-                        <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Expected Key Elements</p>
-                        <p className="mt-1 rounded bg-white p-2.5 text-xs text-slate-700 border border-slate-200">
-                          {companyResult.expected_answer}
-                        </p>
+                        <span className="rounded-md bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800">
+                          {selectedCompanyQ.company_name}
+                        </span>
+                        <span className="ml-2 text-xs font-semibold text-slate-500">{selectedCompanyQ.interview_round}</span>
                       </div>
+                      <span className="text-xs font-semibold uppercase text-violet-700">{selectedCompanyQ.difficulty}</span>
+                    </div>
+
+                    <h2 className="mt-3 text-lg font-bold text-slate-900">Practice Interview Problem</h2>
+                    <p className="mt-2 text-sm leading-6 text-slate-700">{selectedCompanyQ.question_text}</p>
+
+                    <label htmlFor="company-answer" className="mt-4 block text-sm font-medium text-slate-800">
+                      <RequiredLabel>Your solution approach & code</RequiredLabel>
+                    </label>
+                    <textarea
+                      id="company-answer"
+                      value={companyAnswer}
+                      onChange={(e) => setCompanyAnswer(e.target.value)}
+                      rows={7}
+                      disabled={evaluatingCompany || !!companyResult}
+                      className="mt-2 w-full rounded-lg border p-3 font-mono text-xs focus:border-violet-500 focus:outline-none"
+                      placeholder="1. Clarify constraints & edge cases...&#10;2. Outline algorithm & data structure...&#10;3. State Big-O time and space complexity...&#10;4. Provide implementation code..."
+                    />
+
+                    {!companyResult && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setCompanyResult(null);
-                          setCompanyAnswer('');
-                        }}
-                        className="text-xs font-semibold text-violet-700 hover:text-violet-800"
+                        onClick={() => void submitCompanyAnswer()}
+                        disabled={evaluatingCompany || companyAnswer.trim().length < 5}
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-800 disabled:opacity-50"
                       >
-                        Try another solution →
+                        {evaluatingCompany ? (
+                          <>
+                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+                            <span>Evaluating against {selectedCompanyQ.company_name} rubric…</span>
+                          </>
+                        ) : (
+                          <span>Evaluate Solution</span>
+                        )}
                       </button>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <div className="py-12 text-center">
-                  <h3 className="font-semibold text-slate-900">Select an Interview Question</h3>
-                  <p className="mt-2 text-sm text-slate-500">
-                    Click "Practice this question" on any {selectedCompany} problem to submit your solution and receive instant rubric feedback.
-                  </p>
-                </div>
-              )}
-            </aside>
-          </div>
+                    )}
+
+                    {companyResult && (
+                      <div role="status" className="mt-4 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+                        <div className="flex items-center justify-between">
+                          <span
+                            className={`rounded-md px-2.5 py-1 text-xs font-bold ${companyResult.is_correct ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                              }`}
+                          >
+                            {companyResult.is_correct ? 'Meets Standards' : 'Needs Optimization'} · {companyResult.score_percentage}%
+                          </span>
+                          <span className="text-xs text-slate-500">Benchmark Assessment</span>
+                        </div>
+                        <p className="text-slate-800 font-medium">{companyResult.feedback}</p>
+                        <div>
+                          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Expected Key Elements</p>
+                          <p className="mt-1 rounded bg-white p-2.5 text-xs text-slate-700 border border-slate-200">
+                            {companyResult.expected_answer}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCompanyResult(null);
+                            setCompanyAnswer('');
+                          }}
+                          className="text-xs font-semibold text-violet-700 hover:text-violet-800"
+                        >
+                          Try another solution →
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="py-8 text-center text-slate-500">
+                    <p className="text-sm font-semibold text-slate-800">Select any question to practice</p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Click "Practice this question" on any problem to submit your solution and receive instant evaluation.
+                    </p>
+                  </div>
+                )}
+              </aside>
+            </div>
+          )}
         </div>
       )}
 

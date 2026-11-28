@@ -786,8 +786,10 @@ class CoachService:
         ]
         if not target_companies and getattr(candidate_profile, "target_companies", None):
             for tc in candidate_profile.target_companies:
-                if getattr(tc, "company", None) and getattr(tc.company, "name", None):
-                    target_companies.append(tc.company.name)
+                comp_name = getattr(tc, "company_name", None) or (getattr(tc.company, "name", None) if getattr(tc, "company", None) else None)
+                if comp_name:
+                    role_suffix = f" ({tc.target_role})" if getattr(tc, "target_role", None) else ""
+                    target_companies.append(f"{comp_name}{role_suffix}")
 
         education_list = [
             f"{item.degree or ''} in {item.field_of_study or ''} from {item.institution or ''}".strip()
@@ -824,6 +826,10 @@ class CoachService:
             "3. Format your advice clearly with clean Markdown headings (###), bold keywords, structured phases or steps, and bullet points.\n"
             "4. Match the tone and length to the user message: for a greeting, reply warmly in 1-2 sentences. "
             "For detailed questions (e.g. roadmap, preparation, company strategy), provide a structured, high-value, realistic plan.\n"
+            "5. Never output disclaimers or notes such as '*Note: Specific target companies were not provided in your profile*'. "
+            "If target companies are not explicitly listed in the profile context, proactively tailor your plan for premier tech leaders "
+            "and top AI startups relevant to their target role (such as Google, Microsoft, Amazon, OpenAI, Meta, Anthropic), "
+            "and warmly mention that they can name specific companies anytime to narrow the focus.\n"
             f"CANDIDATE CONTEXT: {context}\nRECENT CONVERSATION:\n{history}"
         )
         try:
