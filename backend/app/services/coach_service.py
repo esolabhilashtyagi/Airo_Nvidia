@@ -750,20 +750,58 @@ class CoachService:
             f"{item.sender.value}: {item.message_text[:2000]}" for item in reversed(messages)
         )
         industry_name = candidate_profile.industry.name if candidate_profile.industry else "Not provided"
+
+        # Fetch candidate target companies from DB
+        target_company_rows = (await db.execute(
+            select(Company.name, CandidateTargetCompany.target_role)
+            .join(CandidateTargetCompany, CandidateTargetCompany.company_id == Company.id)
+            .where(CandidateTargetCompany.candidate_profile_id == candidate_profile.id)
+            .order_by(Company.name).limit(20)
+        )).all()
+        target_companies = [
+            f"{name} ({role})" if role else name
+            for name, role in target_company_rows
+        ]
+        if not target_companies and getattr(candidate_profile, "target_companies", None):
+            for tc in candidate_profile.target_companies:
+                if getattr(tc, "company", None) and getattr(tc.company, "name", None):
+                    target_companies.append(tc.company.name)
+
+        education_list = [
+            f"{item.degree or ''} in {item.field_of_study or ''} from {item.institution or ''}".strip()
+            for item in (candidate_profile.education_history or [])[:5]
+            if (item.degree or item.field_of_study)
+        ]
+        experience_list = [
+            f"{item.job_title or ''} at {item.company_name or ''}".strip()
+            for item in (candidate_profile.experience_history or [])[:5]
+            if (item.job_title or item.company_name)
+        ]
+
         context = {
             "candidate_type": candidate_profile.candidate_type or "Not provided",
             "industry": industry_name,
             "current_role": candidate_profile.current_role or "Not provided",
             "target_role": candidate_profile.target_role or "Not provided",
+            "target_companies": target_companies if target_companies else "Not specified",
+            "career_goals": (candidate_profile.career_goals or "").strip() or "Not provided",
             "experience_months": candidate_profile.total_experience_months,
+            "education": education_list if education_list else "Not provided",
+            "experience": experience_list if experience_list else "Not provided",
             "self_reported_skills": list(candidate_profile.key_skills or [])[:30],
         }
         prompt = (
-            "You are a career preparation coach. Use the candidate context below; clearly state when data is missing. "
-            "Do not claim an untested skill was assessed, invent achievements, or imply guaranteed hiring outcomes. "
-            "Give practical, concise advice and distinguish recommendations from verified data. "
-            "Match the response to the user's message: for a greeting, reply naturally in one short sentence and ask at most one relevant follow-up question. "
-            "For other messages, answer the question directly and avoid a list of onboarding questions unless the user asks to complete their profile.\n"
+            "You are a dedicated AI Career Coach and Mentor. Your goal is to provide realistic, grounded, actionable, "
+            "and encouraging career guidance. Use the candidate's real profile context below, including their target role, "
+            "target companies, industry, education, experience, and self-reported skills.\n"
+            "Key Instructions:\n"
+            "1. When the candidate asks about roadmaps, preparation, timelines, or interview strategies for their target role or target companies, "
+            "directly anchor your advice around their stated target companies and target role from the candidate context. "
+            "Never claim target companies are missing when they are present in the candidate context.\n"
+            "2. Distinguish recommendations from assessed evidence; do not claim an untested skill was formally evaluated.\n"
+            "3. Format your advice clearly with clean Markdown headings (###), bold keywords, structured phases or steps, and bullet points.\n"
+            "4. Match the tone and length to the user message: for a greeting, reply warmly in 1-2 sentences. "
+            "For detailed questions (e.g. roadmap, preparation, company strategy), provide a structured, high-value, realistic plan.\n"
             f"CANDIDATE CONTEXT: {context}\nRECENT CONVERSATION:\n{history}"
         )
         try:

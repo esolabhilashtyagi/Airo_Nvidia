@@ -10,9 +10,19 @@ type SkillGap = Awaited<ReturnType<typeof coachApi.getSkillGap>>;
 type Conversation = Awaited<ReturnType<typeof coachApi.getConversation>>;
 
 function formatInline(text: string) {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, index) => part.startsWith('**') && part.endsWith('**')
-    ? <strong key={index} className="font-semibold">{part.slice(2, -2)}</strong>
-    : part);
+  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
+  return tokens.map((part, index) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={index} className="font-semibold text-slate-900">{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return <code key={index} className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-mono text-violet-800">{part.slice(1, -1)}</code>;
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return <em key={index} className="italic text-slate-600">{part.slice(1, -1)}</em>;
+    }
+    return part;
+  });
 }
 
 function CoachMessageText({ text }: { text: string }) {
@@ -20,23 +30,80 @@ function CoachMessageText({ text }: { text: string }) {
     .replace(/\r/g, '')
     .replace(/\s+\*\s+(?=\*\*)/g, ' ')
     .replace(/\s+(?=\d+\.\s+\*\*)/g, '\n');
-  const lines = normalized.split(/\n+/).map((line) => line.trim()).filter(Boolean);
-  const blocks: Array<{ type: 'paragraph' | 'ordered' | 'unordered'; lines: string[] }> = [];
-  for (const line of lines) {
+  const rawLines = normalized.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  const blocks: Array<{ type: 'paragraph' | 'ordered' | 'unordered' | 'divider' | 'callout' | 'phase'; lines: string[] }> = [];
+
+  for (const line of rawLines) {
+    if (line === '---' || line === '***' || line === '___') {
+      blocks.push({ type: 'divider', lines: [] });
+      continue;
+    }
+    if (/^\*?(?:Note|Notice|Important):/i.test(line)) {
+      blocks.push({ type: 'callout', lines: [line.replace(/^\*|\*$/g, '')] });
+      continue;
+    }
+    if (/^(?:Phase\s+\d+|Milestone\s+\d+|Step\s+\d+):/i.test(line)) {
+      blocks.push({ type: 'phase', lines: [line] });
+      continue;
+    }
     const ordered = /^\d+\.\s+/.test(line);
     const unordered = /^[-*•]\s+/.test(line);
     const type = ordered ? 'ordered' : unordered ? 'unordered' : 'paragraph';
     const previous = blocks.at(-1);
-    if (previous?.type === type && type !== 'paragraph') previous.lines.push(line.replace(/^(?:\d+\.|[-*•])\s+/, ''));
-    else blocks.push({ type, lines: [line.replace(/^(?:\d+\.|[-*•])\s+/, '')] });
+    if (previous?.type === type && (type === 'ordered' || type === 'unordered')) {
+      previous.lines.push(line.replace(/^(?:\d+\.|[-*•])\s+/, ''));
+    } else {
+      blocks.push({ type, lines: [line.replace(/^(?:\d+\.|[-*•])\s+/, '')] });
+    }
   }
-  return <div className="space-y-2.5">{blocks.map((block, index) => {
-    if (block.type === 'ordered') return <ol key={index} className="list-decimal space-y-2 pl-5">{block.lines.map((line, itemIndex) => <li key={itemIndex} className="pl-1">{formatInline(line)}</li>)}</ol>;
-    if (block.type === 'unordered') return <ul key={index} className="list-disc space-y-2 pl-5">{block.lines.map((line, itemIndex) => <li key={itemIndex} className="pl-1">{formatInline(line)}</li>)}</ul>;
-    const heading = block.lines[0].match(/^#{1,3}\s+(.+)$/);
-    if (heading) return <h3 key={index} className="font-semibold text-slate-900">{formatInline(heading[1])}</h3>;
-    return <p key={index}>{formatInline(block.lines[0])}</p>;
-  })}</div>;
+
+  return (
+    <div className="space-y-3 leading-relaxed">
+      {blocks.map((block, index) => {
+        if (block.type === 'divider') {
+          return <hr key={index} className="my-3 border-slate-200" />;
+        }
+        if (block.type === 'callout') {
+          return (
+            <div key={index} className="rounded-xl border border-violet-200/70 bg-violet-50/70 p-3.5 text-xs sm:text-sm text-slate-700 leading-6 shadow-2xs">
+              <span className="font-semibold text-violet-900 block mb-1">Coach Note:</span>
+              <p>{formatInline(block.lines[0].replace(/^\*?(?:Note|Notice|Important):\s*/i, ''))}</p>
+            </div>
+          );
+        }
+        if (block.type === 'phase') {
+          return (
+            <div key={index} className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 shadow-2xs">
+              <p className="text-sm font-bold text-slate-900">{formatInline(block.lines[0])}</p>
+            </div>
+          );
+        }
+        if (block.type === 'ordered') {
+          return (
+            <ol key={index} className="list-decimal space-y-2 pl-5">
+              {block.lines.map((line, itemIndex) => (
+                <li key={itemIndex} className="pl-1">{formatInline(line)}</li>
+              ))}
+            </ol>
+          );
+        }
+        if (block.type === 'unordered') {
+          return (
+            <ul key={index} className="list-disc space-y-2 pl-5">
+              {block.lines.map((line, itemIndex) => (
+                <li key={itemIndex} className="pl-1">{formatInline(line)}</li>
+              ))}
+            </ul>
+          );
+        }
+        const heading = block.lines[0].match(/^#{1,3}\s+(.+)$/);
+        if (heading) {
+          return <h3 key={index} className="font-bold text-base text-slate-900 pt-1">{formatInline(heading[1])}</h3>;
+        }
+        return <p key={index}>{formatInline(block.lines[0])}</p>;
+      })}
+    </div>
+  );
 }
 
 export function CoachPage() {
@@ -191,12 +258,12 @@ export function CoachPage() {
       </div>
 
       <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-200/60">
-        <div className="flex flex-col gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><Bot className="h-5 w-5" /></span><div><h2 className="font-semibold text-slate-900">Career coach</h2><p className="mt-0.5 text-xs text-slate-500">Your private space for career and learning guidance</p></div></div>
+        <div className="flex flex-col gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-200 bg-white text-slate-800 shadow-2xs"><Bot className="h-5 w-5 stroke-[2.5] text-slate-800" /></span><div><h2 className="font-semibold text-slate-900">Career coach</h2><p className="mt-0.5 text-xs text-slate-500">Your private space for career and learning guidance</p></div></div>
           <div className="flex flex-wrap items-center gap-2">{conversation && <button type="button" onClick={() => { setConversation(null); setCoachStatus(''); }} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">New conversation</button>}{conversations.length > 0 && <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600"><span>History</span><select aria-label="Choose conversation" className="max-w-60 bg-transparent text-sm font-medium text-slate-900 outline-none" value={conversation?.id ?? ''} onChange={(event) => event.target.value ? void openConversation(event.target.value) : setConversation(null)}><option value="">New conversation</option>{conversations.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}</div>
         </div>
         <div className="max-h-[34rem] min-h-64 space-y-5 overflow-y-auto bg-gradient-to-b from-slate-50/80 to-white p-4 sm:p-6" aria-live="polite">
           {conversation?.messages.map((item) => <div key={item.id} className={`flex ${item.sender === 'user' ? 'justify-end' : 'justify-start'}`}><div className={`w-fit max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-7 shadow-sm sm:max-w-[82%] ${item.sender === 'user' ? 'rounded-br-md bg-violet-700 text-white' : 'rounded-bl-md border border-slate-200 bg-white text-slate-700'}`}><p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] opacity-65">{item.sender === 'user' ? 'You' : item.sender === 'assistant' ? 'Career coach' : 'System'}</p><CoachMessageText text={item.message_text} /></div></div>)}
-          {!conversation?.messages.length && <div className="mx-auto max-w-lg py-10 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 text-violet-700"><Bot className="h-6 w-6" /></span><h3 className="mt-4 font-semibold text-slate-900">What would you like to work on?</h3><p className="mt-1 text-sm leading-6 text-slate-500">Ask about your target role, a skill you want to build, or how to prepare for an interview.</p></div>}
+          {!conversation?.messages.length && <div className="mx-auto max-w-lg py-10 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-slate-800 shadow-xs"><Bot className="h-6 w-6 stroke-[2.5] text-slate-800" /></span><h3 className="mt-4 font-semibold text-slate-900">What would you like to work on?</h3><p className="mt-1 text-sm leading-6 text-slate-500">Ask about your target role, a skill you want to build, or how to prepare for an interview.</p></div>}
           {sending && (
             <div role="status" className="flex items-center gap-2 rounded-xl border border-violet-100 bg-violet-50/80 px-3.5 py-2.5 text-xs font-medium text-violet-800 shadow-2xs">
               <Bot className="h-4 w-4 stroke-[2.5] text-violet-700" />
