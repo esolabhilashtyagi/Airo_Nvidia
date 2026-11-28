@@ -843,3 +843,16 @@ class CoachService:
         if not conversation:
             raise HTTPException(status_code=404, detail="Coach conversation not found")
         return conversation
+
+    @staticmethod
+    async def delete_conversation(db: AsyncSession, candidate_profile_id: uuid.UUID, conversation_id: uuid.UUID) -> None:
+        conversation = await db.scalar(
+            select(CoachConversation).where(
+                CoachConversation.id == conversation_id,
+                CoachConversation.candidate_profile_id == candidate_profile_id,
+            )
+        )
+        if not conversation:
+            raise HTTPException(status_code=404, detail="Coach conversation not found")
+        await db.delete(conversation)
+        await db.commit()

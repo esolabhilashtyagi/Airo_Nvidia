@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowRight, Bot, BookOpen, ChevronDown, Send, Sparkles, Target } from 'lucide-react';
+import { ArrowRight, Bot, BookOpen, ChevronDown, Send, Sparkles, Target, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { coachApi, modulesApi } from '../../api/services';
 import type { Roadmap } from '../../types';
@@ -170,6 +170,26 @@ export function CoachPage() {
     }
   }
 
+  async function deleteCurrentConversation(id: string) {
+    if (!window.confirm('Are you sure you want to delete this conversation? This action cannot be undone.')) {
+      return;
+    }
+    setError('');
+    try {
+      await coachApi.deleteConversation(id);
+      const history = await coachApi.listConversations();
+      setConversations(history);
+      if (history.length > 0) {
+        setConversation(await coachApi.getConversation(history[0].id));
+      } else {
+        setConversation(null);
+      }
+      setCoachStatus('');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Conversation could not be deleted.');
+    }
+  }
+
   async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = message.trim();
@@ -259,7 +279,45 @@ export function CoachPage() {
 
       <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-200/60">
         <div className="flex flex-col gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-200 bg-white text-slate-800 shadow-2xs"><Bot className="h-5 w-5 stroke-[2.5] text-slate-800" /></span><div><h2 className="font-semibold text-slate-900">Career coach</h2><p className="mt-0.5 text-xs text-slate-500">Your private space for career and learning guidance</p></div></div>
-          <div className="flex flex-wrap items-center gap-2">{conversation && <button type="button" onClick={() => { setConversation(null); setCoachStatus(''); }} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">New conversation</button>}{conversations.length > 0 && <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600"><span>History</span><select aria-label="Choose conversation" className="max-w-60 bg-transparent text-sm font-medium text-slate-900 outline-none" value={conversation?.id ?? ''} onChange={(event) => event.target.value ? void openConversation(event.target.value) : setConversation(null)}><option value="">New conversation</option>{conversations.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            {conversation && (
+              <button
+                type="button"
+                onClick={() => { setConversation(null); setCoachStatus(''); }}
+                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                New conversation
+              </button>
+            )}
+            {conversations.length > 0 && (
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
+                <span>History</span>
+                <select
+                  aria-label="Choose conversation"
+                  className="max-w-60 bg-transparent text-xs font-medium text-slate-900 outline-none cursor-pointer"
+                  value={conversation?.id ?? ''}
+                  onChange={(event) => event.target.value ? void openConversation(event.target.value) : setConversation(null)}
+                >
+                  <option value="">New conversation</option>
+                  {conversations.map((item) => (
+                    <option key={item.id} value={item.id}>{item.title}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {conversation && (
+              <button
+                type="button"
+                onClick={() => void deleteCurrentConversation(conversation.id)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs font-semibold text-rose-700 shadow-2xs transition hover:bg-rose-100 hover:border-rose-300 active:scale-95"
+                title="Delete this conversation"
+                aria-label="Delete this conversation"
+              >
+                <Trash2 className="h-3.5 w-3.5 stroke-[2.25]" />
+                <span>Delete</span>
+              </button>
+            )}
+          </div>
         </div>
         <div className="max-h-[34rem] min-h-64 space-y-5 overflow-y-auto bg-gradient-to-b from-slate-50/80 to-white p-4 sm:p-6" aria-live="polite">
           {conversation?.messages.map((item) => <div key={item.id} className={`flex ${item.sender === 'user' ? 'justify-end' : 'justify-start'}`}><div className={`w-fit max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-7 shadow-sm sm:max-w-[82%] ${item.sender === 'user' ? 'rounded-br-md bg-violet-700 text-white' : 'rounded-bl-md border border-slate-200 bg-white text-slate-700'}`}><p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] opacity-65">{item.sender === 'user' ? 'You' : item.sender === 'assistant' ? 'Career coach' : 'System'}</p><CoachMessageText text={item.message_text} /></div></div>)}

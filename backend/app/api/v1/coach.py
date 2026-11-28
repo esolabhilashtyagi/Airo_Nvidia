@@ -75,3 +75,13 @@ async def get_conversation(
 ):
     conversation = await CoachService.get_conversation(db, candidate_profile.id, conversation_id)
     return APIResponse(data=conversation, message="Coach conversation retrieved")
+
+
+@router.delete("/conversations/{conversation_id}", response_model=APIResponse[dict])
+async def delete_conversation(
+    conversation_id: uuid.UUID,
+    candidate_profile: CandidateProfile = Depends(get_current_candidate_profile),
+    db: AsyncSession = Depends(get_async_db),
+):
+    await CoachService.delete_conversation(db, candidate_profile.id, conversation_id)
+    return APIResponse(data={"deleted": True}, message="Coach conversation deleted")

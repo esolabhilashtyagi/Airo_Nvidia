@@ -257,6 +257,9 @@ export const coachApi = {
     title: string;
     messages: Array<{ id: string; sender: 'user' | 'assistant' | 'system'; message_text: string; created_at: string }>;
   }>(`/coach/conversations/${id}`),
+  deleteConversation: async (id: string) => apiClient<{ deleted: boolean }>(`/coach/conversations/${id}`, {
+    method: 'DELETE',
+  }),
   searchResources: async (topic: string, targetRole: string, recentYears?: number) => {
     const query = new URLSearchParams({ topic, target_role: targetRole });
     if (recentYears) query.set('recent_years', String(recentYears));

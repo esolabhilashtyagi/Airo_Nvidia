@@ -106,6 +106,13 @@ async def test_coach_skill_gap_and_chat(async_client: AsyncClient, candidate_hea
     other_view = await async_client.get(f"/api/v1/coach/conversations/{chat_data['conversation_id']}", headers=other_headers)
     assert other_view.status_code == 404
 
+    # Delete conversation
+    delete_res = await async_client.delete(f"/api/v1/coach/conversations/{chat_data['conversation_id']}", headers=candidate_headers)
+    assert delete_res.status_code == 200
+    assert delete_res.json()["data"]["deleted"] is True
+    recheck = await async_client.get(f"/api/v1/coach/conversations/{chat_data['conversation_id']}", headers=candidate_headers)
+    assert recheck.status_code == 404
+
 
 @pytest.mark.asyncio
 async def test_roadmap_matches_profile_role_and_skills_and_refreshes_after_profile_change(

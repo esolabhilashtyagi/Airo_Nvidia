@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 const { coachApi, modulesApi } = vi.hoisted(() => ({
   coachApi: {
     getSkillGap: vi.fn(), listConversations: vi.fn(), getConversation: vi.fn(), chat: vi.fn(),
-    generateRoadmap: vi.fn(),
+    generateRoadmap: vi.fn(), deleteConversation: vi.fn(),
   },
   modulesApi: { getActiveRoadmap: vi.fn(), toggleRoadmapTask: vi.fn() },
 }));
