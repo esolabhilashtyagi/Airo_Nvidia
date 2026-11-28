@@ -29,6 +29,14 @@ desktop.ini
 *.log
 interview-intelligence/data/harvesting_progress.json
 
+# Local backups and database dumps
+backups/
+*.dump
+
+# Local runtime uploads
+uploads/
+backend/uploads/
+
 # Local runtime SQLite databases (preserve seeded interview_intelligence.db)
 backend/app.db
 backend/app_pytest.db
