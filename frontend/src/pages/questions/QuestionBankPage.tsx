@@ -586,54 +586,17 @@ export function QuestionBankPage() {
       {activeTab === 'company' && (
         <div className="space-y-5">
           {/* Progressive Single-Screen Wizard Flow */}
-          <div className="rounded-xl border border-violet-200 bg-white p-5 shadow-sm space-y-4">
-            {/* Stepper Header */}
+          <div className="rounded-2xl border border-violet-200/90 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+            {/* Stepper Status Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {[
-                  { step: 1 as const, label: entityMode === 'startup' ? 'Startup & Industry' : 'Company' },
-                  { step: 2 as const, label: 'Role' },
-                  { step: 3 as const, label: 'YoE' },
-                  { step: 4 as const, label: 'Skills' },
-                  { step: 5 as const, label: 'Questions' },
-                ].map((item, idx) => {
-                  const isActive = flowStep === item.step;
-                  const isDone = flowStep > item.step;
-                  return (
-                    <div key={item.step} className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setFlowStep(item.step)}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition ${
-                          isActive
-                            ? 'bg-violet-700 text-white shadow-xs'
-                            : isDone
-                              ? 'bg-violet-100 text-violet-800 hover:bg-violet-200'
-                              : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-                        }`}
-                      >
-                        <span
-                          className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold ${
-                            isActive
-                              ? 'bg-white text-violet-700'
-                              : isDone
-                                ? 'bg-violet-700 text-white'
-                                : 'bg-slate-300 text-slate-700'
-                          }`}
-                        >
-                          {isDone ? '✓' : item.step}
-                        </span>
-                        <span>{item.label}</span>
-                      </button>
-                      {idx < 4 && <span className="text-slate-300 text-xs">→</span>}
-                    </div>
-                  );
-                })}
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 tracking-tight">Interactive Question Preparation Flow</h3>
+                <p className="text-xs text-slate-500">Progressive targeted interview generation</p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
                 {selectedCompany ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-2.5 py-1 font-semibold text-violet-800 border border-violet-200">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 font-semibold text-violet-800 border border-violet-200 shadow-2xs">
                     <span>{entityMode === 'startup' ? `Startup${selectedIndustry ? ` · ${selectedIndustry}` : ''}` : selectedCompany}</span>
                     <button
                       type="button"
@@ -655,17 +618,77 @@ export function QuestionBankPage() {
                   </span>
                 )}
                 {flowStep >= 2 && (
-                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-800 border border-indigo-200">
+                  <span className="rounded-md bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-800 border border-indigo-200">
                     {effectiveRole}
                   </span>
                 )}
                 {flowStep >= 3 && (
-                  <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700 border border-slate-200">
-                    {targetYoE}y
+                  <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold text-slate-700 border border-slate-200">
+                    {targetYoE}y exp
                   </span>
                 )}
               </div>
             </div>
+
+            {/* Spacious, Full-Width Multi-Step Progress Stepper */}
+            <nav aria-label="Preparation steps" className="w-full py-1">
+              <ol className="flex items-center justify-between w-full">
+                {[
+                  { step: 1 as const, label: entityMode === 'startup' ? 'Startup' : 'Company', subtitle: 'Target entity' },
+                  { step: 2 as const, label: 'Role', subtitle: 'Target profile' },
+                  { step: 3 as const, label: 'YoE', subtitle: 'Experience' },
+                  { step: 4 as const, label: 'Skills', subtitle: 'Competencies' },
+                  { step: 5 as const, label: 'Questions', subtitle: 'Practice' },
+                ].map((item, idx) => {
+                  const isActive = flowStep === item.step;
+                  const isDone = flowStep > item.step;
+                  return (
+                    <li key={item.step} className="flex-1 flex items-center">
+                      <button
+                        type="button"
+                        onClick={() => setFlowStep(item.step)}
+                        className={`group flex items-center gap-2.5 sm:gap-3 text-left transition focus:outline-none ${
+                          isActive || isDone ? 'cursor-pointer' : 'cursor-pointer opacity-75 hover:opacity-100'
+                        }`}
+                      >
+                        <span
+                          className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full text-xs sm:text-sm font-bold transition ${
+                            isActive
+                              ? 'bg-violet-700 text-white shadow-md ring-4 ring-violet-100'
+                              : isDone
+                                ? 'bg-violet-600 text-white shadow-xs'
+                                : 'border border-slate-300 bg-slate-100 text-slate-600 group-hover:border-violet-300 group-hover:bg-slate-200'
+                          }`}
+                        >
+                          {isDone ? <Check className="h-4 w-4 stroke-[3]" /> : item.step}
+                        </span>
+                        <div className="hidden md:block">
+                          <p
+                            className={`text-xs sm:text-sm font-bold leading-tight ${
+                              isActive
+                                ? 'text-violet-900'
+                                : isDone
+                                  ? 'text-slate-900'
+                                  : 'text-slate-500 group-hover:text-slate-700'
+                            }`}
+                          >
+                            {item.label}
+                          </p>
+                          <p className="text-[11px] text-slate-400 font-medium">{item.subtitle}</p>
+                        </div>
+                      </button>
+                      {idx < 4 && (
+                        <div
+                          className={`mx-2 sm:mx-4 h-0.5 flex-1 transition-colors duration-300 ${
+                            isDone ? 'bg-violet-500' : 'bg-slate-200'
+                          }`}
+                        />
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
 
             {/* Step 1: Company or Startup (+ Industry Suggestions) */}
             {flowStep === 1 && (

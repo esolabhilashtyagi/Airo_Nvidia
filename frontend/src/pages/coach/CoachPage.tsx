@@ -123,7 +123,6 @@ export function CoachPage() {
   const refreshCoach = useCallback(async () => {
     if (isFetchingRef.current) return;
     isFetchingRef.current = true;
-    setLoading(true);
     setError('');
     try {
       const [gaps, activeRoadmap, history] = await Promise.all([
@@ -131,8 +130,8 @@ export function CoachPage() {
       ]);
       setSkillGap(gaps);
       setRoadmap(activeRoadmap);
-      setConversations(history);
-      if (history[0]) setConversation(await coachApi.getConversation(history[0].id));
+      setConversations(history || []);
+      if (history && history[0]) setConversation(await coachApi.getConversation(history[0].id));
       else setConversation(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Coach data could not be loaded.');
@@ -293,7 +292,7 @@ export function CoachPage() {
                 New conversation
               </button>
             )}
-            {conversations.length > 0 && (
+            {(conversations || []).length > 0 && (
               <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
                 <span>History</span>
                 <select
@@ -303,7 +302,7 @@ export function CoachPage() {
                   onChange={(event) => event.target.value ? void openConversation(event.target.value) : setConversation(null)}
                 >
                   <option value="">New conversation</option>
-                  {conversations.map((item) => (
+                  {(conversations || []).map((item) => (
                     <option key={item.id} value={item.id}>{item.title}</option>
                   ))}
                 </select>

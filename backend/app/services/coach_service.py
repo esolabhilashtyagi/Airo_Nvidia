@@ -227,6 +227,10 @@ CAREER_TRANSITION_KNOWLEDGE_BASE: Dict[str, Dict[str, Any]] = {
 
 
 class CoachService:
+    # Static cache mapping candidate_profile_id -> (profile_fingerprint, SkillGapResponse)
+    # Keeps AI analysis static unless the candidate's profile context changes.
+    _skill_gap_cache: Dict[str, tuple[str, SkillGapResponse]] = {}
+
     @staticmethod
     async def _collect_skill_context(db: AsyncSession, candidate_profile: CandidateProfile) -> tuple[dict, dict[str, list[str]], list[str]]:
         """Collect bounded, candidate-owned evidence and role requirements for coach prompts."""
@@ -445,6 +449,21 @@ class CoachService:
 
         try:
             profile_data, evidence_by_skill, evidence_sources = await CoachService._collect_skill_context(db, candidate_profile)
+
+            # Static caching: If candidate profile and evidence have not changed, reuse cached AI generation.
+            fingerprint_input = {
+                "target_role": target_role,
+                "industry": industry_name,
+                "profile_data": profile_data,
+            }
+            fingerprint = hashlib.sha256(json.dumps(fingerprint_input, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+            cache_key = str(candidate_profile.id)
+            if cache_key in CoachService._skill_gap_cache:
+                cached_fp, cached_res = CoachService._skill_gap_cache[cache_key]
+                if cached_fp == fingerprint and cached_res.ai_status == "ai_generated":
+                    logger.info("Serving static cached skill gap analysis for profile %s (fingerprint=%s)", cache_key, fingerprint[:8])
+                    return cached_res
+
             prompt = PromptManager.get_skill_gap_prompt(profile_data, target_role, industry_name)
             response = await provider.generate_text(prompt=prompt)
             if not response.is_success or not response.raw_text:
@@ -466,6 +485,9 @@ class CoachService:
                 existing_evidence = output.skill_evidence.get(skill)
                 self_reported_evidence = "Self-reported by candidate; not independently assessed"
                 output.skill_evidence[skill] = "; ".join(filter(None, [existing_evidence, self_reported_evidence]))
+
+            # Cache the successfully generated result statically until profile changes
+            CoachService._skill_gap_cache[cache_key] = (fingerprint, output)
             return output
         except Exception as exc:
             # Never replace unavailable or invalid AI results with invented gaps or scores.

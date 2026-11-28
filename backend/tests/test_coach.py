@@ -15,12 +15,14 @@ class RecordingCoachProvider:
     def __init__(self, raw_text: str):
         self.raw_text = raw_text
         self.prompt = ""
+        self.calls = 0
 
     def is_available(self) -> bool:
         return True
 
     async def generate_text(self, prompt: str, **_kwargs) -> AIResponse:
         self.prompt = prompt
+        self.calls += 1
         return AIResponse(raw_text=self.raw_text, provider_name="test-only", model_name="test-only")
 
 
@@ -238,3 +240,10 @@ async def test_skill_analysis_uses_published_requirements_and_saved_practice_pro
     assert "Self-reported by candidate" in result["skill_evidence"][skill_name]
     assert skill_name in provider.prompt
     assert '"evaluation_provenance": "deterministic"' in provider.prompt
+    assert provider.calls == 1
+
+    # Static caching: Calling skill-gap again without profile changes must reuse static cache and NOT invoke AI provider
+    response2 = await async_client.get("/api/v1/coach/skill-gap", headers=candidate_headers)
+    assert response2.status_code == 200
+    assert response2.json()["data"]["coach_summary"] == "This recommendation uses the saved evidence."
+    assert provider.calls == 1  # Verified static cache hit without re-generation

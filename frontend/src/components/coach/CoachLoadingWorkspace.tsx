@@ -59,15 +59,20 @@ export function CoachLoadingWorkspace({ onSelectPrompt }: CoachLoadingWorkspaceP
 
   useEffect(() => {
     const stepInterval = setInterval(() => {
-      setActiveStepIndex((prev) => (prev + 1) % PREPARATION_STEPS.length);
-    }, 1400);
+      setActiveStepIndex((prev) => {
+        if (prev >= PREPARATION_STEPS.length - 1) {
+          return PREPARATION_STEPS.length - 1;
+        }
+        return prev + 1;
+      });
+    }, 1200);
 
     const progressInterval = setInterval(() => {
       setProgress((prev) => {
-        if (prev >= 94) return 94;
-        return prev + Math.floor(Math.random() * 8) + 4;
+        if (prev >= 98) return 98;
+        return Math.min(prev + Math.floor(Math.random() * 8) + 6, 98);
       });
-    }, 400);
+    }, 350);
 
     return () => {
       clearInterval(stepInterval);
