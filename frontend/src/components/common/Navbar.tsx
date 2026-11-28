@@ -3,6 +3,7 @@ import { Search, Bell, LogOut, User as UserIcon, Menu, ChevronDown } from 'lucid
 import { useAuth } from '../../context/AuthContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { systemApi } from '../../api/services';
+import { formatCandidateDisplayName } from '../../utils/nameFormatter';
 
 export const Navbar: React.FC<{ onMenuClick?: () => void }> = ({ onMenuClick }) => {
   const { user, profile, logout } = useAuth();
@@ -88,8 +89,8 @@ export const Navbar: React.FC<{ onMenuClick?: () => void }> = ({ onMenuClick }) 
             aria-expanded={showUserMenu}
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-violet-200/90 text-violet-700 hover:bg-violet-50/50 hover:border-violet-300 transition-colors shadow-2xs text-xs font-semibold"
           >
-            <span className="truncate max-w-[130px] sm:max-w-[180px]">
-              {user?.full_name || 'Candidate'}
+            <span className="truncate max-w-[240px]">
+              {formatCandidateDisplayName(user?.full_name)}
             </span>
             <ChevronDown className="w-3.5 h-3.5 text-violet-600 shrink-0" />
           </button>

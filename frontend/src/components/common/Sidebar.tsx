@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { CandidateAvatar } from './CandidateAvatar';
+import { formatCandidateDisplayName } from '../../utils/nameFormatter';
 
 export const Sidebar: React.FC<{ mobileOpen?: boolean; onNavigate?: () => void }> = ({ mobileOpen = false, onNavigate }) => {
   const { user, profile } = useAuth();
@@ -114,7 +115,7 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onNavigate?: () => void }
           <div className="flex items-center gap-3 px-2 py-1.5">
             <CandidateAvatar gender={profile?.avatar_gender} size={36} label={`${user?.full_name || 'Candidate'} avatar`} />
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-slate-900 truncate">{user?.full_name || 'Candidate'}</p>
+              <p className="text-xs font-semibold text-slate-900 truncate">{formatCandidateDisplayName(user?.full_name)}</p>
               <p className="text-[11px] text-slate-500 truncate">{user?.email || ''}</p>
             </div>
           </div>
