@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowRight, Bot, BookOpen, ChevronDown, Send, Target } from 'lucide-react';
+import { ArrowRight, Bot, BookOpen, ChevronDown, Send, Sparkles, Target } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { coachApi, modulesApi } from '../../api/services';
 import type { Roadmap } from '../../types';
 import { RequiredLabel } from '../../components/common/RequiredMark';
+import { CoachLoadingWorkspace } from '../../components/coach/CoachLoadingWorkspace';
 
 type SkillGap = Awaited<ReturnType<typeof coachApi.getSkillGap>>;
 type Conversation = Awaited<ReturnType<typeof coachApi.getConversation>>;
@@ -46,6 +47,7 @@ export function CoachPage() {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [isBuildingRoadmap, setIsBuildingRoadmap] = useState(false);
   const [error, setError] = useState('');
   const [coachStatus, setCoachStatus] = useState('');
   const [expandedTaskId, setExpandedTaskId] = useState('');
@@ -73,10 +75,13 @@ export function CoachPage() {
 
   async function createRoadmap() {
     setError('');
+    setIsBuildingRoadmap(true);
     try {
       setRoadmap(await coachApi.generateRoadmap());
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'A roadmap could not be created.');
+    } finally {
+      setIsBuildingRoadmap(false);
     }
   }
 
@@ -120,7 +125,9 @@ export function CoachPage() {
     }
   }
 
-  if (loading) return <div className="rounded-xl border bg-white p-8 text-slate-600">Loading your coaching workspace…</div>;
+  if (loading) {
+    return <CoachLoadingWorkspace onSelectPrompt={(prompt) => setMessage(prompt)} />;
+  }
 
   return (
     <section className="space-y-6">
@@ -145,7 +152,38 @@ export function CoachPage() {
 
         <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center gap-3"><BookOpen className="h-5 w-5 text-violet-700" /><div><h2 className="font-semibold text-slate-900">Learning roadmap</h2><p className="text-xs text-slate-500">Published modules matched to your industry, target role, and self-reported skills</p></div></div>
-          {!roadmap ? <div className="mt-4 rounded-lg border border-dashed p-5 text-sm text-slate-600"><p>No active roadmap yet. It can be built from existing published modules.</p><button onClick={() => void createRoadmap()} className="mt-3 rounded-lg bg-violet-700 px-4 py-2 font-semibold text-white">Build roadmap</button></div> : <>
+          {!roadmap ? (
+            isBuildingRoadmap ? (
+              <div className="mt-4 rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50/70 via-white to-indigo-50/50 p-6 text-center shadow-xs">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
+                  <Sparkles className="h-6 w-6 animate-spin" />
+                </div>
+                <h3 className="mt-3 text-base font-bold text-slate-900">Building your personalized roadmap…</h3>
+                <p className="mt-1 text-xs text-slate-600">
+                  Analyzing your target role, skill gaps, and mapping published modules into an actionable milestone sequence.
+                </p>
+                <div className="mx-auto mt-4 max-w-xs">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-violet-100">
+                    <div className="h-full rounded-full bg-violet-600 animate-pulse" style={{ width: '85%' }} />
+                  </div>
+                </div>
+                <div className="mt-4 flex items-center justify-center gap-2 text-xs text-violet-800 font-medium">
+                  <span className="h-2 w-2 rounded-full bg-violet-600 animate-ping" />
+                  Curating learning milestones
+                </div>
+              </div>
+            ) : (
+              <div className="mt-4 rounded-lg border border-dashed p-5 text-sm text-slate-600">
+                <p>No active roadmap yet. It can be built from existing published modules.</p>
+                <button
+                  onClick={() => void createRoadmap()}
+                  className="mt-3 rounded-lg bg-violet-700 px-4 py-2 font-semibold text-white transition hover:bg-violet-800"
+                >
+                  Build roadmap
+                </button>
+              </div>
+            )
+          ) : <>
             <h3 className="mt-4 text-lg font-semibold">{roadmap.title}</h3><p className="mt-1 text-sm text-slate-600">{(roadmap.description ?? '').split('\n')[0]}</p>
             <ol className="mt-4 space-y-2">{roadmap.tasks.map((task) => { const expanded = expandedTaskId === task.id; return <li key={task.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"><div className="flex items-start gap-3"><input aria-label={`Complete ${task.title}`} type="checkbox" checked={task.is_completed} onChange={() => void toggleTask(task.id)} className="mt-1 h-4 w-4 accent-violet-700" /><div className="min-w-0 flex-1"><button type="button" aria-expanded={expanded} onClick={() => setExpandedTaskId(expanded ? '' : task.id)} className="flex w-full items-center justify-between gap-3 text-left font-medium text-slate-900"><span>{task.title}</span><ChevronDown className={`h-4 w-4 shrink-0 text-violet-700 transition-transform ${expanded ? 'rotate-180' : ''}`} /></button>{expanded && <div className="mt-2 border-t border-slate-200 pt-2">{task.description && <p className="text-sm leading-6 text-slate-600">{task.description}</p>}{task.module_id ? <Link to={`/modules?moduleId=${encodeURIComponent(task.module_id)}`} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-violet-800 underline">Open learning module <ArrowRight className="h-4 w-4" /></Link> : <p className="mt-2 text-xs text-slate-500">Suggested learning step based on your profile.</p>}</div>}</div></div></li>; })}</ol>
           </>}
@@ -159,7 +197,17 @@ export function CoachPage() {
         <div className="max-h-[34rem] min-h-64 space-y-5 overflow-y-auto bg-gradient-to-b from-slate-50/80 to-white p-4 sm:p-6" aria-live="polite">
           {conversation?.messages.map((item) => <div key={item.id} className={`flex ${item.sender === 'user' ? 'justify-end' : 'justify-start'}`}><div className={`w-fit max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-7 shadow-sm sm:max-w-[82%] ${item.sender === 'user' ? 'rounded-br-md bg-violet-700 text-white' : 'rounded-bl-md border border-slate-200 bg-white text-slate-700'}`}><p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] opacity-65">{item.sender === 'user' ? 'You' : item.sender === 'assistant' ? 'Career coach' : 'System'}</p><CoachMessageText text={item.message_text} /></div></div>)}
           {!conversation?.messages.length && <div className="mx-auto max-w-lg py-10 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 text-violet-700"><Bot className="h-6 w-6" /></span><h3 className="mt-4 font-semibold text-slate-900">What would you like to work on?</h3><p className="mt-1 text-sm leading-6 text-slate-500">Ask about your target role, a skill you want to build, or how to prepare for an interview.</p></div>}
-          {sending && <p role="status" className="text-xs text-slate-500">The coach is preparing a response…</p>}
+          {sending && (
+            <div role="status" className="flex items-center gap-2 rounded-xl border border-violet-100 bg-violet-50/80 px-3.5 py-2.5 text-xs font-medium text-violet-800 shadow-2xs">
+              <Bot className="h-4 w-4 stroke-[2.5] text-violet-700" />
+              <span>The coach is preparing a response…</span>
+              <span className="inline-flex space-x-1 ml-1">
+                <span className="h-1.5 w-1.5 rounded-full bg-violet-600 animate-bounce [animation-delay:-0.3s]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-violet-600 animate-bounce [animation-delay:-0.15s]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-violet-600 animate-bounce" />
+              </span>
+            </div>
+          )}
           {coachStatus && <p role="status" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">{coachStatus}</p>}
         </div>
         <form onSubmit={(event) => void sendMessage(event)} className="flex flex-col gap-3 border-t border-slate-200 bg-white p-4 sm:flex-row sm:items-end sm:px-6 sm:py-5"><label htmlFor="coach-message" className="block min-w-0 flex-1 text-xs font-semibold text-slate-700"><RequiredLabel>Message</RequiredLabel><textarea id="coach-message" aria-label="Message the coach" rows={3} maxLength={10000} value={message} onChange={(event) => setMessage(event.target.value)} className="mt-2 block min-h-24 w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-normal leading-6 text-slate-800 shadow-sm outline-none placeholder:text-slate-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-100" placeholder="Ask a question or tell me what you’re working toward…" /><span className="mt-1 block text-right text-[11px] font-normal text-slate-400">{message.length}/10,000</span></label><button type="submit" disabled={!message.trim() || sending} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-800 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:mb-6 sm:w-auto">{sending ? 'Sending…' : 'Send message'} <Send className="h-4 w-4" /></button></form>

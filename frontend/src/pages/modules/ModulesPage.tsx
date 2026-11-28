@@ -4,6 +4,7 @@ import { BookOpen, CheckCircle2, Clock3, ExternalLink, FileText, GraduationCap, 
 import { candidatesApi } from '../../api/candidates';
 import { modulesApi } from '../../api/services';
 import type { Module } from '../../types';
+import { ModulesLoadingWorkspace } from '../../components/modules/ModulesLoadingWorkspace';
 
 type TopicExploration = Awaited<ReturnType<typeof modulesApi.exploreTopic>>;
 const STORAGE_KEY = 'aairo_explored_topics_v1';
@@ -224,7 +225,7 @@ export function ModulesPage() {
 
       {topicError && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{topicError}</div>}
       {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
-      {loading ? <div className="rounded-xl border bg-white p-8 text-slate-600">Loading your modules…</div> : (!modules.length && !exploredTopics.length) ? <div className="rounded-xl border border-dashed bg-white p-10 text-center"><BookOpen className="mx-auto h-8 w-8 text-slate-400" /><h2 className="mt-3 font-semibold text-slate-900">No modules available yet</h2><p className="mt-2 text-sm text-slate-600">Published learning modules or explored topics will appear here.</p></div> : (
+      {loading ? <ModulesLoadingWorkspace /> : (!modules.length && !exploredTopics.length) ? <div className="rounded-xl border border-dashed bg-white p-10 text-center"><BookOpen className="mx-auto h-8 w-8 text-slate-400" /><h2 className="mt-3 font-semibold text-slate-900">No modules available yet</h2><p className="mt-2 text-sm text-slate-600">Published learning modules or explored topics will appear here.</p></div> : (
         <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
           <nav aria-label="Available learning modules" className="space-y-2">
             {exploredTopics.map((topic) => {
