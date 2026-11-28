@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BookOpen, CheckCircle2, Clock3, ExternalLink, FileText, GraduationCap, PlayCircle, Sparkles } from 'lucide-react';
 import { candidatesApi } from '../../api/candidates';
@@ -33,6 +33,7 @@ export function ModulesPage() {
   const [completedSubtopics, setCompletedSubtopics] = useState<Record<string, number[]>>({});
   const [activeResTab, setActiveResTab] = useState<Record<string, 'videos' | 'blogs' | 'courses'>>({});
   const requestedModuleId = searchParams.get('moduleId');
+  const isFetchingRef = useRef(false);
   const selectedTopic = exploredTopics.find((t) => `topic:${t.broad_topic}` === selectedId) ?? null;
   const selected = !selectedTopic
     ? (modules.find((module) => module.id === (selectedId || requestedModuleId)) ?? modules[0] ?? null)
@@ -47,6 +48,8 @@ export function ModulesPage() {
   }, [exploredTopics]);
 
   const loadModules = useCallback(async () => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
     setLoading(true);
     setError('');
     try {
@@ -80,6 +83,7 @@ export function ModulesPage() {
       setError(err instanceof Error ? err.message : 'Learning modules could not be loaded.');
     } finally {
       setLoading(false);
+      isFetchingRef.current = false;
     }
   }, [requestedModuleId]);
 

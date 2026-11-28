@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Bot, BookOpen, ChevronDown, Send, Sparkles, Target, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { coachApi, modulesApi } from '../../api/services';
@@ -118,8 +118,11 @@ export function CoachPage() {
   const [error, setError] = useState('');
   const [coachStatus, setCoachStatus] = useState('');
   const [expandedTaskId, setExpandedTaskId] = useState('');
+  const isFetchingRef = useRef(false);
 
   const refreshCoach = useCallback(async () => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
     setLoading(true);
     setError('');
     try {
@@ -135,12 +138,14 @@ export function CoachPage() {
       setError(caught instanceof Error ? caught.message : 'Coach data could not be loaded.');
     } finally {
       setLoading(false);
+      isFetchingRef.current = false;
     }
   }, []);
 
   useEffect(() => { void refreshCoach(); }, [refreshCoach]);
 
   async function createRoadmap() {
+    if (isBuildingRoadmap) return;
     setError('');
     setIsBuildingRoadmap(true);
     try {

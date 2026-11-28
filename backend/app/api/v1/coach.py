@@ -78,6 +78,7 @@ async def get_conversation(
 
 
 @router.delete("/conversations/{conversation_id}", response_model=APIResponse[dict])
+@router.delete("/conversations/{conversation_id}/", response_model=APIResponse[dict], include_in_schema=False)
 async def delete_conversation(
     conversation_id: uuid.UUID,
     candidate_profile: CandidateProfile = Depends(get_current_candidate_profile),

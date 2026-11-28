@@ -33,12 +33,28 @@
 }
 
 /* Eliminate browser focus blue outline boxes around Recharts and SVGs when clicked */
+.recharts-responsive-container,
+.recharts-responsive-container:focus,
+.recharts-responsive-container:focus-visible,
 .recharts-wrapper,
+.recharts-wrapper:focus,
+.recharts-wrapper:focus-visible,
 .recharts-surface,
+.recharts-surface:focus,
+.recharts-surface:focus-visible,
 .recharts-wrapper *,
 .recharts-surface *,
-.recharts-wrapper:focus,
-.recharts-surface:focus,
-svg:focus {
+.recharts-responsive-container *,
+svg,
+svg:focus,
+svg:focus-visible,
+svg * {
+  outline: none !important;
+  outline-style: none !important;
+  box-shadow: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+*:focus:not(:focus-visible) {
   outline: none !important;
 }

@@ -131,7 +131,11 @@ export function DashboardCharts({ weeklyActivity, scoreHistory, totalPracticeCou
             </div>
           </div>
           {chartData.length ? (
-            <div className="h-60 outline-none focus:outline-none select-none [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_svg]:outline-none">
+            <div
+              tabIndex={-1}
+              style={{ outline: 'none' }}
+              className="h-60 outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 select-none [&_*]:outline-none [&_*]:focus:outline-none [&_*]:focus-visible:outline-none [&_*]:focus:ring-0"
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 4 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
@@ -185,7 +189,11 @@ export function DashboardCharts({ weeklyActivity, scoreHistory, totalPracticeCou
           </div>
         </div>
         {scoreHistory.length ? (
-          <div className="h-64 outline-none focus:outline-none select-none [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_svg]:outline-none">
+          <div
+            tabIndex={-1}
+            style={{ outline: 'none' }}
+            className="h-64 outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0 select-none [&_*]:outline-none [&_*]:focus:outline-none [&_*]:focus-visible:outline-none [&_*]:focus:ring-0"
+          >
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={scoreHistory.map((item) => ({
