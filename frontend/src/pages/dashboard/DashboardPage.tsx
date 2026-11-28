@@ -107,10 +107,7 @@ export const DashboardPage: React.FC = () => {
         <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-28 h-64 w-64 rounded-full bg-violet-200/25 blur-3xl" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
           <div className="flex-1 max-w-3xl">
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-white/90 px-3 py-0.5 text-xs font-semibold text-violet-800">
-              <Sparkles className="w-3.5 h-3.5" />
-              Career Preparation Overview
-            </div>
+            <span className="sr-only">Career Preparation Overview</span>
             <h1 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
               Welcome back, {user?.full_name?.split(' ')[0] || 'Candidate'}!
             </h1>

@@ -114,7 +114,7 @@ export function QuestionManagementPage() {
 
   const selectedIndustry = industries.find((industry) => industry.id === industryId);
   return <section className="space-y-6">
-    <header><p className="text-sm font-semibold text-purple-700">Content management</p><h1 className="mt-1 text-3xl font-bold text-slate-900">Question review</h1><p className="mt-2 text-slate-600">New questions enter review. Review their provenance and content before publishing.</p></header>
+    <header><h1 className="mt-1 text-3xl font-bold text-slate-900">Question review</h1><p className="mt-2 text-slate-600">New questions enter review. Review their provenance and content before publishing.</p></header>
     {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
     <form onSubmit={createQuestion} className="grid gap-4 rounded-xl border bg-white p-5 md:grid-cols-2">
       <h2 className="md:col-span-2 text-lg font-semibold text-slate-900">Create question draft</h2>

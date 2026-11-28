@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BookOpen, CheckCircle2, Clock3, ExternalLink, FileText, GraduationCap, PlayCircle, Sparkles } from 'lucide-react';
+import { BookOpen, CheckCircle2, Clock3, ExternalLink, FileText, GraduationCap, PlayCircle, Search, Sparkles, Trash2 } from 'lucide-react';
 import { candidatesApi } from '../../api/candidates';
 import { modulesApi } from '../../api/services';
 import type { Module } from '../../types';
@@ -18,6 +18,7 @@ export function ModulesPage() {
   const [savingLesson, setSavingLesson] = useState('');
   const [broadTopic, setBroadTopic] = useState('');
   const [subtopicCount, setSubtopicCount] = useState(4);
+  const [moduleSearch, setModuleSearch] = useState('');
   const [exploringTopic, setExploringTopic] = useState(false);
   const [newlyGeneratedId, setNewlyGeneratedId] = useState<string | null>(null);
   const [topicError, setTopicError] = useState('');
@@ -38,6 +39,46 @@ export function ModulesPage() {
   const selected = !selectedTopic
     ? (modules.find((module) => module.id === (selectedId || requestedModuleId)) ?? modules[0] ?? null)
     : null;
+
+  const deleteTopic = (broadTopicName: string) => {
+    const updated = exploredTopics.filter((t) => t.broad_topic !== broadTopicName);
+    setExploredTopics(updated);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated.slice(0, 10)));
+    } catch {
+      // ignore
+    }
+    if (selectedId === `topic:${broadTopicName}`) {
+      if (updated.length > 0) {
+        setSelectedId(`topic:${updated[0].broad_topic}`);
+      } else if (modules.length > 0) {
+        setSelectedId(modules[0].id);
+      } else {
+        setSelectedId('');
+      }
+    }
+  };
+
+  const deleteModule = (moduleId: string) => {
+    const updated = modules.filter((m) => m.id !== moduleId);
+    setModules(updated);
+    if (selectedId === moduleId) {
+      if (updated.length > 0) {
+        setSelectedId(updated[0].id);
+      } else if (exploredTopics.length > 0) {
+        setSelectedId(`topic:${exploredTopics[0].broad_topic}`);
+      } else {
+        setSelectedId('');
+      }
+    }
+  };
+
+  const filteredExploredTopics = exploredTopics.filter((t) =>
+    t.broad_topic.toLowerCase().includes(moduleSearch.trim().toLowerCase())
+  );
+  const filteredModules = modules.filter((m) =>
+    m.title.toLowerCase().includes(moduleSearch.trim().toLowerCase())
+  );
 
   useEffect(() => {
     try {
@@ -153,7 +194,6 @@ export function ModulesPage() {
   return (
     <section className="space-y-6">
       <header>
-        <p className="text-sm font-semibold text-violet-700">Learning</p>
         <h1 className="mt-1 text-3xl font-bold text-slate-900">Learning Modules</h1>
         <p className="mt-2 text-slate-600 sm:whitespace-nowrap xl:whitespace-normal">Continue published modules or explore any broad topic broken into subtopics with top-viewed videos, blogs, and courses.</p>
       </header>
@@ -231,37 +271,95 @@ export function ModulesPage() {
       {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
       {loading ? <ModulesLoadingWorkspace /> : (!modules.length && !exploredTopics.length) ? <div className="rounded-xl border border-dashed bg-white p-10 text-center"><BookOpen className="mx-auto h-8 w-8 text-slate-400" /><h2 className="mt-3 font-semibold text-slate-900">No modules available yet</h2><p className="mt-2 text-sm text-slate-600">Published learning modules or explored topics will appear here.</p></div> : (
         <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-          <nav aria-label="Available learning modules" className="space-y-2">
-            {exploredTopics.map((topic) => {
-              const isSelected = selectedTopic?.broad_topic === topic.broad_topic;
-              const isNew = newlyGeneratedId === `topic:${topic.broad_topic}`;
-              const doneCount = (completedSubtopics[topic.broad_topic] ?? []).length;
-              const pct = topic.subtopics.length ? Math.round((doneCount / topic.subtopics.length) * 100) : 0;
-              return (
-                <button
-                  key={`topic:${topic.broad_topic}`}
-                  type="button"
-                  onClick={() => setSelectedId(`topic:${topic.broad_topic}`)}
-                  className={`w-full rounded-xl border p-4 text-left transition-all duration-300 ${
-                    isNew
-                      ? 'border-violet-500 bg-violet-50/90 shadow-[0_0_22px_rgba(139,92,246,0.55)] ring-2 ring-violet-400 animate-pulse'
-                      : isSelected
-                      ? 'border-violet-500 bg-violet-50'
-                      : 'border-slate-200 bg-white hover:border-slate-300'
-                  }`}
-                >
-                  <span className="block font-semibold text-slate-900">{topic.broad_topic}</span>
-                  <span className="mt-1 block text-xs text-slate-600">{topic.ai_generated ? 'AI Topic' : 'Topic'} · {topic.subtopics.length} subtopics</span>
-                  <span className="mt-3 block h-1.5 overflow-hidden rounded bg-slate-200"><span className="block h-full rounded bg-violet-600" style={{ width: `${pct}%` }} /></span>
-                  <span className="mt-1 block text-xs text-slate-600">{pct}% complete</span>
-                </button>
-              );
-            })}
-            {modules.map((module) => <button key={module.id} type="button" onClick={() => setSelectedId(module.id)} className={`w-full rounded-xl border p-4 text-left ${selected?.id === module.id ? 'border-violet-500 bg-violet-50' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
-              <span className="block font-semibold text-slate-900">{module.title}</span><span className="mt-1 block text-xs text-slate-600">{module.difficulty} · {module.lessons.length} lessons</span>
-              <span className="mt-3 block h-1.5 overflow-hidden rounded bg-slate-200"><span className="block h-full rounded bg-violet-600" style={{ width: `${Math.round(module.completion_percentage)}%` }} /></span><span className="mt-1 block text-xs text-slate-600">{Math.round(module.completion_percentage)}% complete</span>
-            </button>)}
-          </nav>
+          <div>
+            <div className="relative mb-3">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={moduleSearch}
+                onChange={(e) => setModuleSearch(e.target.value)}
+                placeholder="Search modules..."
+                aria-label="Search modules"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 shadow-2xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+              />
+            </div>
+            <nav aria-label="Available learning modules" className="space-y-2 max-h-[640px] overflow-y-auto pr-1">
+              {filteredExploredTopics.map((topic) => {
+                const isSelected = selectedTopic?.broad_topic === topic.broad_topic;
+                const isNew = newlyGeneratedId === `topic:${topic.broad_topic}`;
+                const doneCount = (completedSubtopics[topic.broad_topic] ?? []).length;
+                const pct = topic.subtopics.length ? Math.round((doneCount / topic.subtopics.length) * 100) : 0;
+                return (
+                  <div
+                    key={`topic:${topic.broad_topic}`}
+                    onClick={() => setSelectedId(`topic:${topic.broad_topic}`)}
+                    className={`group relative w-full cursor-pointer rounded-xl border p-4 text-left transition-all duration-300 ${
+                      isNew
+                        ? 'animate-bulb-glow border-violet-500 bg-violet-50/90 ring-2 ring-violet-400'
+                        : isSelected
+                        ? 'border-violet-500 bg-violet-50 shadow-xs'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-1.5">
+                      <span className="block font-semibold leading-snug text-slate-900">{topic.broad_topic}</span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteTopic(topic.broad_topic);
+                        }}
+                        className="rounded-md p-1 text-slate-400 opacity-60 transition hover:bg-rose-50 hover:text-rose-600 hover:opacity-100 group-hover:opacity-100 shrink-0"
+                        title="Delete module"
+                        aria-label={`Delete ${topic.broad_topic}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <span className="mt-1 block text-xs text-slate-600">{topic.ai_generated ? 'AI Topic' : 'Topic'} · {topic.subtopics.length} subtopics</span>
+                    <span className="mt-3 block h-1.5 overflow-hidden rounded bg-slate-200"><span className="block h-full rounded bg-violet-600" style={{ width: `${pct}%` }} /></span>
+                    <span className="mt-1 block text-xs text-slate-600">{pct}% complete</span>
+                  </div>
+                );
+              })}
+              {filteredModules.map((module) => {
+                const isSelected = selected?.id === module.id;
+                return (
+                  <div
+                    key={module.id}
+                    onClick={() => setSelectedId(module.id)}
+                    className={`group relative w-full cursor-pointer rounded-xl border p-4 text-left transition-all duration-200 ${
+                      isSelected ? 'border-violet-500 bg-violet-50 shadow-xs' : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-1.5">
+                      <span className="block font-semibold leading-snug text-slate-900">{module.title}</span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteModule(module.id);
+                        }}
+                        className="rounded-md p-1 text-slate-400 opacity-60 transition hover:bg-rose-50 hover:text-rose-600 hover:opacity-100 group-hover:opacity-100 shrink-0"
+                        title="Delete module"
+                        aria-label={`Delete ${module.title}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <span className="mt-1 block text-xs text-slate-600">{module.difficulty} · {module.lessons.length} lessons</span>
+                    <span className="mt-3 block h-1.5 overflow-hidden rounded bg-slate-200"><span className="block h-full rounded bg-violet-600" style={{ width: `${Math.round(module.completion_percentage)}%` }} /></span>
+                    <span className="mt-1 block text-xs text-slate-600">{Math.round(module.completion_percentage)}% complete</span>
+                  </div>
+                );
+              })}
+              {filteredExploredTopics.length === 0 && filteredModules.length === 0 && (
+                <div className="rounded-xl border border-dashed p-4 text-center text-xs text-slate-500">
+                  No modules match "{moduleSearch}".
+                </div>
+              )}
+            </nav>
+          </div>
           {selectedTopic ? (
             <article className="rounded-xl border border-slate-200 bg-white p-5 sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-3">

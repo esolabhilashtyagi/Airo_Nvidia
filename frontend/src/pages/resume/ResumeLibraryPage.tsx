@@ -73,7 +73,6 @@ export function ResumeLibraryPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-violet-700">Resume intelligence</p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">My resumes</h1>
           <p className="mt-1 text-sm text-slate-500 sm:whitespace-nowrap xl:whitespace-normal">Upload a resume to extract its contents and request role-aware feedback.</p>
         </div>

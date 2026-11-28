@@ -31,7 +31,6 @@ export function ReportsPage() {
 
   return <main className="space-y-6">
     <header className="rounded-2xl border border-violet-100 bg-gradient-to-br from-white via-white to-violet-50/80 p-6 shadow-sm sm:p-8">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-violet-700">Your progress</p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-3xl font-bold tracking-tight text-slate-950">Performance reports</h1><p className="mt-2 max-w-none text-sm leading-6 text-slate-600 sm:whitespace-nowrap xl:whitespace-normal">A clear view of your practice activity, topic results, and completed evaluations.</p></div><span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600"><ChartNoAxesCombined className="h-4 w-4 text-violet-700" />Saved activity only</span></div>
     </header>
     {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">{error}</div>}

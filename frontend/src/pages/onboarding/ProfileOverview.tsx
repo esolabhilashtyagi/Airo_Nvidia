@@ -39,7 +39,7 @@ function DetailCard({ icon: Icon, title, children, className = '' }: {
   children: ReactNode;
   className?: string;
 }) {
-  return <article className={`rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_8px_26px_-20px_rgba(30,41,59,0.45)] sm:p-6 ${className}`}>
+  return <article className={`break-inside-avoid mb-4 inline-block w-full rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:p-6 ${className}`}>
     <div className="mb-4 flex items-center gap-3">
       <span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-50 text-violet-700"><Icon className="h-5 w-5" /></span>
       <h2 className="font-semibold tracking-tight text-slate-900">{title}</h2>
@@ -115,8 +115,7 @@ export function ProfileOverview({ profile, onEdit }: { profile: CandidateProfile
   return <section className="mx-auto max-w-5xl space-y-6 sm:space-y-8">
     <header className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
       <div>
-        <p className="text-sm font-semibold tracking-wide text-violet-700">Your career profile</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Candidate information</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Candidate information</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">Review your details or build a resume from your saved profile.</p>
       </div>
       <div className="flex flex-wrap gap-3">
@@ -168,7 +167,7 @@ export function ProfileOverview({ profile, onEdit }: { profile: CandidateProfile
       </div>
     </article>
 
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="columns-1 gap-4 lg:columns-2">
       <DetailCard icon={UserRound} title="Contact & summary">
         <div className="space-y-2 text-sm text-slate-700">{[profile.phone, profile.location, profile.linkedin_url, profile.github_url].filter(Boolean).map((value) => <p key={value}>{value}</p>)}{profile.professional_summary && <p className="border-t border-slate-100 pt-3 leading-6">{profile.professional_summary}</p>}{![profile.phone, profile.location, profile.linkedin_url, profile.github_url, profile.professional_summary].some(Boolean) && <p className="text-slate-600">Add contact information and a short summary to your profile.</p>}</div>
       </DetailCard>

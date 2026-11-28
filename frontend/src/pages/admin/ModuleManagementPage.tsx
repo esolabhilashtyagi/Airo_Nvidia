@@ -96,7 +96,7 @@ export function ModuleManagementPage() {
   }
 
   return <main className="space-y-6">
-    <header><p className="text-sm font-semibold text-purple-700">Content management</p><h1 className="mt-1 text-3xl font-bold">Learning module administration</h1><p className="mt-2 text-slate-600">Create, edit, sequence, publish and archive learning modules while retaining candidate progress.</p></header>
+    <header><h1 className="mt-1 text-3xl font-bold">Learning module administration</h1><p className="mt-2 text-slate-600">Create, edit, sequence, publish and archive learning modules while retaining candidate progress.</p></header>
     {error && <div role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
     <form onSubmit={create} className="grid gap-4 rounded-xl border bg-white p-5 md:grid-cols-2">
       <h2 className="text-lg font-semibold md:col-span-2">New module draft</h2>

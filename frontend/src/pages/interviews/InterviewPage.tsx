@@ -91,7 +91,6 @@ export function InterviewPage() {
 
   return <main className="mx-auto max-w-4xl space-y-6">
     <header>
-      <p className="text-sm font-semibold text-violet-700">Interview practice</p>
       <h1 className="mt-1 text-3xl font-bold text-slate-900">Mock interview</h1>
       <p className="mt-2 text-slate-600 sm:whitespace-nowrap xl:whitespace-normal">Practice role-specific questions, follow-ups, and get structured feedback.</p>
     </header>
