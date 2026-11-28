@@ -51,9 +51,10 @@ export const Navbar: React.FC<{ onMenuClick?: () => void }> = ({ onMenuClick }) 
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         {/* Active Industry / Target Role Badge */}
         {profile?.target_role && (
-          <div className="hidden md:flex items-center gap-2 px-3 py-1 bg-violet-50 text-violet-700 rounded-full border border-violet-200/80 text-xs font-semibold">
-            <span className="w-2 h-2 rounded-full bg-violet-500 animate-pulse" />
-            {profile.target_role}
+          <div className="hidden md:flex items-center gap-1.5 px-3 py-1 bg-violet-50 text-violet-700 rounded-full border border-violet-200/80 text-xs">
+            <span className="w-2 h-2 rounded-full bg-violet-500 animate-pulse shrink-0" />
+            <span className="text-violet-600 font-medium">My Target Role:</span>
+            <span className="font-semibold text-violet-900">{profile.target_role}</span>
             {profile.industry?.name && (
               <span className="text-violet-500 font-normal">({profile.industry.name})</span>
             )}

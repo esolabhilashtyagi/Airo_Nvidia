@@ -23,7 +23,7 @@ const provenanceLabel: Record<Question['source_provenance'], string> = {
 };
 
 const CANONICAL_ROUNDS = [
-  { id: '', label: 'All Rounds' },
+  { id: 'all', label: 'All Rounds' },
   { id: '1', label: 'Round 1: Screening & Fundamentals' },
   { id: '2', label: 'Round 2: Core Craft & Execution' },
   { id: '3', label: 'Round 3: Applied Design & Case Study' },
@@ -87,7 +87,7 @@ export function QuestionBankPage() {
   const [companyQuestions, setCompanyQuestions] = useState<CompanyInterviewQuestion[]>([]);
   const [companies, setCompanies] = useState<CompanySummary[]>([]);
   const [selectedCompany, setSelectedCompany] = useState<string>('');
-  const [selectedRound, setSelectedRound] = useState<string>('');
+  const [selectedRound, setSelectedRound] = useState<string | null>(null);
   const [companyCategory, setCompanyCategory] = useState<string>('');
   const [companyDifficulty, setCompanyDifficulty] = useState<string>('');
   const [companySearch, setCompanySearch] = useState<string>('');
@@ -209,7 +209,7 @@ export function QuestionBankPage() {
           role: effectiveRole,
           yoe: targetYoE,
           skills: skillsArr,
-          round_number: selectedRound ? parseInt(selectedRound, 10) : undefined,
+          round_number: selectedRound && selectedRound !== 'all' ? parseInt(selectedRound, 10) : undefined,
         }),
       ]);
       setDynamicDorks(dorksResp ?? null);
@@ -233,7 +233,7 @@ export function QuestionBankPage() {
         role: effectiveRole,
         yoe: targetYoE,
         skills: skillsArr,
-        round_number: selectedRound ? parseInt(selectedRound, 10) : undefined,
+        round_number: selectedRound && selectedRound !== 'all' ? parseInt(selectedRound, 10) : undefined,
         difficulty: companyDifficulty || undefined,
         platforms: scrapePlatforms,
         keyword: companySearchInput || '',
@@ -320,7 +320,7 @@ export function QuestionBankPage() {
       const params: Record<string, any> = {
         company: selectedCompany,
         role: effectiveRole !== 'All Roles' ? effectiveRole : undefined,
-        round_number: selectedRound ? parseInt(selectedRound, 10) : undefined,
+        round_number: selectedRound && selectedRound !== 'all' ? parseInt(selectedRound, 10) : undefined,
         category: companyCategory || undefined,
         difficulty: companyDifficulty || undefined,
         search: companySearch || undefined,
@@ -601,8 +601,8 @@ export function QuestionBankPage() {
                 <p className="text-xs text-slate-500">Progressive targeted interview generation</p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                {selectedCompany ? (
+              <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                {selectedCompany && (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 font-semibold text-violet-800 border border-violet-200 shadow-2xs">
                     <span>{entityMode === 'startup' ? `Startup${selectedIndustry ? ` · ${selectedIndustry}` : ''}` : selectedCompany}</span>
                     <button
@@ -613,18 +613,14 @@ export function QuestionBankPage() {
                         setCompanyQuestions([]);
                         setCompanyTotal(0);
                       }}
-                      className="flex h-3.5 w-3.5 items-center justify-center rounded-full hover:bg-violet-200 text-violet-600 transition"
+                      className="flex h-3.5 w-3.5 items-center justify-center rounded-full hover:bg-violet-200 text-violet-600 transition cursor-pointer"
                       title="Clear company"
                     >
                       <X className="h-2.5 w-2.5 stroke-[2.5]" />
                     </button>
                   </span>
-                ) : (
-                  <span className="rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-600 border border-slate-200 text-xs">
-                    Choose Company / Startup
-                  </span>
                 )}
-                {flowStep >= 2 && (
+                {flowStep >= 2 && effectiveRole && (
                   <span className="rounded-md bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-800 border border-indigo-200">
                     {effectiveRole}
                   </span>
@@ -634,6 +630,43 @@ export function QuestionBankPage() {
                     {targetYoE}y exp
                   </span>
                 )}
+
+                {/* Company / Startup Mode Switch exclusively in top-right corner */}
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEntityMode('company');
+                      if (selectedCompany.toLowerCase() === 'startup' && companies.length > 0) {
+                        setSelectedCompany(companies[0].name);
+                      }
+                      setSelectedIndustry('');
+                      setCompanyPage(1);
+                    }}
+                    className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                      entityMode === 'company'
+                        ? 'bg-white text-violet-800 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Company
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEntityMode('startup');
+                      setSelectedCompany('Startup');
+                      setCompanyPage(1);
+                    }}
+                    className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                      entityMode === 'startup'
+                        ? 'bg-emerald-700 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Startup
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -702,47 +735,12 @@ export function QuestionBankPage() {
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900">Step 1: Choose Company or Startup</h3>
+                    <h3 className="text-sm font-bold text-slate-900">Step 1: Choose {entityMode === 'startup' ? 'Startup Industry' : 'Company'}</h3>
                     <p className="text-xs text-slate-500">
                       {entityMode === 'company'
-                        ? 'Type a company name to see suggestions, or switch to Startup to search by industry.'
-                        : 'Search or pick your startup industry.'}
+                        ? 'Type a company name or choose from verified top tech employers below.'
+                        : 'Search or select your startup industry to explore targeted startup interview questions.'}
                     </p>
-                  </div>
-                  <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEntityMode('company');
-                        if (selectedCompany.toLowerCase() === 'startup' && companies.length > 0) {
-                          setSelectedCompany(companies[0].name);
-                        }
-                        setSelectedIndustry('');
-                        setCompanyPage(1);
-                      }}
-                      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                        entityMode === 'company'
-                          ? 'bg-white text-violet-800 shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      Company
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEntityMode('startup');
-                        setSelectedCompany('Startup');
-                        setCompanyPage(1);
-                      }}
-                      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                        entityMode === 'startup'
-                          ? 'bg-emerald-700 text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
-                    >
-                      Startup
-                    </button>
                   </div>
                 </div>
 
@@ -1183,10 +1181,10 @@ export function QuestionBankPage() {
                     key={r.id}
                     type="button"
                     onClick={() => {
-                      setSelectedRound(r.id);
+                      setSelectedRound((prev) => (prev === r.id ? null : r.id));
                       setCompanyPage(1);
                     }}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                       selectedRound === r.id
                         ? 'bg-violet-700 text-white shadow-xs'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -1343,42 +1341,15 @@ export function QuestionBankPage() {
                         <button
                           type="button"
                           onClick={() => exportCleanCsv()}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800"
+                          className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800 cursor-pointer"
                         >
                           <Download className="h-3.5 w-3.5" />
                           <span>Download CSV</span>
                         </button>
                       </div>
                       <p className="mt-1 text-xs text-emerald-700">
-                        Exact problem statements, optimal solution approaches, and tested competencies synthesized for Rounds 1–5.
+                        Synthesized interview questions with tested competencies are available for practice below.
                       </p>
-                      <div className="mt-3 max-h-60 space-y-2 overflow-y-auto">
-                        {synthesizedRoundQs.map((sq, sIdx) => (
-                          <div key={sIdx} className="rounded border border-emerald-200 bg-white p-2.5 text-xs shadow-xs">
-                            <div className="flex items-center justify-between">
-                              <span className="font-bold text-emerald-900">
-                                Round {sq.round_number}: {sq.category}
-                              </span>
-                              <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
-                                {sq.difficulty}
-                              </span>
-                            </div>
-                            <p className="mt-1 line-clamp-2 text-slate-700">{sq.question_text}</p>
-                            <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1.5">
-                              <span className="text-[10px] text-slate-500">
-                                Skills: {sq.skills_tested?.slice(0, 3).join(', ')}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => openCompanyQuestion(sq)}
-                                className="font-bold text-violet-700 hover:text-violet-800"
-                              >
-                                Practice →
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
                     </div>
                   )}
                 </div>
