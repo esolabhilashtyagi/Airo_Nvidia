@@ -42,6 +42,10 @@ services:
         value: nvidia
       - key: NVIDIA_API_KEY
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false
       - key: NVIDIA_MODEL
         value: nvidia/nemotron-3.5-lightning-30b-a3b
       - key: NVIDIA_BASE_URL
@@ -82,7 +86,7 @@ services:
     name: aairo-frontend
     runtime: static
     rootDir: frontend
-    buildCommand: npm install && npm run build
+    buildCommand: npm ci && npm run build
     staticPublishPath: ./dist
     routes:
       - type: rewrite
