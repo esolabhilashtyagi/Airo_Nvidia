@@ -26,6 +26,7 @@ from app.schemas.resume import (
 )
 from app.services.resume_service import ResumeService
 from app.services.resume_builder import build_profile_resume_docx, build_profile_resume_pdf, safe_resume_filename
+from app.services.resume_export import ResumeExportService, SectionChoice
 from app.services.ats_access import ATSAccessService
 from app.services.resume_template_access import ResumeTemplateAccessService
 
@@ -212,3 +213,84 @@ async def delete_resume(
 ):
     await ResumeService.delete_resume(db, resume_id, candidate_profile.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+async def _enforce_export_access(
+    db: AsyncSession, user_id: uuid.UUID, template: str, file_format: str
+) -> None:
+    if template != "standard" and not await ResumeTemplateAccessService.has_access(db, user_id):
+        raise HTTPException(status_code=402, detail="Unlock premium resume layouts to use this style.")
+    if template == "standard" and file_format != "pdf":
+        raise HTTPException(status_code=402, detail="Editable exports are included with premium resume layouts.")
+
+
+@router.get("/{resume_id}/export", response_class=StreamingResponse)
+async def export_enhanced_resume(
+    resume_id: uuid.UUID,
+    version: str = Query(default="latest"),
+    template: str = Query(default="standard", pattern="^(standard|modern|classic|compact)$"),
+    file_format: str = Query(default="pdf", alias="format", pattern="^(pdf|docx)$"),
+    candidate_profile: CandidateProfile = Depends(get_current_candidate_profile),
+    db: AsyncSession = Depends(get_async_db),
+):
+    await _enforce_export_access(db, candidate_profile.user_id, template, file_format)
+    try:
+        content, filename, export_notes = await ResumeExportService.export_enhanced_resume(
+            db, resume_id, candidate_profile.id, version=version, template=template, file_format=file_format
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    media_type = "application/pdf" if file_format == "pdf" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
+    if export_notes:
+        headers["X-Export-Notes"] = export_notes
+    return StreamingResponse(iter([content]), media_type=media_type, headers=headers)
+
+
+@router.get("/{resume_id}/refined-preview", response_model=APIResponse[dict])
+async def get_refined_resume_preview(
+    resume_id: uuid.UUID,
+    version: str = Query(default="latest"),
+    candidate_profile: CandidateProfile = Depends(get_current_candidate_profile),
+    db: AsyncSession = Depends(get_async_db),
+):
+    preview = await ResumeExportService.refined_preview(db, resume_id, candidate_profile.id, version=version)
+    return APIResponse(data=preview, message="Refined resume preview generated")
+
+
+from pydantic import BaseModel, Field
+
+
+class RefinedExportRequest(BaseModel):
+    version: str = "latest"
+    template: str = Field(default="standard", pattern="^(standard|modern|classic|compact)$")
+    format: str = Field(default="pdf", pattern="^(pdf|docx)$")
+    choices: dict[str, SectionChoice] = Field(default_factory=dict)
+
+
+@router.post("/{resume_id}/refined-export", response_class=StreamingResponse)
+async def export_refined_resume(
+    resume_id: uuid.UUID,
+    request: RefinedExportRequest,
+    candidate_profile: CandidateProfile = Depends(get_current_candidate_profile),
+    db: AsyncSession = Depends(get_async_db),
+):
+    await _enforce_export_access(db, candidate_profile.user_id, request.template, request.format)
+    try:
+        content, filename = await ResumeExportService.export_refined_resume(
+            db,
+            resume_id,
+            candidate_profile.id,
+            version=request.version,
+            template=request.template,
+            file_format=request.format,
+            choices=request.choices,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    media_type = "application/pdf" if request.format == "pdf" else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    return StreamingResponse(
+        iter([content]),
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

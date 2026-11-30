@@ -78,6 +78,9 @@ All API endpoints are versioned under `/api/v1` and return standardized JSON env
 - `DELETE /{id}`: Remove candidate-owned resume and stored file.
 - `POST /{id}/ats-review`: Save a deterministic job-description match estimate (`job_title`, `job_description`, 80–12,000 chars).
 - `GET /{id}/ats-review`: Retrieve the latest estimate for the candidate-owned resume.
+- `GET /{id}/export?format=pdf&version=latest&template=standard`: Stream an ATS-friendly PDF (or premium DOCX) generated from the selected resume version with accepted enhancements applied (`X-Export-Notes` header added when reconstructed from `enhanced_text`).
+- `GET /{id}/refined-preview?version=latest`: Return a deterministic merge preview combining the uploaded resume with the candidate's saved profile, plus a `conflicts` list and `accepted_enhancements_count`.
+- `POST /{id}/refined-export`: Stream a refined PDF (or premium DOCX) combining the uploaded resume and saved profile with per-section `choices` (`resume | profile | merge`).
 - `POST /{id}/analyze` and `/enhance` accept the optional same job payload for job-targeted AI suggestions; the job description is context, never evidence about candidate skills.
 
 Image OCR requires Tesseract; scanned-PDF OCR additionally requires PyMuPDF. Analysis requires configured Gemini.

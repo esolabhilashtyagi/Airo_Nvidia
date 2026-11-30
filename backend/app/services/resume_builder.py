@@ -398,6 +398,307 @@ def build_profile_resume_pdf(user: Any, profile: Any, template: ResumeTemplate =
     return content
 
 
+def normalize_parsed_resume_data(parsed_data: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Normalize parsed_data (or merged JSON) into (contact, sections) for export builders."""
+    raw_contact = parsed_data.get("contact_info") if isinstance(parsed_data.get("contact_info"), dict) else {}
+    contact = {
+        "full_name": str(raw_contact.get("full_name") or "").strip(),
+        "email": str(raw_contact.get("email") or "").strip(),
+        "phone": str(raw_contact.get("phone") or "").strip(),
+        "location": str(raw_contact.get("location") or "").strip(),
+        "links": [str(u).strip() for u in (raw_contact.get("links") or []) if str(u).strip()],
+    }
+
+    skills = [str(s).strip() for s in (parsed_data.get("skills") or []) if str(s).strip()]
+
+    experience: list[dict[str, Any]] = []
+    for item in parsed_data.get("experience") or []:
+        if isinstance(item, str):
+            experience.append({"role": item.strip(), "company": "", "date_range": "", "bullets": []})
+        elif isinstance(item, dict):
+            role = str(item.get("role") or item.get("title") or item.get("job_title") or "").strip()
+            company = str(item.get("company") or item.get("company_name") or "").strip()
+            dates = str(item.get("date_range") or item.get("dates") or "").strip()
+            raw_entry = str(item.get("raw_entry") or "").strip()
+            if not role and raw_entry:
+                role = raw_entry.splitlines()[0].strip()
+            bullets = [str(b).strip() for b in (item.get("responsibilities") or item.get("bullets") or []) if str(b).strip()]
+            experience.append({"role": role, "company": company, "date_range": dates, "bullets": bullets})
+
+    education: list[dict[str, Any]] = []
+    for item in parsed_data.get("education") or []:
+        if isinstance(item, str):
+            education.append({"degree": item.strip(), "institution": "", "year": ""})
+        elif isinstance(item, dict):
+            degree = str(item.get("degree") or item.get("degree_name") or "").strip()
+            institution = str(item.get("institution") or item.get("university") or "").strip()
+            year = str(item.get("graduation_year") or item.get("year") or "").strip()
+            raw_entry = str(item.get("raw_entry") or "").strip()
+            if not degree and raw_entry:
+                degree = raw_entry
+            education.append({"degree": degree, "institution": institution, "year": year})
+
+    projects: list[dict[str, Any]] = []
+    for item in parsed_data.get("structured_projects") or parsed_data.get("projects") or []:
+        if isinstance(item, str):
+            projects.append({"name": item.strip(), "tech": "", "bullets": []})
+        elif isinstance(item, dict):
+            name = str(item.get("name") or item.get("title") or "").strip()
+            tech = item.get("technologies") or item.get("tech") or ""
+            if isinstance(tech, list):
+                tech = ", ".join(str(t).strip() for t in tech if str(t).strip())
+            bullets = [str(b).strip() for b in (item.get("bullets") or []) if str(b).strip()]
+            desc = str(item.get("description") or "").strip()
+            if desc and not bullets:
+                bullets = [desc]
+            if name or bullets:
+                projects.append({"name": name, "tech": str(tech).strip(), "bullets": bullets})
+
+    certifications: list[str] = []
+    for item in parsed_data.get("certifications") or []:
+        if isinstance(item, str) and item.strip():
+            certifications.append(item.strip())
+        elif isinstance(item, dict):
+            label = " — ".join(str(v).strip() for v in (item.get("name"), item.get("issuer"), item.get("issue_date")) if v and str(v).strip())
+            if label:
+                certifications.append(label)
+
+    languages = [str(l).strip() for l in (parsed_data.get("languages") or []) if str(l).strip()]
+    awards = [str(a).strip() for a in (parsed_data.get("awards") or []) if str(a).strip()]
+    summary = str(parsed_data.get("summary") or "").strip()
+
+    sections = {
+        "summary": summary,
+        "skills": skills,
+        "experience": experience,
+        "education": education,
+        "projects": projects,
+        "certifications": certifications,
+        "languages": languages,
+        "awards": awards,
+    }
+    return contact, sections
+
+
+def build_resume_pdf_from_data(contact: dict[str, Any], sections: dict[str, Any], template: ResumeTemplate = "standard") -> bytes:
+    """Render a clean, single-column, ATS-friendly PDF from normalized contact and section data."""
+    if fitz is None:
+        raise ValueError("PDF resume generation requires PyMuPDF (fitz) runtime support.")
+    if template not in TEMPLATES:
+        raise ValueError("Choose a supported resume layout.")
+
+    has_content = bool(
+        sections.get("summary")
+        or sections.get("skills")
+        or sections.get("experience")
+        or sections.get("education")
+        or sections.get("projects")
+        or sections.get("certifications")
+        or sections.get("awards")
+    )
+    if not has_content:
+        raise ValueError("No structured resume sections are available to export.")
+
+    style = TEMPLATES[template]
+    accent_hex = style["accent"]
+    ink_hex = style["ink"]
+
+    def color(value: str) -> tuple[float, float, float]:
+        return tuple(int(value[index:index + 2], 16) / 255 for index in (0, 2, 4))
+
+    accent, ink = color(accent_hex), color(ink_hex)
+    left = 42 if template == "compact" else 52
+    right = 42 if template == "compact" else 52
+    top = 40 if template == "compact" else 48
+    bottom = 42
+    page_width, page_height = fitz.paper_size("a4")
+    body_size = 8.7 if template == "compact" else 9.4
+    line_height = body_size * 1.42
+    doc = fitz.open()
+    page = doc.new_page(width=page_width, height=page_height)
+    y = top
+
+    def clean(text: Any) -> str:
+        return str(text).replace("\u2011", "-").replace("\u2022", "•").encode("cp1252", "replace").decode("cp1252")
+
+    def new_page() -> None:
+        nonlocal page, y
+        page = doc.new_page(width=page_width, height=page_height)
+        y = top
+
+    def ensure_room(height: float) -> None:
+        if y + height > page_height - bottom:
+            new_page()
+
+    def wrap(text: str, size: float, bold: bool = False, max_width: float | None = None) -> list[str]:
+        fontname = "hebo" if bold else "helv"
+        limit = max_width or (page_width - left - right)
+        lines: list[str] = []
+        for raw_line in clean(text).splitlines() or [""]:
+            words = raw_line.split()
+            if not words:
+                continue
+            current = words[0]
+            for word in words[1:]:
+                candidate = f"{current} {word}"
+                if fitz.get_text_length(candidate, fontname=fontname, fontsize=size) <= limit:
+                    current = candidate
+                else:
+                    lines.append(current)
+                    current = word
+            lines.append(current)
+        return lines
+
+    def text_block(text: str, size: float = body_size, bold: bool = False, rgb: tuple[float, float, float] = (0.14, 0.17, 0.22), indent: float = 0, gap: float = 3, center: bool = False) -> None:
+        nonlocal y
+        fontname = "hebo" if bold else "helv"
+        lines = wrap(text, size, bold, page_width - left - right - indent)
+        for line in lines:
+            ensure_room(size * 1.45)
+            x = left + indent
+            if center:
+                width = fitz.get_text_length(line, fontname=fontname, fontsize=size)
+                x = max(left, (page_width - width) / 2)
+            page.insert_text((x, y + size), line, fontname=fontname, fontsize=size, color=rgb)
+            y += size * 1.4
+        y += gap
+
+    def section(title: str) -> None:
+        nonlocal y
+        ensure_room(34)
+        y += 8 if template == "compact" else 11
+        page.insert_text((left, y + 10), clean(title.upper()), fontname="hebo", fontsize=10, color=accent)
+        y += 14
+        page.draw_line((left, y), (page_width - right, y), color=accent, width=0.9)
+        y += 6
+
+    full_name = contact.get("full_name") or "Candidate Resume"
+    text_block(full_name, size=20 if template == "compact" else 22, bold=True, rgb=ink, gap=2, center=style["center"])
+    contact_parts = [p for p in (contact.get("email"), contact.get("phone"), contact.get("location")) if p]
+    if contact.get("links"):
+        contact_parts.extend(contact["links"][:3])
+    if contact_parts:
+        text_block("  |  ".join(contact_parts), size=8.6, rgb=(0.35, 0.40, 0.48), gap=6, center=style["center"])
+
+    if sections.get("summary"):
+        section("Summary")
+        text_block(sections["summary"], size=body_size, gap=4)
+
+    if sections.get("skills"):
+        section("Skills")
+        text_block("  •  ".join(sections["skills"]), size=body_size, gap=4)
+
+    if sections.get("experience"):
+        section("Experience")
+        for exp in sections["experience"]:
+            heading_parts = [p for p in (exp.get("role"), exp.get("company")) if p]
+            heading = " — ".join(heading_parts)
+            if exp.get("date_range"):
+                heading = f"{heading} ({exp['date_range']})" if heading else exp["date_range"]
+            if heading:
+                text_block(heading, size=body_size + 0.3, bold=True, rgb=ink, gap=2)
+            for bullet in exp.get("bullets") or []:
+                text_block(f"• {bullet}", size=body_size, indent=10, gap=1.5)
+            y += 3
+
+    if sections.get("projects"):
+        section("Projects")
+        for proj in sections["projects"]:
+            heading = proj.get("name") or ""
+            if proj.get("tech"):
+                heading = f"{heading} ({proj['tech']})" if heading else proj["tech"]
+            if heading:
+                text_block(heading, size=body_size + 0.2, bold=True, rgb=ink, gap=1.5)
+            for bullet in proj.get("bullets") or []:
+                text_block(f"• {bullet}", size=body_size, indent=10, gap=1.5)
+
+    if sections.get("education"):
+        section("Education")
+        for edu in sections["education"]:
+            parts = [p for p in (edu.get("degree"), edu.get("institution"), edu.get("year")) if p]
+            if parts:
+                text_block(" — ".join(parts), size=body_size, gap=2)
+
+    if sections.get("certifications"):
+        section("Certifications")
+        for cert in sections["certifications"]:
+            text_block(f"• {cert}", size=body_size, indent=10, gap=1.5)
+
+    if sections.get("awards"):
+        section("Awards & Honors")
+        for award in sections["awards"]:
+            text_block(f"• {award}", size=body_size, indent=10, gap=1.5)
+
+    if sections.get("languages"):
+        section("Languages")
+        text_block("  •  ".join(sections["languages"]), size=body_size, gap=3)
+
+    for page_number, output_page in enumerate(doc, start=1):
+        output_page.draw_line((left, page_height - 28), (page_width - right, page_height - 28), color=(0.87, 0.89, 0.92), width=0.5)
+        output_page.insert_text((page_width - right - 48, page_height - 15), f"{page_number}", fontname="helv", fontsize=8, color=(0.43, 0.47, 0.54))
+    content = doc.tobytes(garbage=4, deflate=True)
+    doc.close()
+    return content
+
+
+def build_resume_docx_from_data(contact: dict[str, Any], sections: dict[str, Any], template: ResumeTemplate = "standard") -> bytes:
+    """Render a styled DOCX from normalized contact and section data."""
+    if template not in TEMPLATES:
+        raise ValueError("Choose a supported resume layout.")
+    document = Document()
+    full_name = contact.get("full_name") or "Candidate Resume"
+    document.add_heading(full_name, level=0)
+    contact_parts = [p for p in (contact.get("email"), contact.get("phone"), contact.get("location")) if p] + list(contact.get("links") or [])[:3]
+    if contact_parts:
+        document.add_paragraph(" | ".join(contact_parts))
+    if sections.get("summary"):
+        document.add_heading("Summary", level=1)
+        document.add_paragraph(sections["summary"])
+    if sections.get("skills"):
+        document.add_heading("Skills", level=1)
+        document.add_paragraph(", ".join(sections["skills"]))
+    if sections.get("experience"):
+        document.add_heading("Experience", level=1)
+        for exp in sections["experience"]:
+            heading = " — ".join(p for p in (exp.get("role"), exp.get("company")) if p)
+            if exp.get("date_range"):
+                heading = f"{heading} ({exp['date_range']})" if heading else exp["date_range"]
+            if heading:
+                document.add_paragraph(heading).runs[0].bold = True
+            for bullet in exp.get("bullets") or []:
+                document.add_paragraph(bullet, style="List Bullet")
+    if sections.get("projects"):
+        document.add_heading("Projects", level=1)
+        for proj in sections["projects"]:
+            heading = proj.get("name") or ""
+            if proj.get("tech"):
+                heading = f"{heading} ({proj['tech']})"
+            if heading:
+                document.add_paragraph(heading).runs[0].bold = True
+            for bullet in proj.get("bullets") or []:
+                document.add_paragraph(bullet, style="List Bullet")
+    if sections.get("education"):
+        document.add_heading("Education", level=1)
+        for edu in sections["education"]:
+            parts = [p for p in (edu.get("degree"), edu.get("institution"), edu.get("year")) if p]
+            if parts:
+                document.add_paragraph(" — ".join(parts))
+    if sections.get("certifications"):
+        document.add_heading("Certifications", level=1)
+        for cert in sections["certifications"]:
+            document.add_paragraph(cert, style="List Bullet")
+    if sections.get("awards"):
+        document.add_heading("Awards & Honors", level=1)
+        for award in sections["awards"]:
+            document.add_paragraph(award, style="List Bullet")
+    if sections.get("languages"):
+        document.add_heading("Languages", level=1)
+        document.add_paragraph(", ".join(sections["languages"]))
+    buf = io.BytesIO()
+    document.save(buf)
+    return buf.getvalue()
+
+
 def safe_resume_filename(full_name: str, template: str = "standard", file_format: str = "pdf") -> str:
     stem = re.sub(r"[^A-Za-z0-9_-]+", "_", full_name).strip("_") or "candidate"
     template_suffix = template if template in TEMPLATES else "resume"

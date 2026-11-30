@@ -97,4 +97,74 @@ export const resumesApi = {
   },
 
   deleteResume: async (resumeId: string) => apiClient<void>(`/resumes/${resumeId}`, { method: 'DELETE' }),
+
+  exportResume: async (
+    resumeId: string,
+    options: { version?: string | number; template?: 'standard' | 'modern' | 'classic' | 'compact'; format?: 'pdf' | 'docx' } = {}
+  ) => {
+    const version = options.version ?? 'latest';
+    const template = options.template ?? 'standard';
+    const format = options.format ?? 'pdf';
+    const token = localStorage.getItem('aairo_access_token');
+    const response = await fetch(
+      `${API_BASE}/resumes/${resumeId}/export?version=${encodeURIComponent(String(version))}&template=${template}&format=${format}`,
+      {
+        method: 'GET',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      }
+    );
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      const detail = body?.error?.message || body?.detail;
+      const message = typeof detail === 'string' ? detail : 'Enhanced resume export failed.';
+      throw new ApiError(message, body?.error?.code || 'RESUME_EXPORT_FAILED');
+    }
+    const filename = response.headers.get('Content-Disposition')?.match(/filename="?([^";]+)"?/i)?.[1] || `enhanced-resume.${format}`;
+    const notes = response.headers.get('X-Export-Notes') || undefined;
+    return { blob: await response.blob(), filename, notes };
+  },
+
+  getRefinedPreview: async (resumeId: string, version: string | number = 'latest') => {
+    return apiClient<{
+      contact: Record<string, any>;
+      sections: Record<string, any>;
+      conflicts: Array<{ section: string; field: string; profile_value: string; resume_value: string; chosen: string }>;
+      accepted_enhancements_count: number;
+      extraction_confidence: number | null;
+    }>(`/resumes/${resumeId}/refined-preview?version=${encodeURIComponent(String(version))}`);
+  },
+
+  exportRefinedResume: async (
+    resumeId: string,
+    payload: {
+      version?: string | number;
+      template?: 'standard' | 'modern' | 'classic' | 'compact';
+      format?: 'pdf' | 'docx';
+      choices?: Record<string, 'resume' | 'profile' | 'merge'>;
+    } = {}
+  ) => {
+    const token = localStorage.getItem('aairo_access_token');
+    const format = payload.format ?? 'pdf';
+    const response = await fetch(`${API_BASE}/resumes/${resumeId}/refined-export`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        version: String(payload.version ?? 'latest'),
+        template: payload.template ?? 'standard',
+        format,
+        choices: payload.choices ?? {},
+      }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      const detail = body?.error?.message || body?.detail;
+      const message = typeof detail === 'string' ? detail : 'Refined resume export failed.';
+      throw new ApiError(message, body?.error?.code || 'RESUME_REFINED_EXPORT_FAILED');
+    }
+    const filename = response.headers.get('Content-Disposition')?.match(/filename="?([^";]+)"?/i)?.[1] || `refined-resume.${format}`;
+    return { blob: await response.blob(), filename };
+  },
 };

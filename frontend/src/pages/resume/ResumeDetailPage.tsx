@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Check, Clock3, FileText, LoaderCircle, LockKeyhole, Save, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Clock3, Download, FileText, LoaderCircle, LockKeyhole, Save, Trash2, X } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { resumesApi } from '../../api/resumes';
 import { paymentsApi } from '../../api/services';
@@ -36,6 +36,77 @@ export function ResumeDetailPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [atsAccess, setAtsAccess] = useState<Awaited<ReturnType<typeof paymentsApi.atsAccess>> | null>(null);
   const [checkoutWorking, setCheckoutWorking] = useState(false);
+  const [exportWorking, setExportWorking] = useState(false);
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeLoading, setMergeLoading] = useState(false);
+  const [mergePreview, setMergePreview] = useState<Awaited<ReturnType<typeof resumesApi.getRefinedPreview>> | null>(null);
+  const [mergeChoices, setMergeChoices] = useState<Record<string, 'resume' | 'profile' | 'merge'>>({
+    contact: 'merge',
+    summary: 'merge',
+    skills: 'merge',
+    experience: 'merge',
+    education: 'merge',
+    projects: 'merge',
+    certifications: 'merge',
+  });
+
+  const triggerBlobDownload = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const downloadEnhancedPdf = async (version: string | number = 'latest') => {
+    setExportWorking(true);
+    setError(null);
+    try {
+      const { blob, filename, notes } = await resumesApi.exportResume(resumeId, { version, template: 'standard', format: 'pdf' });
+      triggerBlobDownload(blob, filename);
+      setNotice(notes ? `Enhanced PDF downloaded (${notes})` : 'Enhanced PDF downloaded.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Enhanced PDF export failed.');
+    } finally {
+      setExportWorking(false);
+    }
+  };
+
+  const openMergePreview = async () => {
+    setMergeOpen(true);
+    setMergeLoading(true);
+    setError(null);
+    try {
+      const preview = await resumesApi.getRefinedPreview(resumeId, 'latest');
+      setMergePreview(preview);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load merge preview.');
+      setMergeOpen(false);
+    } finally {
+      setMergeLoading(false);
+    }
+  };
+
+  const downloadRefinedPdf = async () => {
+    setExportWorking(true);
+    setError(null);
+    try {
+      const { blob, filename } = await resumesApi.exportRefinedResume(resumeId, {
+        version: 'latest',
+        template: 'standard',
+        format: 'pdf',
+        choices: mergeChoices,
+      });
+      triggerBlobDownload(blob, filename);
+      setMergeOpen(false);
+      setNotice('Refined PDF (upload + profile) downloaded.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Refined PDF export failed.');
+    } finally {
+      setExportWorking(false);
+    }
+  };
 
   const tab: Tab = location.pathname.endsWith('/analysis') ? 'analysis'
     : location.pathname.endsWith('/enhancement') ? 'enhancement'
@@ -297,15 +368,120 @@ export function ResumeDetailPage() {
       </div>}
 
       {tab === 'enhancement' && <div className="space-y-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold text-slate-900">Resume enhancements</h2><p className="mt-1 max-w-3xl text-sm text-slate-500">Improve clarity and grammar with suggestions grounded in your resume. Review each change; unsupported claims are rejected.</p></div><button type="button" onClick={() => void run(() => resumesApi.enhanceResume(resumeId), 'Source-checked enhancement suggestions generated.')} disabled={working || resume.parsing_status !== 'extracted'} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{analysisReady ? 'Refresh suggestions' : 'Generate suggestions'}</button></div></div>
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">Resume enhancements</h2>
+              <p className="mt-1 max-w-3xl text-sm text-slate-500">Improve clarity and grammar with suggestions grounded in your resume. Review each change; unsupported claims are rejected.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void downloadEnhancedPdf('latest')}
+                disabled={exportWorking || resume.parsing_status !== 'extracted'}
+                title={resume.parsing_status !== 'extracted' ? 'Extract resume data before exporting' : 'Download PDF with accepted enhancements'}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-300 bg-white px-3 py-2 text-xs font-semibold text-violet-800 hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" /> Download enhanced PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => void openMergePreview()}
+                disabled={exportWorking || resume.parsing_status !== 'extracted'}
+                title={resume.parsing_status !== 'extracted' ? 'Extract resume data before exporting' : 'Combine uploaded resume with your saved profile'}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" /> Download refined PDF (with my profile)
+              </button>
+              <button type="button" onClick={() => void run(() => resumesApi.enhanceResume(resumeId), 'Source-checked enhancement suggestions generated.')} disabled={working || resume.parsing_status !== 'extracted'} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{analysisReady ? 'Refresh suggestions' : 'Generate suggestions'}</button>
+            </div>
+          </div>
+        </div>
         {enhancedDraft && <section className="rounded-xl border border-violet-200 bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold text-slate-900">Your revised text draft</h3><p className="mt-1 text-xs text-slate-600">Accepted edits are applied here. The original uploaded file and extracted source remain unchanged.</p></div><button type="button" onClick={downloadEnhancedDraft} className="rounded-lg border border-violet-300 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-50">Download enhanced draft (.txt)</button></div><details className="mt-4"><summary className="cursor-pointer text-sm font-medium text-violet-800">Preview revised resume text</summary><pre className="mt-3 max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-700">{enhancedDraft}</pre></details><p className="mt-3 text-xs text-slate-500">Resume-only readiness checks use this revised draft after you accept edits. Open the Analysis tab to review the current estimate.</p></section>}
         {!analysisReady ? <p className="rounded-lg border border-purple-200 bg-purple-50 p-4 text-sm text-purple-900">Suggestions are unavailable. Try again later.</p> : analysis?.suggestions.length ? analysis.suggestions.map((suggestion) => <SuggestionCard key={suggestion.id} suggestion={suggestion} working={working} editedText={editedSuggestions[suggestion.id] ?? suggestion.suggested_text} onEdit={(text) => setEditedSuggestions((previous) => ({ ...previous, [suggestion.id]: text }))} onReview={reviewSuggestion} />) : <p className="rounded-lg border border-slate-200 bg-white p-5 text-sm text-slate-500">No suggestions for this resume.</p>}
       </div>}
 
       {tab === 'versions' && <div className="space-y-3">
-        <h2 className="text-base font-semibold text-slate-900">Saved versions</h2>
-        {[...resume.versions].sort((a, b) => b.version_number - a.version_number).map((version) => <article key={version.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-violet-700" /><h3 className="font-semibold text-slate-900">Version {version.version_number}</h3></div><time className="text-xs text-slate-500">{new Date(version.created_at).toLocaleString()}</time></div><p className="mt-1 text-sm text-slate-600">{version.change_summary || 'Saved resume version'}</p><details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-violet-700">View saved content</summary><div className="mt-3"><ResumeParsedDataEditor value={JSON.stringify(version.content, null, 2)} readOnly /></div></details></article>)}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-slate-900">Saved versions</h2>
+          <button
+            type="button"
+            onClick={() => void openMergePreview()}
+            disabled={exportWorking || resume.parsing_status !== 'extracted'}
+            title={resume.parsing_status !== 'extracted' ? 'Extract resume data before exporting' : 'Combine uploaded resume with your saved profile'}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" /> Download refined PDF (with my profile)
+          </button>
+        </div>
+        {[...resume.versions].sort((a, b) => b.version_number - a.version_number).map((version) => <article key={version.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-violet-700" /><h3 className="font-semibold text-slate-900">Version {version.version_number}</h3></div><div className="flex items-center gap-3"><button type="button" onClick={() => void downloadEnhancedPdf(version.version_number)} disabled={exportWorking || resume.parsing_status !== 'extracted'} className="inline-flex items-center gap-1 rounded-md border border-violet-300 px-2.5 py-1 text-xs font-semibold text-violet-800 hover:bg-violet-50 disabled:opacity-50"><Download className="h-3 w-3" /> Download enhanced PDF</button><time className="text-xs text-slate-500">{new Date(version.created_at).toLocaleString()}</time></div></div><p className="mt-1 text-sm text-slate-600">{version.change_summary || 'Saved resume version'}</p><details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-violet-700">View saved content</summary><div className="mt-3"><ResumeParsedDataEditor value={JSON.stringify(version.content, null, 2)} readOnly /></div></details></article>)}
       </div>}
+
+      {mergeOpen && (
+        <div role="dialog" aria-modal="true" aria-labelledby="merge-dialog-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="merge-dialog-title" className="text-lg font-bold text-slate-900">Merge preview: Upload + Profile</h2>
+                <p className="mt-1 text-xs text-slate-600">Choose how each section is combined before downloading your refined PDF.</p>
+              </div>
+              <button type="button" onClick={() => setMergeOpen(false)} aria-label="Close merge preview" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+            </div>
+            {mergeLoading ? (
+              <div className="py-10 text-center text-sm text-slate-500">Generating merge preview…</div>
+            ) : mergePreview && (
+              <div className="mt-4 space-y-4">
+                {resume.extraction_confidence < 0.5 && (
+                  <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+                    Extraction looks incomplete — review the fields before relying on the exported resume.
+                  </div>
+                )}
+                <p className="rounded-lg bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-900">
+                  {mergePreview.accepted_enhancements_count} accepted enhancement(s) applied
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {(['contact', 'summary', 'skills', 'experience', 'education', 'projects', 'certifications'] as const).map((sec) => (
+                    <label key={sec} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs">
+                      <span className="font-semibold capitalize text-slate-800">{sec}</span>
+                      <select
+                        aria-label={`Source for ${sec}`}
+                        value={mergeChoices[sec]}
+                        onChange={(e) => setMergeChoices((prev) => ({ ...prev, [sec]: e.target.value as 'resume' | 'profile' | 'merge' }))}
+                        className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800"
+                      >
+                        <option value="merge">Merge (Profile priority)</option>
+                        <option value="profile">Profile only</option>
+                        <option value="resume">Uploaded resume only</option>
+                      </select>
+                    </label>
+                  ))}
+                </div>
+                {mergePreview.conflicts.length > 0 && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-amber-900">Detected field differences ({mergePreview.conflicts.length})</h3>
+                    <ul className="mt-2 space-y-2 text-xs">
+                      {mergePreview.conflicts.map((conflict, idx) => (
+                        <li key={idx} className="rounded-lg border border-amber-200/80 bg-white p-2.5">
+                          <p className="font-semibold text-slate-900">{conflict.section} · {conflict.field}</p>
+                          <p className="mt-1 text-emerald-800 font-medium">Profile (chosen): {conflict.profile_value}</p>
+                          <p className="text-slate-500">Resume: {conflict.resume_value}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div className="flex justify-end gap-2 border-t border-slate-200 pt-4">
+                  <button type="button" onClick={() => setMergeOpen(false)} className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                  <button type="button" onClick={() => void downloadRefinedPdf()} disabled={exportWorking} className="inline-flex items-center gap-1.5 rounded-lg bg-violet-700 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-800 disabled:opacity-50">
+                    {exportWorking ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                    {exportWorking ? 'Preparing PDF…' : 'Download refined PDF'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
