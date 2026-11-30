@@ -284,6 +284,62 @@ class ResumeService:
             raise ExtractionUnavailable("OCR could not read this image. Try a clearer image or a text-based PDF/DOCX.") from exc
 
     @classmethod
+    def _extract_pdf_with_fitz(cls, content: bytes, fallback_pages: list[str]) -> tuple[list[str], list[str]]:
+        import fitz
+        extracted_pages: list[str] = []
+        extracted_links: list[str] = []
+        with fitz.open(stream=content, filetype="pdf") as document:
+            if len(document) > cls.MAX_PDF_PAGES:
+                raise ValueError("PDF exceeds the 100-page processing limit.")
+            for index, page in enumerate(document):
+                for link in page.get_links() or []:
+                    uri = (link.get("uri") or "").strip()
+                    if uri.startswith(("http://", "https://")) and uri not in extracted_links:
+                        extracted_links.append(uri)
+                line_items: list[tuple[float, float, float, float, str]] = []
+                for block in page.get_text("dict").get("blocks", []):
+                    if block.get("type") != 0:
+                        continue
+                    for line in block.get("lines", []):
+                        txt = "".join(span.get("text", "") for span in line.get("spans", [])).strip()
+                        if txt:
+                            x0, y0, x1, y1 = line.get("bbox", (0.0, 0.0, 0.0, 0.0))
+                            line_items.append((float(x0), float(y0), float(x1), float(y1), txt))
+                if not line_items:
+                    if index < len(fallback_pages) and fallback_pages[index]:
+                        extracted_pages.append(fallback_pages[index])
+                        continue
+                    page_area = max(page.rect.width * page.rect.height, 1.0)
+                    render_scale = min(2.0, (cls.MAX_IMAGE_PIXELS / page_area) ** 0.5)
+                    pixmap = page.get_pixmap(matrix=fitz.Matrix(render_scale, render_scale), alpha=False)
+                    with Image.open(io.BytesIO(pixmap.tobytes("png"))) as image:
+                        extracted_pages.append(cls._ocr_image(image))
+                    continue
+                page_width = float(page.rect.width or 612.0)
+                split_x = page_width * 0.42
+                left_lines = [ln for ln in line_items if ln[2] <= page_width * 0.52 and ln[0] < split_x]
+                right_lines = [ln for ln in line_items if ln not in left_lines and ln[0] >= split_x * 0.9]
+                if len(left_lines) >= 2 and len(right_lines) >= 2:
+                    min_left_y = min(ln[1] for ln in left_lines)
+                    top_header = [
+                        ln for ln in line_items
+                        if (ln[0] < split_x and ln[2] > page_width * 0.65 and ln[1] < 140)
+                        or (ln[3] <= min_left_y and ln[1] < 140)
+                    ]
+                    col_left = sorted([ln for ln in left_lines if ln not in top_header], key=lambda b: (round(b[1], 1), b[0]))
+                    col_right = sorted([ln for ln in line_items if ln not in top_header and ln not in col_left], key=lambda b: (round(b[1], 1), b[0]))
+                    top_header.sort(key=lambda b: (round(b[1], 1), b[0]))
+                    ordered = top_header + col_left + col_right
+                    page_text = "\n".join(ln[4] for ln in ordered)
+                elif index < len(fallback_pages) and fallback_pages[index]:
+                    page_text = fallback_pages[index]
+                else:
+                    ordered = sorted(line_items, key=lambda b: (round(b[1], 1), b[0]))
+                    page_text = "\n".join(ln[4] for ln in ordered)
+                extracted_pages.append(page_text)
+        return extracted_pages, extracted_links
+
+    @classmethod
     def extract_text(cls, content: bytes, mime_type: str) -> str:
         if mime_type == "application/pdf":
             try:
@@ -292,32 +348,24 @@ class ResumeService:
                     raise ValueError("Encrypted PDF documents cannot be processed.")
                 if len(reader.pages) > cls.MAX_PDF_PAGES:
                     raise ValueError("PDF exceeds the 100-page processing limit.")
-                extracted_pages = [(page.extract_text() or "").strip() for page in reader.pages]
-                # OCR only the pages without a text layer. Real resumes often
-                # combine selectable text with scanned certificates or pages.
-                if extracted_pages and all(extracted_pages):
-                    return "\n".join(extracted_pages).strip()
+                fallback_pages = [(page.extract_text() or "").strip() for page in reader.pages]
                 try:
-                    import fitz
-                except ImportError as exc:
-                    raise ExtractionUnavailable("Some PDF pages are scanned, but scanned-PDF support is not installed on the server.") from exc
-                with fitz.open(stream=content, filetype="pdf") as document:
-                    if len(document) > cls.MAX_PDF_PAGES:
-                        raise ValueError("PDF exceeds the 100-page processing limit.")
-                    pages = []
-                    for index, page in enumerate(document):
-                        if extracted_pages[index]:
-                            pages.append(extracted_pages[index])
-                            continue
-                        page_area = max(page.rect.width * page.rect.height, 1.0)
-                        render_scale = min(2.0, (cls.MAX_IMAGE_PIXELS / page_area) ** 0.5)
-                        pixmap = page.get_pixmap(matrix=fitz.Matrix(render_scale, render_scale), alpha=False)
-                        with Image.open(io.BytesIO(pixmap.tobytes("png"))) as image:
-                            pages.append(cls._ocr_image(image))
-                text = "\n".join(pages).strip()
-                if not text:
-                    raise ValueError("No readable text was found in the scanned PDF.")
-                return text
+                    import fitz  # noqa: F401
+                    pages, links = cls._extract_pdf_with_fitz(content, fallback_pages)
+                    text = "\n".join(p for p in pages if p).strip()
+                    if links:
+                        missing_links = [u for u in links if u not in text]
+                        if missing_links:
+                            text = f"{text}\n" + "\n".join(missing_links)
+                    if text:
+                        return text
+                except ImportError:
+                    if fallback_pages and all(fallback_pages):
+                        return "\n".join(fallback_pages).strip()
+                    raise ExtractionUnavailable("Some PDF pages are scanned, but scanned-PDF support is not installed on the server.")
+                if fallback_pages and all(fallback_pages):
+                    return "\n".join(fallback_pages).strip()
+                raise ValueError("No readable text was found in the scanned PDF.")
             except ExtractionUnavailable:
                 raise
             except Exception as exc:
@@ -374,22 +422,183 @@ class ResumeService:
             raise ValueError("No readable text was found in this image.")
         return text
 
+    _BULLET_GLYPHS = (
+        "\uf0a7", "\uf0b7", "\uf0d8", "\uf076", "\uf0fc", "\uf0a8",
+        "\u2610", "\u25aa", "\u25cf", "\u25cb", "\u27a2", "\u2023", "\u25b8",
+        "\u25ba", "\u25a0", "\u25c6", "\u2713", "\u2714", "\u00b7", "",
+    )
+
+    _SECTION_HEADINGS = {
+        "education": "education", "academic": "education", "academic qualifications": "education",
+        "academic background": "education", "educational qualifications": "education",
+        "academics": "education", "qualifications": "education",
+        "experience": "experience", "employment": "experience", "work history": "experience",
+        "work experience": "experience", "professional experience": "experience",
+        "employment history": "experience", "internships": "experience", "internship": "experience",
+        "projects": "projects", "personal projects": "projects", "academic projects": "projects",
+        "key projects": "projects",
+        "certifications": "certifications", "certificates": "certifications",
+        "professional certifications": "certifications",
+        "licenses certifications": "certifications", "licenses and certifications": "certifications",
+        "awards": "awards", "achievements": "awards", "honors": "awards",
+        "honors awards": "awards", "awards honors": "awards",
+        "publications": "publications",
+        "languages": "languages", "language": "languages",
+        "skills": "skills", "technical skills": "skills", "core competencies": "skills",
+        "key skills": "skills", "professional skills": "skills", "tech stack": "skills",
+        "tools technologies": "skills", "tools and technologies": "skills",
+        "summary": "summary", "professional summary": "summary", "profile": "summary",
+        "profile summary": "summary", "objective": "summary", "career objective": "summary",
+        "about me": "summary",
+        "interests": "other", "references": "other", "hobbies": "other",
+        "extra curricular": "other", "extracurricular": "other",
+        "extracurricular activities": "other", "personal details": "other", "declaration": "other",
+    }
+
+    _JOB_TITLE_TERMS = {
+        "engineer", "developer", "programmer", "architect", "analyst", "manager",
+        "director", "consultant", "specialist", "coordinator", "intern", "associate",
+        "lead", "scientist", "designer", "administrator", "officer", "executive",
+        "resume", "curriculum", "vitae", "cv", "profile",
+    }
+
+    @classmethod
+    def _normalize_resume_text(cls, raw_text: str) -> str:
+        text = raw_text.replace("\r\n", "\n").replace("\r", "\n")
+        for glyph in cls._BULLET_GLYPHS:
+            text = text.replace(glyph, "•")
+        text = re.sub(r"[\u200b\u200c\u200d\ufeff\u00ad]", "", text)
+        text = "".join(ch for ch in text if ch == "\n" or ch == "\t" or ord(ch) >= 32)
+        # Rejoin hyphenated line breaks inside prose
+        text = re.sub(r"([A-Za-z])-\n([a-z])", r"\1\2", text)
+        cleaned_lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.splitlines()]
+        return "\n".join(line for line in cleaned_lines if line)
+
+    @classmethod
+    def _match_heading(cls, line: str) -> tuple[Optional[str], str]:
+        stripped = line.lstrip("•-*# ").strip()
+        label, separator, inline_content = stripped.partition(":")
+        candidate = label.strip()
+        # Collapse letter-spaced headings like "E D U C A T I O N"
+        if re.fullmatch(r"(?:[A-Za-z]\s+){3,}[A-Za-z]", candidate):
+            candidate = candidate.replace(" ", "")
+        key = re.sub(r"[^a-z ]", " ", candidate.lower())
+        key = re.sub(r"\s+", " ", key).strip()
+        match = cls._SECTION_HEADINGS.get(key)
+        return match, (inline_content.strip() if separator else "")
+
     @staticmethod
-    def parse_resume_text(raw_text: str) -> Dict[str, Any]:
-        lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
-        email_match = re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", raw_text)
+    def _is_contact_line(line: str) -> bool:
+        if re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", line):
+            return True
+        if re.search(r"(?:https?://|www\.)\S+", line, re.I):
+            return True
+        for m in re.finditer(r"\+?\d[\d(). \t-]{7,30}\d", line):
+            digits = re.sub(r"\D", "", m.group(0))
+            if 10 <= len(digits) <= 15 and not re.search(r"\b(?:19|20)\d{2}\s*[-–]\s*(?:19|20)\d{2}\b", m.group(0)):
+                return True
+        return False
+
+    @classmethod
+    def _detect_full_name(cls, lines: list[str]) -> Optional[str]:
+        contact_indices = [i for i, ln in enumerate(lines[:15]) if cls._is_contact_line(ln)]
+        candidates: list[tuple[int, str]] = []
+        for idx, line in enumerate(lines[:12]):
+            matched_section = cls._match_heading(line)[0]
+            if idx > 0 and matched_section in ("education", "experience", "projects", "skills", "other", "awards", "languages"):
+                break
+            part = re.split(r"\s*[|•]\s*", line)[0].strip()
+            part = re.sub(r"^(?:full name|name)\s*:\s*", "", part, flags=re.I).strip()
+            if not part or ":" in part or len(part) > 80:
+                continue
+            if re.search(r"[@\d]|https?://|www\.", part, re.I):
+                continue
+            if cls._match_heading(part)[0] is not None:
+                continue
+            tokens = part.split()
+            if not (2 <= len(tokens) <= 4):
+                continue
+            if not all(re.fullmatch(r"[A-Za-z][A-Za-z'.-]*", tok) for tok in tokens):
+                continue
+            lower_tokens = {tok.lower().strip(".-'") for tok in tokens}
+            if lower_tokens & cls._JOB_TITLE_TERMS:
+                continue
+            candidates.append((idx, part))
+        if not candidates:
+            return None
+        if contact_indices:
+            candidates.sort(key=lambda item: (min(abs(item[0] - ci) for ci in contact_indices), item[0]))
+        return candidates[0][1]
+
+    @staticmethod
+    def _join_wrapped_lines(section_lines: list[str]) -> list[str]:
+        joined: list[str] = []
+        for line in section_lines:
+            is_bullet = line.startswith(("•", "-", "*"))
+            if (
+                joined
+                and not is_bullet
+                and not joined[-1].endswith((".", "!", "?", ";"))
+                and (joined[-1].endswith(",") or line[0].islower())
+            ):
+                joined[-1] = f"{joined[-1]} {line}"
+            else:
+                joined.append(line)
+        return joined
+
+    @staticmethod
+    def _structure_experience_entry(raw_entry: str, responsibilities: list[str]) -> Dict[str, Any]:
+        date_pattern = (
+            r"((?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+)?"
+            r"(?:19|20)\d{2}\s*[-–—to]+\s*"
+            r"(?:(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+)?(?:19|20)\d{2}|Present|Current))"
+        )
+        header = raw_entry.splitlines()[0].strip() if raw_entry else ""
+        date_match = re.search(date_pattern, raw_entry, re.I)
+        date_range = date_match.group(1).strip() if date_match else None
+        without_date = header
+        if date_match and date_match.group(1) in header:
+            without_date = header.replace(date_match.group(1), "").strip(" |–—-,")
+        role: Optional[str] = None
+        company: Optional[str] = None
+        if without_date:
+            parts = [p.strip() for p in re.split(r"\s*(?:\||—|–|@|\bat\b)\s*", without_date, maxsplit=1) if p.strip()]
+            if len(parts) == 2:
+                role, company = parts[0], parts[1]
+            elif "," in without_date:
+                cparts = [p.strip() for p in without_date.split(",", 1) if p.strip()]
+                if len(cparts) == 2:
+                    role, company = cparts[0], cparts[1]
+                else:
+                    role = without_date
+            else:
+                role = without_date
+        if not company and "\n" in raw_entry:
+            second_line = raw_entry.splitlines()[1].strip()
+            if second_line and not second_line.startswith(("•", "-", "*")):
+                company = second_line
+        return {
+            "raw_entry": raw_entry,
+            **({"role": role} if role else {}),
+            **({"company": company} if company else {}),
+            **({"date_range": date_range} if date_range else {}),
+            "responsibilities": responsibilities,
+        }
+
+    @classmethod
+    def parse_resume_text(cls, raw_text: str) -> Dict[str, Any]:
+        normalized_text = cls._normalize_resume_text(raw_text)
+        lines = [line.strip() for line in normalized_text.splitlines() if line.strip()]
+        email_match = re.search(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", normalized_text)
         phone = None
-        for phone_match in re.finditer(r"\+?\d[\d(). \t-]{7,30}\d", raw_text):
+        for phone_match in re.finditer(r"\+?\d[\d(). \t-]{7,30}\d", normalized_text):
             candidate = phone_match.group(0).strip()
             if 10 <= len(re.sub(r"\D", "", candidate)) <= 15 and not re.search(r"\b(?:19|20)\d{2}\s*[-–]\s*(?:19|20)\d{2}\b", candidate):
                 phone = candidate
                 break
-        links = re.findall(r"(?:https?://|www\.)[^\s]+", raw_text, flags=re.IGNORECASE)
-        location_match = re.search(r"(?:location|address)\s*:\s*([^\n]+)", raw_text, re.IGNORECASE)
-        first_line = lines[0] if lines else ""
-        name_candidate = re.split(r"\s*[|•]\s*", first_line)[0].strip()
-        name_candidate = re.sub(r"^(?:full name|name)\s*:\s*", "", name_candidate, flags=re.I)
-        full_name = name_candidate if 2 <= len(name_candidate.split()) <= 6 and len(name_candidate) <= 100 and not re.search(r"@|\d|https?://|resume|curriculum vitae|experience|education|skills|summary", name_candidate, re.I) else None
+        links = list(dict.fromkeys(re.findall(r"(?:https?://|www\.)[^\s]+", normalized_text, flags=re.IGNORECASE)))
+        location_match = re.search(r"(?:location|address)\s*:\s*([^\n]+)", normalized_text, re.IGNORECASE)
+        full_name = cls._detect_full_name(lines)
 
         # Expanded skill database with categories; detect skills by phrase match
         skill_patterns = {
@@ -427,10 +636,9 @@ class ResumeService:
 
         detected_skills: List[str] = []
         for normalized_skill in skill_lookup:
-            if re.search(rf"(?<!\w){re.escape(normalized_skill)}(?!\w)", raw_text, re.I):
+            if re.search(rf"(?<!\w){re.escape(normalized_skill)}(?!\w)", normalized_text, re.I):
                 detected_skills.append(canonical_skills[normalized_skill])
 
-        # Deduplicate while preserving order and category info
         seen = set()
         unique_skills = []
         skill_categories: Dict[str, List[str]] = {}
@@ -446,32 +654,45 @@ class ResumeService:
         sections: Dict[str, List[str]] = {key: [] for key in (
             "education", "experience", "projects", "certifications", "awards", "publications", "languages", "skills", "summary", "other"
         )}
+        contact_block_lines: List[str] = []
         current_section: Optional[str] = None
-        headings = {
-            "education": "education", "academic": "education", "academic qualifications": "education",
-            "academic background": "education", "educational qualifications": "education",
-            "experience": "experience", "employment": "experience", "work history": "experience",
-            "work experience": "experience", "professional experience": "experience", "employment history": "experience",
-            "projects": "projects", "personal projects": "projects", "academic projects": "projects",
-            "certifications": "certifications", "certificates": "certifications", "professional certifications": "certifications",
-            "awards": "awards", "achievements": "awards", "publications": "publications",
-            "languages": "languages", "skills": "skills", "technical skills": "skills",
-            "core competencies": "skills", "key skills": "skills", "professional skills": "skills",
-            "summary": "summary", "professional summary": "summary", "profile": "summary", "objective": "summary",
-            "career objective": "summary", "interests": "other", "references": "other", "hobbies": "other",
-        }
+        saw_education_heading = False
+
         for line in lines:
-            label, separator, inline_content = line.partition(":")
-            key = re.sub(r"[^a-z ]", "", label.lower()).strip()
-            key = re.sub(r"\s+", " ", key)
-            match = headings.get(key)
+            match, inline_content = cls._match_heading(line)
             if match:
                 current_section = match
-                if separator and inline_content.strip():
-                    sections[match].append(inline_content.strip())
+                if match == "education":
+                    saw_education_heading = True
+                if inline_content:
+                    sections[match].append(inline_content)
                 continue
-            if current_section:
-                sections[current_section].append(line)
+            if current_section is None:
+                contact_block_lines.append(line)
+                continue
+            # Never absorb email/URL/phone lines into structured content sections
+            if cls._is_contact_line(line):
+                continue
+            # An unrecognised short title-like line (ALL CAPS, 1-4 words, no digits/punctuation) closes section into other
+            if (
+                current_section in ("certifications", "projects", "awards", "languages")
+                and line.isupper()
+                and 1 <= len(line.split()) <= 4
+                and not any(ch.isdigit() for ch in line)
+                and not line.startswith(("•", "-", "*"))
+            ):
+                current_section = "other"
+                continue
+            sections[current_section].append(line)
+
+        location = location_match.group(1).strip() if location_match else None
+        if not location:
+            for c_line in contact_block_lines:
+                if c_line == full_name or cls._is_contact_line(c_line):
+                    continue
+                if re.search(r"^[A-Za-z .'-]+,\s*[A-Za-z .'-]+(?:\s+\d{5,6})?$", c_line) or re.search(r"\b\d{5,6}\b", c_line):
+                    location = c_line
+                    break
 
         for line in sections["skills"]:
             content = line.split(":", 1)[-1].strip()
@@ -485,51 +706,132 @@ class ResumeService:
                     skill_categories.setdefault(skill_lookup.get(skill.casefold(), "Other"), []).append(skill)
         skills.sort(key=str.casefold)
 
-        education = []
-        for line in sections["education"]:
+        edu_lines = cls._join_wrapped_lines(sections["education"])
+        education: List[Dict[str, Any]] = []
+        degree_rx = re.compile(r"\b(B\.?Tech|M\.?Tech|B\.?Sc|M\.?Sc|B\.?E|M\.?E|B\.?A|M\.?A|BBA|MBA|Ph\.?D|Bachelor|Master|Diploma|Integrated|High School|Secondary)\b", re.I)
+        i = 0
+        while i < len(edu_lines):
+            line = edu_lines[i]
             year_match = re.search(r"\b(?:19|20)\d{2}\b", line)
-            education.append({"raw_entry": line, "graduation_year": int(year_match.group(0)) if year_match else None})
-        experience = []
-        pending = []
-        for line in sections["experience"]:
+            degree: Optional[str] = line if degree_rx.search(line) else None
+            institution: Optional[str] = None
+            raw_entry = line
+            if degree and i + 1 < len(edu_lines) and not degree_rx.search(edu_lines[i + 1]):
+                next_line = edu_lines[i + 1]
+                next_year = re.search(r"\b(?:19|20)\d{2}\b", next_line)
+                institution = re.sub(r",?\s*\b(?:19|20)\d{2}\b", "", next_line).strip(" ,–—-") or next_line
+                if not year_match and next_year:
+                    year_match = next_year
+                raw_entry = f"{line} — {next_line}"
+                i += 1
+            elif "," in line and degree:
+                parts = [p.strip() for p in line.split(",", 1)]
+                degree = parts[0]
+                institution = re.sub(r",?\s*\b(?:19|20)\d{2}\b", "", parts[1]).strip(" ,–—-") or None
+            education.append({
+                "raw_entry": raw_entry,
+                **({"degree": degree} if degree else {}),
+                **({"institution": institution} if institution else {}),
+                "graduation_year": int(year_match.group(0)) if year_match else None,
+            })
+            i += 1
+
+        exp_lines = cls._join_wrapped_lines(sections["experience"])
+        raw_experience: List[Dict[str, Any]] = []
+        pending: List[str] = []
+        for line in exp_lines:
             if re.search(r"\b(?:19|20)\d{2}\b|\bpresent\b", line, re.I) and not line.startswith(("-", "•", "*")):
-                experience.append({"raw_entry": "\n".join(pending + [line]), "responsibilities": []})
+                raw_experience.append({"raw_entry": "\n".join(pending + [line]), "responsibilities": []})
                 pending = []
-            elif experience:
-                experience[-1]["responsibilities"].append(line.lstrip("-•* "))
+            elif raw_experience:
+                raw_experience[-1]["responsibilities"].append(line.lstrip("-•* "))
             else:
                 pending.append(line)
         if pending:
-            experience.append({"raw_entry": "\n".join(pending), "responsibilities": []})
+            raw_experience.append({"raw_entry": "\n".join(pending), "responsibilities": []})
+        experience = [
+            cls._structure_experience_entry(item["raw_entry"], item["responsibilities"])
+            for item in raw_experience
+        ]
+
+        proj_lines = cls._join_wrapped_lines(sections["projects"])
+        projects: List[str] = []
+        structured_projects: List[Dict[str, Any]] = []
+        for line in proj_lines:
+            if line.startswith(("•", "-", "*")):
+                bullet = line.lstrip("•-* ").strip()
+                if structured_projects:
+                    structured_projects[-1]["bullets"].append(bullet)
+                    projects[-1] = f"{projects[-1]} • {bullet}"
+                elif bullet:
+                    projects.append(bullet)
+                    structured_projects.append({"name": bullet, "technologies": [], "bullets": []})
+            else:
+                if "|" in line:
+                    pname, _, ptech = line.partition("|")
+                    techs = [t.strip() for t in ptech.split(",") if t.strip()]
+                    structured_projects.append({"name": pname.strip(), "technologies": techs, "bullets": []})
+                else:
+                    structured_projects.append({"name": line, "technologies": [], "bullets": []})
+                projects.append(line)
+
+        certifications: List[str] = []
+        for line in cls._join_wrapped_lines(sections["certifications"]):
+            item = line.lstrip("•-* ").strip()
+            if item and not cls._is_contact_line(item):
+                certifications.append(item)
+
+        languages: List[str] = []
+        for line in sections["languages"]:
+            for entry in re.split(r"[,;|•]", line):
+                lang = entry.lstrip("•-* ").strip()
+                if lang and lang not in languages:
+                    languages.append(lang)
+
+        summary_text = " ".join(cls._join_wrapped_lines(sections["summary"])).strip() or None
 
         return {
             "contact_info": {
                 **({"full_name": full_name} if full_name else {}),
                 **({"email": email_match.group(0)} if email_match else {}),
                 **({"phone": phone} if phone else {}),
-                **({"location": location_match.group(1).strip()} if location_match else {}),
+                **({"location": location} if location else {}),
                 "links": links,
             },
+            **({"summary": summary_text} if summary_text else {}),
             "skills": skills,
             "skill_categories": skill_categories,
             "education": education,
             "experience": experience,
-            "projects": sections["projects"],
-            "certifications": sections["certifications"],
+            "projects": projects,
+            **({"structured_projects": structured_projects} if structured_projects else {}),
+            "certifications": certifications,
             "publications": sections["publications"],
-            "awards": sections["awards"],
-            "languages": sections["languages"],
+            "awards": [a.lstrip("•-* ").strip() for a in sections["awards"] if a.lstrip("•-* ").strip()],
+            "languages": languages,
+            **({"_saw_education_heading": True} if saw_education_heading else {}),
         }
 
-    @staticmethod
-    def extraction_confidence(parsed: Dict[str, Any], raw_text: str) -> float:
+    @classmethod
+    def extraction_confidence(cls, parsed: Dict[str, Any], raw_text: str) -> float:
         if not raw_text.strip():
             return 0.0
         contact = parsed.get("contact_info", {})
-        populated = sum(bool(contact.get(field)) for field in ("full_name", "email", "phone", "location"))
+        full_name = (contact.get("full_name") or "").strip()
+        valid_name = bool(full_name) and cls._match_heading(full_name)[0] is None
+        populated = int(valid_name)
+        populated += sum(bool(contact.get(field)) for field in ("email", "phone", "location"))
         populated += sum(bool(parsed.get(field)) for field in ("skills", "education", "experience", "projects"))
+        score = 0.2 + populated * 0.1
+        certs = parsed.get("certifications") or []
+        if len(certs) > 25 or any(cls._is_contact_line(str(c)) for c in certs):
+            score -= 0.25
+        if parsed.get("_saw_education_heading") and not parsed.get("education"):
+            score -= 0.15
+        if not valid_name:
+            score -= 0.15
         # A transparent heuristic, not a statistical probability.
-        return round(min(0.9, 0.2 + populated * 0.1), 2)
+        return round(max(0.0, min(0.9, score)), 2)
 
     @classmethod
     async def enrich_extraction(cls, parsed: Dict[str, Any], raw_text: str) -> Dict[str, Any]:

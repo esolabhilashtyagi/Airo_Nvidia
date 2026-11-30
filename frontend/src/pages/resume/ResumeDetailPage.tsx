@@ -238,6 +238,11 @@ export function ResumeDetailPage() {
             <div><h2 className="font-semibold text-slate-900">Extracted information</h2><p className="mt-1 text-xs text-slate-500">Edit fields if the parser made a mistake. Your upload stays unchanged.</p></div>
             <span className="text-xs text-slate-500">Extraction confidence indicator: {Math.round(resume.extraction_confidence * 100)}% · rule-based signal, not a probability</span>
           </div>
+          {resume.extraction_confidence < 0.5 && (
+            <div role="alert" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
+              Extraction looks incomplete — review the fields before relying on the analysis.
+            </div>
+          )}
           {resume.parsing_status === 'extracted' ? <>
             <div className="mt-4">
               <ResumeParsedDataEditor value={parsedJson} onChange={setParsedJson} />
@@ -250,6 +255,11 @@ export function ResumeDetailPage() {
       </div>}
 
       {tab === 'analysis' && <div className="space-y-5">
+        {resume.extraction_confidence < 0.5 && (
+          <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+            Extraction looks incomplete ({Math.round(resume.extraction_confidence * 100)}% confidence) — analysis is based on low-confidence extracted data. Review the extracted fields first.
+          </div>
+        )}
         <section className={`rounded-xl border p-5 ${atsAccess?.has_access ? 'border-emerald-200 bg-emerald-50' : 'border-violet-200 bg-violet-50/60'}`}>
           <div className="flex flex-wrap items-center justify-between gap-4"><div><div className="flex items-center gap-2"><LockKeyhole className="h-5 w-5 text-violet-700" /><h2 className="font-semibold text-slate-900">Paid job-specific ATS review</h2></div><p className="mt-1 text-sm text-slate-600">Compare this resume against a job description and get a transparent keyword and section match report. This is an estimate, not an employer ATS score or hiring guarantee.</p>{atsAccess?.has_access ? <p className="mt-2 text-sm font-semibold text-emerald-800">Access active for this account</p> : atsAccess?.checkout_configured ? <p className="mt-2 text-sm font-medium text-slate-700">One-time access: {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(atsAccess.price_paise / 100)}</p> : <p className="mt-2 text-xs text-slate-600">Checkout is not configured yet. Admin must set a price and Razorpay keys before candidates can purchase.</p>}</div>{!atsAccess?.has_access && <button type="button" onClick={() => void unlockPaidAts()} disabled={checkoutWorking || !atsAccess?.checkout_configured} className="rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{checkoutWorking ? 'Opening checkout…' : 'Unlock ATS review'}</button>}</div>
         </section>
