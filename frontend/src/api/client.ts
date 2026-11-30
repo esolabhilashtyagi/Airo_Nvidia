@@ -2,7 +2,7 @@ export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace
 
 export const DEFAULT_TIMEOUT_MS = 60_000;
 export const LONG_TIMEOUT_MS = 120_000;
-export const DEFAULT_RETRY_DELAY_MS = 1_000;
+export const DEFAULT_RETRY_DELAY_MS = import.meta.env.MODE === 'test' ? 10 : 1_000;
 const RETRYABLE_STATUS_CODES = new Set([502, 503, 504]);
 
 export interface ApiClientOptions extends RequestInit {

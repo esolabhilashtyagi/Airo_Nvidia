@@ -15,6 +15,7 @@ type ViewMode = 'datewise_7' | 'datewise_14' | 'monthwise';
 
 export function DashboardCharts({ weeklyActivity, scoreHistory, totalPracticeCount }: DashboardChartsProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('datewise_7');
+  const [todayTimestamp] = useState(() => Date.now());
 
   const formatScoreDate = (item: { date: string; timestamp?: string | null }) => {
     const value = item.timestamp ? new Date(item.timestamp) : new Date(item.date);
@@ -22,7 +23,7 @@ export function DashboardCharts({ weeklyActivity, scoreHistory, totalPracticeCou
   };
 
   const chartData = useMemo(() => {
-    const today = new Date();
+    const today = new Date(todayTimestamp);
 
     if (viewMode === 'datewise_7') {
       // 7 Days Date-wise: past 7 days with exact calendar date formatting without skipping any date
@@ -89,7 +90,7 @@ export function DashboardCharts({ weeklyActivity, scoreHistory, totalPracticeCou
       });
     }
     return months;
-  }, [weeklyActivity, viewMode, totalPracticeCount]);
+  }, [weeklyActivity, viewMode, totalPracticeCount, todayTimestamp]);
 
   const displayedCount = useMemo(() => {
     return chartData.reduce((acc, curr) => acc + (curr.questions || 0), 0);

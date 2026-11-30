@@ -1,7 +1,7 @@
 import { RequiredLabel } from '../../components/common/RequiredMark';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Bookmark, Search, ArrowRight, AlertCircle, Sparkles, Globe, Download, CheckCircle, ExternalLink, Code2, Copy, Check, X, ChevronDown } from 'lucide-react';
+import { Bookmark, Search, ArrowRight, AlertCircle, Sparkles, Download, CheckCircle, Copy, Check, X, ChevronDown } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { questionsApi, companyIntelApi } from '../../api/services';
 import type {
@@ -95,7 +95,6 @@ export function QuestionBankPage() {
   const [companyLoading, setCompanyLoading] = useState(false);
   const [companyPage, setCompanyPage] = useState(1);
   const [companyLimit, setCompanyLimit] = useState<number>(100);
-  const [companyTotal, setCompanyTotal] = useState(0);
 
   // Blueprint Modal
   const [blueprintModalOpen, setBlueprintModalOpen] = useState(false);
@@ -311,7 +310,6 @@ export function QuestionBankPage() {
   const loadCompanyQuestions = useCallback(async () => {
     if (!selectedCompany) {
       setCompanyQuestions([]);
-      setCompanyTotal(0);
       setCompanyLoading(false);
       return;
     }
@@ -329,7 +327,6 @@ export function QuestionBankPage() {
       };
       const response = await companyIntelApi.listQuestions(params);
       setCompanyQuestions(response ?? []);
-      setCompanyTotal((response ?? []).length);
     } catch (err) {
       console.error('Failed to load company questions:', err);
     } finally {
@@ -385,7 +382,7 @@ export function QuestionBankPage() {
           }
           if (cats?.length) setAvailableCategories(cats);
         }
-      } catch (e) {
+      } catch {
         // preserve existing
       }
     }
@@ -611,7 +608,6 @@ export function QuestionBankPage() {
                         setSelectedCompany('');
                         setCustomCompanyInput('');
                         setCompanyQuestions([]);
-                        setCompanyTotal(0);
                       }}
                       className="flex h-3.5 w-3.5 items-center justify-center rounded-full hover:bg-violet-200 text-violet-600 transition cursor-pointer"
                       title="Clear company"
@@ -776,7 +772,6 @@ export function QuestionBankPage() {
                               setSelectedCompany('');
                               setCustomCompanyInput('');
                               setCompanyQuestions([]);
-                              setCompanyTotal(0);
                             }}
                             className="flex h-4 w-4 items-center justify-center rounded-full hover:bg-violet-200 text-violet-700 transition"
                             title="Remove company"

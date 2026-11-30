@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import {
-  BookOpen,
   GraduationCap,
   Sparkles,
   Lightbulb,
   PlayCircle,
   FileText,
   Clock3,
-  CheckCircle2,
   ChevronRight,
   ChevronLeft
 } from 'lucide-react';

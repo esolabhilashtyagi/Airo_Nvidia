@@ -331,16 +331,19 @@ export const ResumeParsedDataEditor: React.FC<ResumeParsedDataEditorProps> = ({
   const [newLanguage, setNewLanguage] = useState('');
   const [newLink, setNewLink] = useState('');
   const [newRespTexts, setNewRespTexts] = useState<Record<number, string>>({});
-  const [parseError, setParseError] = useState<string | null>(null);
 
-  const parsedData = useMemo<ResumeParsedDataShape>(() => {
+  const { parsedData, parseError } = useMemo<{ parsedData: ResumeParsedDataShape; parseError: string | null }>(() => {
     try {
       const parsed = JSON.parse(value);
-      setParseError(null);
-      return typeof parsed === 'object' && parsed !== null ? parsed : {};
+      return {
+        parsedData: typeof parsed === 'object' && parsed !== null ? parsed : {},
+        parseError: null,
+      };
     } catch (err) {
-      setParseError(err instanceof Error ? err.message : 'Invalid JSON');
-      return {};
+      return {
+        parsedData: {},
+        parseError: err instanceof Error ? err.message : 'Invalid JSON',
+      };
     }
   }, [value]);
 

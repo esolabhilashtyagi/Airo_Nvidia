@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BookOpen, CheckCircle2, Clock3, ExternalLink, FileText, GraduationCap, PlayCircle, Search, Sparkles, Trash2 } from 'lucide-react';
+import { CheckCircle2, Clock3, ExternalLink, FileText, GraduationCap, PlayCircle, Search, Sparkles, Trash2 } from 'lucide-react';
 import { candidatesApi } from '../../api/candidates';
 import { modulesApi } from '../../api/services';
 import type { Module } from '../../types';

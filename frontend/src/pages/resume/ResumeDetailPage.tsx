@@ -59,7 +59,21 @@ export function ResumeDetailPage() {
     }
   }, [resumeId]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!resumeId) return;
+    void Promise.all([
+      resumesApi.getResume(resumeId),
+      resumesApi.getAnalysis(resumeId),
+    ])
+      .then(([resumeData, analysisData]) => {
+        setError(null);
+        setResume(resumeData);
+        setAnalysis(analysisData);
+        setParsedJson(JSON.stringify(resumeData.parsed_data, null, 2));
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : 'Could not load this resume.'))
+      .finally(() => setLoading(false));
+  }, [resumeId]);
   useEffect(() => { void paymentsApi.atsAccess().then(setAtsAccess).catch(() => setAtsAccess(null)); }, []);
 
   const run = async (action: () => Promise<unknown>, success: string) => {

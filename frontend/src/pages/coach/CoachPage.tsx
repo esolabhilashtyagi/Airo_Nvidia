@@ -5,7 +5,6 @@ import {
   Bot,
   BookOpen,
   Building2,
-  CheckCircle2,
   ChevronDown,
   Compass,
   Send,
@@ -17,7 +16,6 @@ import {
 import { Link } from 'react-router-dom';
 import { coachApi, modulesApi } from '../../api/services';
 import type { Roadmap } from '../../types';
-import { RequiredLabel } from '../../components/common/RequiredMark';
 import { CoachLoadingWorkspace } from '../../components/coach/CoachLoadingWorkspace';
 import { useAuth } from '../../context/AuthContext';
 

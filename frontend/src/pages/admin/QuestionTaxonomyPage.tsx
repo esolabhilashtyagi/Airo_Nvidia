@@ -34,8 +34,22 @@ export function QuestionTaxonomyPage() {
   const isAuthorized = user?.role === 'administrator' || user?.role === 'content_manager';
   useEffect(() => {
     if (!isAuthorized) return;
-    void load();
-  }, [isAuthorized, load]);
+    let active = true;
+    void Promise.all([questionTaxonomyApi.list(kind, search), industriesApi.listIndustries()])
+      .then(async ([items, industryRows]) => {
+        if (!active) return;
+        setRows(items); setIndustries(industryRows);
+        setIndustryId((value) => value || industryRows[0]?.id || '');
+        if (kind === 'topic') {
+          const subjectRows = await questionTaxonomyApi.list('subject');
+          if (active) setSubjects(subjectRows);
+        }
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : 'Taxonomy records could not be loaded.');
+      });
+    return () => { active = false; };
+  }, [isAuthorized, kind, search]);
 
   if (!isAuthorized) return <Navigate to="/dashboard" replace />;
 

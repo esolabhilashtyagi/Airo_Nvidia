@@ -37,7 +37,12 @@ export function ResumeLibraryPage() {
     }
   }, []);
 
-  useEffect(() => { void loadResumes(); }, [loadResumes]);
+  useEffect(() => {
+    void resumesApi.listResumes()
+      .then((rows) => { setError(null); setResumes(rows); })
+      .catch((err) => setError(err instanceof Error ? err.message : 'Could not load your resumes.'))
+      .finally(() => setLoading(false));
+  }, []);
 
   const uploadFile = async (file?: File) => {
     if (!file) return;

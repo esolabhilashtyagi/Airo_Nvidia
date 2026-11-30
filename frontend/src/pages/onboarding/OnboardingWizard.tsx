@@ -57,7 +57,6 @@ export const OnboardingWizard: React.FC = () => {
 
   useEffect(() => {
     let isCurrent = true;
-    setIsLoading(true);
     industriesApi.listIndustries().then((indList) => {
       if (!isCurrent) return;
       setIndustries(indList);
@@ -112,16 +111,13 @@ export const OnboardingWizard: React.FC = () => {
     const search = companySearch.trim();
     let isCurrent = true;
     if (!search) {
-      setCompanyMatches([]);
-      setCompanySearchError(null);
-      setIsSearchingCompanies(false);
       return;
     }
 
-    setCompanyMatches([]);
-    setCompanySearchError(null);
-    setIsSearchingCompanies(true);
     const timer = window.setTimeout(() => {
+      setCompanyMatches([]);
+      setCompanySearchError(null);
+      setIsSearchingCompanies(true);
       companiesApi.search(search).then((results) => {
         if (isCurrent) setCompanyMatches(results.filter((company) => company?.id && company?.name));
       }).catch((err: Error) => {
@@ -623,12 +619,12 @@ export const OnboardingWizard: React.FC = () => {
             <div className="space-y-3">
               <label className="block text-xs font-medium text-slate-700" htmlFor="company-search">Search or add a company</label>
               <input id="company-search" type="text" value={companySearch} onChange={(e) => setCompanySearch(e.target.value)} placeholder="Type an organization name" className="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm" />
-              {isSearchingCompanies && <p role="status" className="text-xs text-slate-500">Searching saved companies…</p>}
-              {companySearchError && <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+              {companySearch.trim() && isSearchingCompanies && <p role="status" className="text-xs text-slate-500">Searching saved companies…</p>}
+              {companySearch.trim() && companySearchError && <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
                 <span>Company suggestions failed to load: {companySearchError}</span>
                 <button type="button" onClick={() => setCompanySearchAttempt((attempt) => attempt + 1)} className="shrink-0 font-semibold underline">Retry</button>
               </div>}
-              {companyMatches.length > 0 && <div className="rounded-lg border border-slate-200 divide-y divide-slate-100">{companyMatches.map((company) => <button key={company.id} type="button" onClick={() => addTargetCompany(company.name)} className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50">{company.name}</button>)}</div>}
+              {companySearch.trim() && companyMatches.length > 0 && <div className="rounded-lg border border-slate-200 divide-y divide-slate-100">{companyMatches.map((company) => <button key={company.id} type="button" onClick={() => addTargetCompany(company.name)} className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50">{company.name}</button>)}</div>}
               {companySearch.trim() && !isSearchingCompanies && !companySearchError && !companyMatches.some((company) => company.name.toLowerCase() === companySearch.trim().toLowerCase()) && <button type="button" onClick={() => addTargetCompany(companySearch)} className="text-xs font-semibold text-violet-700 hover:underline">Add “{companySearch.trim()}” as a new company</button>}
               <label className="block text-xs font-medium text-slate-700" htmlFor="company-target-role">Target role for the next company</label>
               <input id="company-target-role" type="text" value={companyRoleInput} onChange={(e) => setCompanyRoleInput(e.target.value)} placeholder={targetRole || 'Role at this company'} className="w-full p-2.5 bg-white border border-slate-300 rounded-lg text-sm" />

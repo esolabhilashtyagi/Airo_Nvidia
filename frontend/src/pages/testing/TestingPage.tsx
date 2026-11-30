@@ -28,7 +28,6 @@ export function TestingPage() {
   const [subject, setSubject] = useState('');
   const [topic, setTopic] = useState('');
   const [topicSuggestions, setTopicSuggestions] = useState<Awaited<ReturnType<typeof testingApi.suggestTopics>>['suggestions']>([]);
-  const [suggestionSource, setSuggestionSource] = useState('');
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [round, setRound] = useState('');
   const [number, setNumber] = useState('');
@@ -88,7 +87,6 @@ export function TestingPage() {
 
   useEffect(() => {
     if (!industryId || subject.trim().length < 2 || active || result) {
-      setTopicSuggestions([]);
       return;
     }
     let current = true;
@@ -97,7 +95,6 @@ export function TestingPage() {
       void testingApi.suggestTopics(subject.trim()).then((response) => {
         if (!current) return;
         setTopicSuggestions(response.suggestions);
-        setSuggestionSource(response.ai_status);
       }).catch(() => {
         if (current) setTopicSuggestions([]);
       }).finally(() => { if (current) setSuggestionsLoading(false); });
@@ -320,9 +317,9 @@ export function TestingPage() {
                   className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-slate-900 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 transition-all placeholder:text-slate-400"
                   placeholder="Choose or enter topic"
                 />
-                {topicSuggestions.length > 0 && (
+                {(!industryId || subject.trim().length < 2 || active || result ? [] : topicSuggestions).length > 0 && (
                   <span className="mt-1.5 flex flex-wrap gap-1">
-                    {topicSuggestions.map((item) => (
+                    {(!industryId || subject.trim().length < 2 || active || result ? [] : topicSuggestions).map((item) => (
                       <button type="button" key={`${item.subject}-${item.topic}`} onClick={() => setTopic(item.topic)} className="inline-flex rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] text-violet-800 hover:bg-violet-100">
                         {item.topic}
                       </button>

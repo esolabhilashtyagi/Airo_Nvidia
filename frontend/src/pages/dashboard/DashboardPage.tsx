@@ -5,7 +5,7 @@ import type { DashboardOverview } from '../../types';
 import { MetricCard } from '../../components/common/MetricCard';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import {
-  Sparkles, ArrowRight, Bot, FileText, Award, Video, HelpCircle, UserRound, Target
+  ArrowRight, FileText, Award, Video, HelpCircle, UserRound, Target
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -49,10 +49,6 @@ export const DashboardPage: React.FC = () => {
   useEffect(() => {
     if (profileIncomplete) return;
     let active = true;
-    setIsLoading(true);
-    setError(null);
-    setOverview(null);
-    setAnalytics(null);
     const loadDashboard = async () => {
       try {
         const [ovData, anData] = await Promise.all([
@@ -60,6 +56,7 @@ export const DashboardPage: React.FC = () => {
           dashboardApi.getAnalytics(),
         ]);
         if (active) {
+          setError(null);
           setOverview(ovData);
           setAnalytics(anData);
         }

@@ -38,8 +38,22 @@ export function ModuleManagementPage() {
   const isAuthorized = user?.role === 'administrator' || user?.role === 'content_manager';
   useEffect(() => {
     if (!isAuthorized) return;
-    void load();
-  }, [isAuthorized, load]);
+    let active = true;
+    void Promise.all([
+      modulesApi.manage(), industriesApi.listIndustries(), questionTaxonomyApi.list('skill'),
+    ])
+      .then(([rows, industryRows, skillRows]) => {
+        if (!active) return;
+        setModules(rows);
+        setIndustries(industryRows);
+        setSkills(skillRows as Array<{ id: string; name: string }>);
+        setIndustryId((current) => current || industryRows[0]?.id || '');
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : 'Modules could not be loaded.');
+      });
+    return () => { active = false; };
+  }, [isAuthorized]);
 
   if (!isAuthorized) return <Navigate to="/dashboard" replace />;
 
