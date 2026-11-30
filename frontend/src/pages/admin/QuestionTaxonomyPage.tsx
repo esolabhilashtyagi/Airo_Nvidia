@@ -31,9 +31,13 @@ export function QuestionTaxonomyPage() {
       if (kind === 'topic') setSubjects(await questionTaxonomyApi.list('subject'));
     } catch (err) { setError(err instanceof Error ? err.message : 'Taxonomy records could not be loaded.'); }
   }, [kind, search]);
-  useEffect(() => { void load(); }, [load]);
+  const isAuthorized = user?.role === 'administrator' || user?.role === 'content_manager';
+  useEffect(() => {
+    if (!isAuthorized) return;
+    void load();
+  }, [isAuthorized, load]);
 
-  if (!user || (user.role !== 'administrator' && user.role !== 'content_manager')) return <Navigate to="/dashboard" replace />;
+  if (!isAuthorized) return <Navigate to="/dashboard" replace />;
 
   async function create(event: React.FormEvent) {
     event.preventDefault(); setError('');

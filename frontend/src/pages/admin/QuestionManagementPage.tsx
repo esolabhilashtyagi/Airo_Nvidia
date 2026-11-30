@@ -48,9 +48,13 @@ export function QuestionManagementPage() {
     } finally { setLoading(false); }
   }, [workflowStatus, search]);
 
-  useEffect(() => { void load(); }, [load]);
+  const isAuthorized = user?.role === 'administrator' || user?.role === 'content_manager';
+  useEffect(() => {
+    if (!isAuthorized) return;
+    void load();
+  }, [isAuthorized, load]);
 
-  if (!user || (user.role !== 'administrator' && user.role !== 'content_manager')) return <Navigate to="/dashboard" replace />;
+  if (!isAuthorized) return <Navigate to="/dashboard" replace />;
 
   async function createQuestion(event: FormEvent) {
     event.preventDefault();

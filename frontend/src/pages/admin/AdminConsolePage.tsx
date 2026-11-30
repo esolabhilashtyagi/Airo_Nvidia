@@ -5,9 +5,14 @@ import { useAuth } from '../../context/AuthContext';
 
 export function AdminConsolePage() {
   const { user } = useAuth(); const [stats, setStats] = useState<Record<string, number> | null>(null); const [users, setUsers] = useState<Array<Record<string, unknown>>>([]); const [error, setError] = useState('');
+  const isAuthorized = user?.role === 'administrator' || user?.role === 'content_manager';
   const loadUsers = useCallback(() => adminApi.listUsers().then(setUsers).catch(e => setError(e.message)), []);
-  useEffect(() => { void adminApi.getStats().then(setStats).catch(e => setError(e.message)); if (user?.role === 'administrator') void loadUsers(); }, [user?.role, loadUsers]);
-  if (!user || (user.role !== 'administrator' && user.role !== 'content_manager')) return <Navigate to="/dashboard" replace />;
+  useEffect(() => {
+    if (!isAuthorized) return;
+    void adminApi.getStats().then(setStats).catch(e => setError(e.message));
+    if (user?.role === 'administrator') void loadUsers();
+  }, [isAuthorized, user?.role, loadUsers]);
+  if (!isAuthorized) return <Navigate to="/dashboard" replace />;
   async function toggleUser(row: Record<string, unknown>) {
     const id = String(row.id);
     const isActive = Boolean(row.is_active);
