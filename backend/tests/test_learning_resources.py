@@ -1,19 +1,18 @@
 import httpx
 import pytest
-from types import SimpleNamespace
 
 from app.core.config import settings
 from app.services.learning_resources import LearningResourceService
 
 
 @pytest.mark.asyncio
-async def test_resources_use_grounded_website_articles_and_rank_youtube_by_actual_counts(monkeypatch):
+async def test_resources_use_articles_and_rank_youtube_by_actual_counts(monkeypatch):
     monkeypatch.setattr(settings, "YOUTUBE_API_KEY", "synthetic-test-key")
-    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
     observed = []
-    async def grounded_articles(*_args):
-        return ([{"title": "A review of people analytics", "url": "https://engineering.example.org/people-analytics", "source": "Web search", "publication_year": None, "citation_count": 0}], "available")
-    monkeypatch.setattr(LearningResourceService, "_search_grounded_articles", staticmethod(grounded_articles))
+
+    async def mock_articles(*_args, **_kwargs):
+        return ([{"title": "A review of people analytics", "url": "https://engineering.example.org/people-analytics", "source": "OpenAlex", "publication_year": 2023, "citation_count": 10}], "available")
+    monkeypatch.setattr(LearningResourceService, "_search_articles", staticmethod(mock_articles))
 
     def handler(request):
         observed.append(request)
@@ -43,35 +42,42 @@ async def test_resources_use_grounded_website_articles_and_rank_youtube_by_actua
 
 
 @pytest.mark.asyncio
-async def test_failed_youtube_api_search_falls_back_to_grounded_video_results(monkeypatch):
-    monkeypatch.setattr(settings, "YOUTUBE_API_KEY", "synthetic-test-key")
-    # Resource web grounding uses its configured key regardless of the app's
-    # selected generation provider.
-    monkeypatch.setattr(settings, "AI_PROVIDER", "nvidia")
-    monkeypatch.setattr(settings, "GEMINI_API_KEY", "zz_test_synthetic_key")
-    async def unavailable_api(*_args):
-        return [], "unavailable"
-    async def grounded(*_args):
-        return ([{"title": "Verified system design lesson", "url": "https://www.youtube.com/watch?v=video123",
-                  "channel": "", "published_at": None, "view_count": None, "source": "Web search"}], "available_grounded")
-    monkeypatch.setattr(LearningResourceService, "_search_grounded_articles", staticmethod(lambda *_args: _async_result(([], "unavailable_not_configured"))))
-    monkeypatch.setattr(LearningResourceService, "_search_videos", staticmethod(unavailable_api))
-    monkeypatch.setattr(LearningResourceService, "_search_grounded_videos", staticmethod(grounded))
-    monkeypatch.setattr(LearningResourceService, "_hydrate_video_statistics", staticmethod(lambda items: _async_result(items)))
+async def test_failed_youtube_api_search_falls_back_to_youtube_web_search(monkeypatch):
+    async def mock_devto(*_args, **_kwargs):
+        return []
+    async def mock_articles(*_args, **_kwargs):
+        return ([], "available")
+    async def mock_unavailable_api(*_args, **_kwargs):
+        return ([], "unavailable")
+    async def mock_web_search(*_args, **_kwargs):
+        return [{
+            "title": "Fallback web video",
+            "url": "https://www.youtube.com/watch?v=fallback123",
+            "channel": "TechChannel",
+            "view_count": 5000,
+            "views_label": "5K views",
+            "source": "TechChannel",
+        }]
 
-    result = await LearningResourceService.search("system design", "Backend Engineer")
+    monkeypatch.setattr(LearningResourceService, "_search_devto_blogs", staticmethod(mock_devto))
+    monkeypatch.setattr(LearningResourceService, "_search_articles", staticmethod(mock_articles))
+    monkeypatch.setattr(LearningResourceService, "_search_videos", staticmethod(mock_unavailable_api))
+    monkeypatch.setattr(LearningResourceService, "_search_youtube_web", staticmethod(mock_web_search))
 
-    assert result["video_status"] == "available_grounded"
-    assert result["videos"][0]["url"] == "https://www.youtube.com/watch?v=video123"
+    result = await LearningResourceService.search_subtopic_resources("System Design", "Backend")
+
+    assert len(result["videos"]) == 1
+    assert result["videos"][0]["title"] == "Fallback web video"
+    assert result["videos"][0]["url"] == "https://www.youtube.com/watch?v=fallback123"
+    assert result["videos"][0]["metadata"] == "5K views"
 
 
 @pytest.mark.asyncio
 async def test_videos_are_reported_unavailable_without_api_key(monkeypatch):
     monkeypatch.setattr(settings, "YOUTUBE_API_KEY", "")
-    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
-    monkeypatch.setattr(LearningResourceService, "_search_grounded_articles", staticmethod(
-        lambda _query, _limit, _recent_years=None: _async_result(([], "unavailable_not_configured"))
-    ))
+    async def mock_articles(*_args, **_kwargs):
+        return ([], "available")
+    monkeypatch.setattr(LearningResourceService, "_search_articles", staticmethod(mock_articles))
 
     result = await LearningResourceService.search("human resources", "HR Generalist")
 
@@ -80,53 +86,43 @@ async def test_videos_are_reported_unavailable_without_api_key(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_grounded_search_supplies_verified_source_urls_when_external_indexes_are_unavailable(monkeypatch):
-    monkeypatch.setattr(settings, "AI_PROVIDER", "gemini")
-    monkeypatch.setattr(settings, "GEMINI_API_KEY", "zz_test_synthetic_key")
-    monkeypatch.setattr(settings, "YOUTUBE_API_KEY", "")
-    async def unavailable(*_args):
-        return [], "unavailable"
-    async def videos_require_key(*_args):
-        return [], "unavailable_api_key_required"
-    monkeypatch.setattr(LearningResourceService, "_search_videos", staticmethod(videos_require_key))
-    chunks = [
-        SimpleNamespace(web=SimpleNamespace(uri="https://docs.example.org/guide", title="Official guide")),
-        SimpleNamespace(web=SimpleNamespace(uri="https://www.youtube.com/watch?v=video123", title="A practical lesson")),
-        SimpleNamespace(web=SimpleNamespace(uri="https://youtu.be/short456", title="Another verified lesson")),
-        SimpleNamespace(web=SimpleNamespace(uri="https://scholar.google.com/scholar?q=database", title="Google Scholar")),
-        SimpleNamespace(web=SimpleNamespace(uri="https://doi.org/10.1234/example", title="DOI resolver")),
-        SimpleNamespace(web=SimpleNamespace(uri="https://youtube.com/results?search_query=database", title="YouTube search")),
-        SimpleNamespace(web=SimpleNamespace(uri="javascript:alert(1)", title="Unsafe")),
-    ]
-    response = SimpleNamespace(candidates=[SimpleNamespace(grounding_metadata=SimpleNamespace(grounding_chunks=chunks))])
-    class Models:
-        def generate_content(self, **kwargs):
-            if "website articles" in kwargs["contents"]:
-                assert "Google Scholar" in kwargs["contents"]
-                assert "official documentation" in kwargs["contents"]
-            return response
-    class Client:
-        def __init__(self, **_kwargs):
-            self.models = Models()
-    monkeypatch.setattr("app.services.learning_resources.genai.Client", Client)
+async def test_search_subtopic_resources_supplies_curated_fallbacks_when_external_indexes_empty(monkeypatch):
+    async def empty_devto(*_args, **_kwargs):
+        return []
+    async def empty_articles(*_args, **_kwargs):
+        return ([], "available")
+    async def empty_videos(*_args, **_kwargs):
+        return ([], "available")
+    async def empty_web_videos(*_args, **_kwargs):
+        return []
 
-    result = await LearningResourceService.search("database indexes", "Backend Engineer")
+    monkeypatch.setattr(LearningResourceService, "_search_devto_blogs", staticmethod(empty_devto))
+    monkeypatch.setattr(LearningResourceService, "_search_articles", staticmethod(empty_articles))
+    monkeypatch.setattr(LearningResourceService, "_search_videos", staticmethod(empty_videos))
+    monkeypatch.setattr(LearningResourceService, "_search_youtube_web", staticmethod(empty_web_videos))
 
-    assert result["article_status"] == "available"
-    assert [item["url"] for item in result["articles"]] == ["https://docs.example.org/guide"]
-    assert result["video_status"] == "available_grounded"
-    assert [item["url"] for item in result["videos"]] == [
-        "https://www.youtube.com/watch?v=video123", "https://www.youtube.com/watch?v=short456",
-    ]
-    assert result["videos"][0]["view_count"] is None
+    result = await LearningResourceService.search_subtopic_resources("Database Sharding", "Databases")
+
+    assert len(result["blogs"]) >= 1
+    assert any("freecodecamp.org" in blog["url"] for blog in result["blogs"])
+    assert len(result["courses"]) == 2
+    assert any("coursera.org" in course["url"] for course in result["courses"])
+    assert any("ocw.mit.edu" in course["url"] for course in result["courses"])
+    assert len(result["videos"]) >= 1
+    assert any("youtube.com/results" in video["url"] for video in result["videos"])
 
 
 @pytest.mark.asyncio
 async def test_resources_cap_results_deduplicate_and_apply_recency(monkeypatch):
     monkeypatch.setattr(settings, "YOUTUBE_API_KEY", "synthetic-test-key")
-    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
 
     def handler(request):
+        if "openalex" in str(request.url):
+            assert "from_publication_date:" in request.url.params.get("filter", "")
+            return httpx.Response(200, json={"results": [
+                {"display_name": f"Article {i}", "doi": f"https://doi.org/10.1000/{i}", "publication_year": 2024, "cited_by_count": 10 * i}
+                for i in range(10)
+            ]})
         if request.url.path.endswith("/search"):
             assert "publishedAfter" in request.url.params
             assert int(request.url.params["maxResults"]) > 5
@@ -142,12 +138,8 @@ async def test_resources_cap_results_deduplicate_and_apply_recency(monkeypatch):
 
     client_class = httpx.AsyncClient
     monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: client_class(transport=httpx.MockTransport(handler), **kwargs))
-    grounded = [
-        {"title": f"Article {index}", "url": f"https://blog.example.org/{index}", "source": "Web search"}
-        for index in range(7)
-    ] + [{"title": "Scholar", "url": "https://scholar.google.com/scholar?q=hr", "source": "Web search"}]
-    monkeypatch.setattr(LearningResourceService, "_search_grounded_articles", staticmethod(lambda *_args: _async_result((grounded, "available"))))
-    result = await LearningResourceService.search("HR analytics", "HR Generalist", recent_years=2)
+
+    result = await LearningResourceService.search("HR analytics", "HR Generalist", limit=10, recent_years=2)
     assert len(result["articles"]) == 5
     assert len({item["url"] for item in result["articles"]}) == 5
     assert len(result["videos"]) == 2
@@ -156,57 +148,171 @@ async def test_resources_cap_results_deduplicate_and_apply_recency(monkeypatch):
     assert result["retrieved_at"]
 
 
-def test_youtube_grounding_accepts_short_and_shorts_urls_and_canonicalizes_ids():
-    assert LearningResourceService._youtube_video_id("https://youtu.be/video12345") == "video12345"
-    assert LearningResourceService._youtube_video_id("https://www.youtube.com/shorts/video12345") == "video12345"
-    assert LearningResourceService._youtube_video_id("https://www.youtube.com/channel/video12345") is None
-
-
-def test_grounding_chunk_extraction_accepts_python_sdk_objects_and_camel_case_payloads():
-    raw_chunk = {"web": {"uri": "https://docs.example.org/article", "title": "Grounded article"}}
-    response = {"candidates": [{"groundingMetadata": {"groundingChunks": [raw_chunk]}}]}
-
-    assert LearningResourceService._grounding_web_chunks(response) == [raw_chunk]
+def test_parse_view_count_formats():
+    assert LearningResourceService._parse_view_count("1.2K views") == 1200
+    assert LearningResourceService._parse_view_count("3.5M views") == 3500000
+    assert LearningResourceService._parse_view_count("2B views") == 2000000000
+    assert LearningResourceService._parse_view_count("500 views") == 500
+    assert LearningResourceService._parse_view_count("0 views") == 0
+    assert LearningResourceService._parse_view_count("") == 0
+    assert LearningResourceService._parse_view_count("no views available") == 0
 
 
 @pytest.mark.asyncio
-async def test_grounded_and_live_video_sources_are_merged_and_ranked_by_verified_views(monkeypatch):
-    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
-    async def articles(*_args):
-        return [], "unavailable_not_configured"
-    async def live_videos(*_args):
-        return ([{"title": "Live result", "url": "https://www.youtube.com/watch?v=live1234567", "channel": "Live",
-                  "published_at": None, "view_count": 100, "source": "YouTube Data API"}], "available")
-    async def grounded_videos(*_args):
-        return ([{"title": "Grounded result", "url": "https://youtu.be/ground12345", "channel": "", "published_at": None,
-                  "view_count": None, "source": "Google Search"}], "available_grounded")
-    async def hydrated(items):
-        return [{**items[0], "view_count": 500, "channel": "Grounded channel"}]
-    monkeypatch.setattr(LearningResourceService, "_search_grounded_articles", staticmethod(articles))
-    monkeypatch.setattr(LearningResourceService, "_search_videos", staticmethod(live_videos))
-    monkeypatch.setattr(LearningResourceService, "_search_grounded_videos", staticmethod(grounded_videos))
-    monkeypatch.setattr(LearningResourceService, "_hydrate_video_statistics", staticmethod(hydrated))
+async def test_search_youtube_web_extracts_and_ranks_videos(monkeypatch):
+    import json
+    yt_data = {
+        "contents": {
+            "twoColumnSearchResultsRenderer": {
+                "primaryContents": {
+                    "sectionListRenderer": {
+                        "contents": [{
+                            "itemSectionRenderer": {
+                                "contents": [
+                                    {
+                                        "videoRenderer": {
+                                            "videoId": "vid_low",
+                                            "title": {"runs": [{"text": "Low Views Video"}]},
+                                            "ownerText": {"runs": [{"text": "Low Channel"}]},
+                                            "viewCountText": {"simpleText": "100 views"}
+                                        }
+                                    },
+                                    {
+                                        "videoRenderer": {
+                                            "videoId": "vid_high",
+                                            "title": {"runs": [{"text": "High Views Video"}]},
+                                            "ownerText": {"runs": [{"text": "High Channel"}]},
+                                            "viewCountText": {"simpleText": "50K views"}
+                                        }
+                                    },
+                                    {
+                                        "videoRenderer": {
+                                            "videoId": "vid_low",
+                                            "title": {"runs": [{"text": "Duplicate Video"}]},
+                                            "ownerText": {"runs": [{"text": "Low Channel"}]},
+                                            "viewCountText": {"simpleText": "100 views"}
+                                        }
+                                    }
+                                ]
+                            }
+                        }]
+                    }
+                }
+            }
+        }
+    }
+    sample_html = f"<html><body><script>var ytInitialData = {json.dumps(yt_data)};</script></body></html>"
 
-    result = await LearningResourceService.search("distributed systems", "Backend Engineer")
+    def handler(request):
+        return httpx.Response(200, text=sample_html)
 
-    assert result["video_status"] == "available"
-    assert [video["view_count"] for video in result["videos"]] == [500, 100]
-    assert result["videos"][0]["url"] == "https://www.youtube.com/watch?v=ground12345"
+    client_class = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: client_class(transport=httpx.MockTransport(handler), **kwargs))
+
+    videos = await LearningResourceService._search_youtube_web("fastapi tutorial", limit=5)
+    assert len(videos) == 2
+    assert videos[0]["view_count"] == 50000
+    assert videos[0]["url"] == "https://www.youtube.com/watch?v=vid_high"
+    assert videos[1]["view_count"] == 100
 
 
 @pytest.mark.asyncio
-async def test_grounded_articles_never_fill_with_scholar_or_doi_results(monkeypatch):
-    grounded = [{"title": f"Article {index}", "url": f"https://blog.example.org/{index}", "source": "Google Search"} for index in range(4)]
-    async def grounded_search(*_args):
-        return [*grounded, {"title": "Scholar", "url": "https://scholar.google.com/scholar?q=x"}, {"title": "DOI", "url": "https://doi.org/10.1234/x"}], "available"
-    monkeypatch.setattr(LearningResourceService, "_search_grounded_articles", staticmethod(grounded_search))
+async def test_search_videos_ranks_by_verified_views_and_handles_api_error(monkeypatch):
+    monkeypatch.setattr(settings, "YOUTUBE_API_KEY", "synthetic-test-key")
 
-    articles, status = await LearningResourceService._search_articles_with_fallback("algorithms", 5)
+    def ok_handler(request):
+        if request.url.path.endswith("/search"):
+            return httpx.Response(200, json={"items": [{"id": {"videoId": "v1"}}, {"id": {"videoId": "v2"}}]})
+        return httpx.Response(200, json={"items": [
+            {"id": "v1", "snippet": {"title": "Video 1", "channelTitle": "Ch1"}, "statistics": {"viewCount": "50"}},
+            {"id": "v2", "snippet": {"title": "Video 2", "channelTitle": "Ch2"}, "statistics": {"viewCount": "5000"}},
+        ]})
 
+    client_class = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: client_class(transport=httpx.MockTransport(ok_handler), **kwargs))
+    ranked, status = await LearningResourceService._search_videos("python", limit=5)
     assert status == "available"
-    assert len(articles) == 4
-    assert all("scholar.google" not in article["url"] and "doi.org" not in article["url"] for article in articles)
+    assert len(ranked) == 2
+    assert ranked[0]["view_count"] == 5000
+    assert ranked[0]["url"] == "https://www.youtube.com/watch?v=v2"
+
+    def error_handler(_request):
+        return httpx.Response(500, text="Internal Server Error")
+
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: client_class(transport=httpx.MockTransport(error_handler), **kwargs))
+    empty_res, err_status = await LearningResourceService._search_videos("python", limit=5)
+    assert err_status == "unavailable"
+    assert empty_res == []
 
 
-async def _async_result(value):
-    return value
+@pytest.mark.asyncio
+async def test_search_articles_filters_invalid_urls_and_ranks_by_citations(monkeypatch):
+    alex_results = {
+        "results": [
+            {
+                "display_name": "Valid Paper 1",
+                "doi": "https://doi.org/10.1016/j.valid1",
+                "publication_year": 2022,
+                "cited_by_count": 150,
+            },
+            {
+                "display_name": "Valid Paper 2",
+                "primary_location": {"landing_page_url": "https://arxiv.org/abs/2201.00000"},
+                "publication_year": 2021,
+                "cited_by_count": 300,
+            },
+            {
+                "display_name": "Unsafe Protocol Paper",
+                "doi": "ftp://unsafe.example.com/paper",
+                "publication_year": 2020,
+                "cited_by_count": 1000,
+            },
+            {
+                "display_name": "Credential URL Paper",
+                "doi": "https://user:pass@example.com/paper",
+                "publication_year": 2020,
+                "cited_by_count": 500,
+            },
+            {
+                "display_name": "Duplicate Paper",
+                "doi": "https://doi.org/10.1016/j.valid1",
+                "publication_year": 2022,
+                "cited_by_count": 150,
+            },
+        ]
+    }
+
+    def handler(request):
+        return httpx.Response(200, json=alex_results)
+
+    client_class = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: client_class(transport=httpx.MockTransport(handler), **kwargs))
+
+    articles, status = await LearningResourceService._search_articles("machine learning", limit=5)
+    assert status == "available"
+    assert len(articles) == 2
+    assert articles[0]["citation_count"] == 300
+    assert articles[0]["url"] == "https://arxiv.org/abs/2201.00000"
+    assert articles[1]["citation_count"] == 150
+
+
+@pytest.mark.asyncio
+async def test_search_devto_blogs_fetches_and_formats(monkeypatch):
+    devto_data = [
+        {"title": "Getting Started with Python", "url": "https://dev.to/user/getting-started", "reading_time_minutes": 5},
+        {"title": "Advanced Python", "url": "https://dev.to/user/advanced-python", "reading_time_minutes": 10},
+        {"title": "Invalid Scheme Blog", "url": "http://dev.to/user/insecure", "reading_time_minutes": 2},
+    ]
+
+    def handler(request):
+        assert "tag" in request.url.params
+        return httpx.Response(200, json=devto_data)
+
+    client_class = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: client_class(transport=httpx.MockTransport(handler), **kwargs))
+
+    blogs = await LearningResourceService._search_devto_blogs("python programming", limit=5)
+    assert len(blogs) == 2
+    assert blogs[0]["title"] == "Getting Started with Python"
+    assert blogs[0]["url"] == "https://dev.to/user/getting-started"
+    assert blogs[0]["metadata"] == "5 min read"
