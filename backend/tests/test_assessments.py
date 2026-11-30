@@ -83,16 +83,17 @@ async def test_assessment_lifecycle(async_client: AsyncClient, candidate_headers
 
     # 4. Save Answer
     q1 = questions[0]
+    option_id = q1["options"][0]["id"] if q1.get("options") else "A"
     save_res = await async_client.post(
         f"/api/v1/testing/attempts/{attempt_id}/save-answer",
         headers=candidate_headers,
         json={
             "question_id": q1["id"],
-            "selected_options": ["B"],
+            "selected_options": [option_id],
             "is_marked_for_review": False
         }
     )
-    assert save_res.status_code == 200
+    assert save_res.status_code == 200, save_res.text
     assert save_res.json()["data"]["saved"] is True
 
     # 5. Submit Assessment

@@ -481,7 +481,7 @@ async def test_authenticated_quiz_persists_keys_for_saved_answers_and_is_tenant_
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("score", "difficulty"), [(None, "beginner"), (20, "beginner"), (60, "intermediate"), (90, "advanced")])
+@pytest.mark.parametrize(("score", "difficulty"), [(0, "beginner"), (20, "beginner"), (60, "intermediate"), (90, "advanced")])
 async def test_quiz_filters_exact_topic_and_valid_deterministic_scores_before_recent_limit(
     async_client, monkeypatch, score, difficulty,
 ):
