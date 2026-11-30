@@ -33,7 +33,7 @@ const CANONICAL_ROUNDS = [
 
 export function QuestionBankPage() {
   const [searchParams] = useSearchParams();
-  const urlSearch = searchParams.get('search')?.trim() ?? '';
+  const urlSearch = searchParams.get('q')?.trim() ?? searchParams.get('search')?.trim() ?? '';
 
   // Mode: standard curriculum vs authentic company intelligence
   const [activeTab, setActiveTab] = useState<'company' | 'standard'>('company');
@@ -90,8 +90,8 @@ export function QuestionBankPage() {
   const [selectedRound, setSelectedRound] = useState<string | null>(null);
   const [companyCategory, setCompanyCategory] = useState<string>('');
   const [companyDifficulty, setCompanyDifficulty] = useState<string>('');
-  const [companySearch, setCompanySearch] = useState<string>('');
-  const [companySearchInput, setCompanySearchInput] = useState<string>('');
+  const [companySearch, setCompanySearch] = useState<string>(urlSearch);
+  const [companySearchInput, setCompanySearchInput] = useState<string>(urlSearch);
   const [companyLoading, setCompanyLoading] = useState(false);
   const [companyPage, setCompanyPage] = useState(1);
   const [companyLimit, setCompanyLimit] = useState<number>(100);
@@ -328,7 +328,7 @@ export function QuestionBankPage() {
       const response = await companyIntelApi.listQuestions(params);
       setCompanyQuestions(response ?? []);
     } catch (err) {
-      console.error('Failed to load company questions:', err);
+      setError(err instanceof Error ? err.message : 'Company questions could not be loaded.');
     } finally {
       setCompanyLoading(false);
     }
@@ -399,12 +399,6 @@ export function QuestionBankPage() {
       void loadCompanyQuestions();
     }
   }, [activeTab, loadQuestions, loadCompanyQuestions]);
-
-  useEffect(() => {
-    setQuery(urlSearch);
-    setSearchText(urlSearch);
-    setPage(1);
-  }, [urlSearch]);
 
   async function submitAnswer() {
     if (!selected || !answer.trim()) return;
