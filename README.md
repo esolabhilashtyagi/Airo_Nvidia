@@ -145,22 +145,22 @@ Access the application at `http://localhost:5173`
 
 ## 🧪 Testing & Verification
 
-### Run Backend Tests (162 Tests)
+### Run Backend Tests
 ```bash
 cd backend
 DATABASE_URL="postgresql+asyncpg://aairo_user:aairo_secure_password@localhost:5432/aairo_phase4_pytest" \
 DATABASE_URL_SYNC="postgresql://aairo_user:aairo_secure_password@localhost:5432/aairo_phase4_pytest" \
 GEMINI_API_KEY='' NVIDIA_API_KEY='' ./venv/bin/pytest tests/ -q
 ```
-*All 162 unit and integration tests execute against the isolated test database.*
+*All unit and integration tests (462 tests across `backend/tests/`) execute against the isolated test database (`pytest -q`).*
 
-### Run Frontend Tests (18 Tests & TypeScript Verification)
+### Run Frontend Tests & TypeScript Verification
 ```bash
 cd frontend
 npm test -- --run
 npm run build
 ```
-*Zero TypeScript errors (`tsc -b`), all Vitest unit tests pass, and Vite builds cleanly in ~1.1s.*
+*Zero TypeScript errors (`tsc -b`), all Vitest unit tests pass (42 tests across 18 test files via `npm test`), and Vite builds cleanly.*
 
 ---
 
@@ -178,7 +178,7 @@ CandidateDashboardAAIRO/
 │   │   ├── schemas/            # Pydantic v2 request/response schemas
 │   │   ├── services/           # Core business logic (resume, coach, interview, etc.)
 │   │   └── main.py             # FastAPI application entrypoint
-│   └── tests/                  # Pytest test suites (162 tests)
+│   └── tests/                  # Pytest unit and integration test suites
 ├── frontend/
 │   ├── src/
 │   │   ├── api/                # Typed API client services
