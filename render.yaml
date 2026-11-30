@@ -24,6 +24,14 @@ services:
         fromDatabase:
           name: aairo-db
           property: connectionString
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "5"
+      - key: DB_SYNC_POOL_SIZE
+        value: "2"
+      - key: DB_SYNC_MAX_OVERFLOW
+        value: "2"
       - key: ALEMBIC_ALLOWED_DB
         # Must exactly match the managed PostgreSQL databaseName below.
         value: aairo_db

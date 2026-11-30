@@ -72,6 +72,10 @@ class Settings(BaseSettings):
     POSTGRES_DB: str = "aairo_db"
     DATABASE_URL: str = "sqlite+aiosqlite:///app.db"
     DATABASE_URL_SYNC: str = "sqlite:///app.db"
+    DB_POOL_SIZE: int = 20
+    DB_MAX_OVERFLOW: int = 10
+    DB_SYNC_POOL_SIZE: int = 10
+    DB_SYNC_MAX_OVERFLOW: int = 5
 
     # File Storage
     UPLOAD_DIR: str = "./uploads"

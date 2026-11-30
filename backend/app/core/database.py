@@ -33,8 +33,8 @@ async_kwargs = {
 }
 if "sqlite" not in settings.DATABASE_URL:
     async_kwargs.update({
-        "pool_size": 20,
-        "max_overflow": 10,
+        "pool_size": settings.DB_POOL_SIZE,
+        "max_overflow": settings.DB_MAX_OVERFLOW,
         "pool_pre_ping": True,
     })
 
@@ -58,8 +58,8 @@ sync_kwargs = {
 }
 if "sqlite" not in settings.DATABASE_URL_SYNC:
     sync_kwargs.update({
-        "pool_size": 10,
-        "max_overflow": 5,
+        "pool_size": settings.DB_SYNC_POOL_SIZE,
+        "max_overflow": settings.DB_SYNC_MAX_OVERFLOW,
         "pool_pre_ping": True,
     })
 
