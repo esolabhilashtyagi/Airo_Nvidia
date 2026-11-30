@@ -600,7 +600,7 @@ class ResumeService:
             raise HTTPException(status_code=400, detail="The uploaded file is empty.")
         if len(content) > settings.MAX_UPLOAD_SIZE_BYTES:
             raise HTTPException(status_code=413, detail=f"File exceeds the {settings.MAX_UPLOAD_SIZE_BYTES // (1024 * 1024)} MB upload limit.")
-        detected_mime, extension = cls.detect_file_type(file.filename or "", file.content_type, content)
+        detected_mime, extension = await run_in_threadpool(cls.detect_file_type, file.filename or "", file.content_type, content)
         sha256 = hashlib.sha256(content).hexdigest()
         await db.execute(select(CandidateProfile.id).where(CandidateProfile.id == candidate_profile.id).with_for_update())
         duplicate = await db.scalar(select(Resume.id).where(
@@ -716,7 +716,8 @@ class ResumeService:
         path = cls._resolve_storage_path(resume.file_path)
         if not path.is_file():
             raise HTTPException(status_code=410, detail="The original resume file is no longer available for extraction.")
-        content = path.read_bytes()
+        async with aiofiles.open(path, "rb") as stored_file:
+            content = await stored_file.read()
         try:
             raw_text = await run_in_threadpool(cls.extract_text, content, resume.mime_type)
             if not raw_text.strip():
