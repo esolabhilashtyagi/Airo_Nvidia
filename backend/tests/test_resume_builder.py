@@ -52,7 +52,7 @@ def test_profile_resume_requires_user_provided_content():
         target_role=None, current_role=None, total_experience_months=0,
     )
 
-    with pytest.raises(ValueError, match="Add education, experience, skills"):
+    with pytest.raises(ValueError, match="Add profile details before generating a resume"):
         build_profile_resume_docx(user, profile)
 
 
@@ -75,7 +75,8 @@ def test_profile_resume_does_not_invent_a_professional_summary():
 
 
 def test_resume_filename_is_safe_for_download_header():
-    assert safe_resume_filename('Riley Morgan / "QA"') == "Riley_Morgan_QA_modern_resume.docx"
+    assert safe_resume_filename('Riley Morgan / "QA"') == "Riley_Morgan_QA_standard_resume.pdf"
+    assert safe_resume_filename('Riley Morgan / "QA"', "modern", "docx") == "Riley_Morgan_QA_modern_resume.docx"
     assert safe_resume_filename("Riley Morgan", "classic", "pdf") == "Riley_Morgan_classic_resume.pdf"
 
 
@@ -130,6 +131,6 @@ def test_profile_resume_templates_are_valid_distinct_docx_layouts(template):
 def test_invalid_profile_resume_template_is_rejected():
     user = SimpleNamespace(full_name="Riley Morgan", email="riley@example.com")
     profile = SimpleNamespace(education_history=[], experience_history=[], key_skills=["Python"], career_goals="")
-    with pytest.raises(ValueError, match="modern, classic, or compact"):
+    with pytest.raises(ValueError, match="Choose a supported resume layout"):
         build_profile_resume_docx(user, profile, "unsupported")
 

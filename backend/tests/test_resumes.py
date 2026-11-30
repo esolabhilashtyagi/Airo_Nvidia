@@ -1,3 +1,4 @@
+from unittest.mock import AsyncMock
 import io
 import uuid
 from pathlib import Path
@@ -12,6 +13,7 @@ except (ImportError, Exception):
     fitz = None
 
 from app.core.config import settings
+from app.services.resume_template_access import ResumeTemplateAccessService
 
 
 def make_pdf(text: str) -> bytes:
@@ -126,12 +128,31 @@ async def test_profile_generated_resume_download_uses_only_authenticated_profile
         json={"step": 5, "key_skills": ["Payroll", "Employee Relations"]},
     )
     assert updated.status_code == 200, updated.text
-    response = await async_client.post("/api/v1/resumes/generate-from-profile?format=docx", headers=owner)
+
+    # Default download is standard template in PDF format
+    response = await async_client.post("/api/v1/resumes/generate-from-profile", headers=owner)
     assert response.status_code == 200, response.text
-    assert response.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    assert response.headers["content-type"].startswith("application/pdf")
     assert "attachment; filename=" in response.headers["content-disposition"]
-    content = "\n".join(paragraph.text for paragraph in Document(io.BytesIO(response.content)).paragraphs)
+    assert response.headers["content-disposition"].endswith("standard_resume.pdf\"")
+    if fitz is not None:
+        pdf_document = fitz.open(stream=response.content, filetype="pdf")
+        assert "Payroll" in "\n".join(page.get_text() for page in pdf_document)
+        pdf_document.close()
+
+    # Requesting docx on standard template without premium access returns 402
+    docx_402 = await async_client.post("/api/v1/resumes/generate-from-profile?format=docx", headers=owner)
+    assert docx_402.status_code == 402
+    assert "Editable exports are included with premium resume layouts" in docx_402.text
+
+    # With premium access granted, docx and non-standard templates succeed
+    monkeypatch.setattr(ResumeTemplateAccessService, "has_access", AsyncMock(return_value=True))
+    premium_docx = await async_client.post("/api/v1/resumes/generate-from-profile?template=modern&format=docx", headers=owner)
+    assert premium_docx.status_code == 200, premium_docx.text
+    assert premium_docx.headers["content-type"].startswith("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    content = "\n".join(paragraph.text for paragraph in Document(io.BytesIO(premium_docx.content)).paragraphs)
     assert "Payroll" in content and "Employee Relations" in content
+
     if fitz is not None:
         pdf_response = await async_client.post("/api/v1/resumes/generate-from-profile?template=classic", headers=owner)
         assert pdf_response.status_code == 200, pdf_response.text
@@ -140,7 +161,8 @@ async def test_profile_generated_resume_download_uses_only_authenticated_profile
         pdf_document = fitz.open(stream=pdf_response.content, filetype="pdf")
         assert "Payroll" in "\n".join(page.get_text() for page in pdf_document)
         pdf_document.close()
-    other_response = await async_client.post("/api/v1/resumes/generate-from-profile?format=docx", headers=other)
+
+    other_response = await async_client.post("/api/v1/resumes/generate-from-profile", headers=other)
     assert other_response.status_code == 422
 
 
