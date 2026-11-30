@@ -1,8 +1,10 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
 from app.core.database import get_async_db
+from app.models.candidate import CandidateProfile
 from app.models.user import User
 from app.schemas.auth import (
     ChangePasswordRequest, ForgotPasswordRequest, RefreshTokenRequest, ResetPasswordRequest,
@@ -71,9 +73,12 @@ async def change_password(
 
 @router.get("/me", response_model=APIResponse[UserResponse])
 async def get_me(
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_async_db),
 ):
-    profile_id = current_user.candidate_profile.id if current_user.candidate_profile else None
+    profile_id = await db.scalar(
+        select(CandidateProfile.id).where(CandidateProfile.user_id == current_user.id)
+    )
     user_resp = UserResponse(
         id=current_user.id,
         email=current_user.email,

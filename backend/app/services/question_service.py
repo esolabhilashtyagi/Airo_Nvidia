@@ -6,7 +6,7 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import String, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.core.database import async_engine
 
@@ -112,9 +112,9 @@ class QuestionService:
     @staticmethod
     def _load_options():
         return (
-            selectinload(Question.industry), selectinload(Question.job_role),
-            selectinload(Question.job_roles), selectinload(Question.industry_category),
-            selectinload(Question.subject_taxonomy), selectinload(Question.topic_taxonomy),
+            joinedload(Question.industry), joinedload(Question.job_role),
+            selectinload(Question.job_roles), joinedload(Question.industry_category),
+            joinedload(Question.subject_taxonomy), joinedload(Question.topic_taxonomy),
             selectinload(Question.skills), selectinload(Question.companies),
         )
 

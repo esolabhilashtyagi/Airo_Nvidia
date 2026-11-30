@@ -5,7 +5,7 @@ from fastapi import Depends, HTTPException, Request, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.core.database import get_async_db
 from app.core.security import decode_token
@@ -57,9 +57,15 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    query = select(User).where(User.id == user_id).options(selectinload(User.candidate_profile))
-    result = await db.execute(query)
-    user = result.scalar_one_or_none()
+    active_family_exists = exists().where(
+        RefreshTokenSession.user_id == User.id,
+        RefreshTokenSession.family_id == family_id,
+        RefreshTokenSession.revoked_at.is_(None),
+        RefreshTokenSession.expires_at > datetime.now(timezone.utc),
+    )
+    query = select(User, active_family_exists.label("has_active_family")).where(User.id == user_id)
+    row = (await db.execute(query)).first()
+    user, active_family = (row[0], bool(row[1])) if row else (None, False)
 
     if not user:
         raise HTTPException(
@@ -81,12 +87,6 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    active_family = await db.scalar(select(exists().where(
-        RefreshTokenSession.user_id == user.id,
-        RefreshTokenSession.family_id == family_id,
-        RefreshTokenSession.revoked_at.is_(None),
-        RefreshTokenSession.expires_at > datetime.now(timezone.utc),
-    )))
     if not active_family:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -124,8 +124,8 @@ async def get_current_candidate_profile(
         .options(
             selectinload(CandidateProfile.education_history),
             selectinload(CandidateProfile.experience_history),
-            selectinload(CandidateProfile.target_companies).selectinload(CandidateTargetCompany.company),
-            selectinload(CandidateProfile.industry)
+            selectinload(CandidateProfile.target_companies).joinedload(CandidateTargetCompany.company),
+            joinedload(CandidateProfile.industry)
         )
     )
     result = await db.execute(query)
