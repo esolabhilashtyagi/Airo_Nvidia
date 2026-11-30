@@ -75,3 +75,57 @@ async def test_explore_broad_topic_returns_subtopics_and_resources(async_client,
         assert len(sub["videos"]) >= 1
     no_auth = await async_client.post("/api/v1/modules/explore-topic", json={"broad_topic": "Distributed Systems"})
     assert no_auth.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_modules_search_pagination_and_dynamic_subtopics(async_client, candidate_headers, monkeypatch):
+    # 1. Search and pagination headers on /modules
+    all_res = await async_client.get("/api/v1/modules", headers=candidate_headers)
+    assert all_res.status_code == 200
+    all_mods = all_res.json()["data"]
+    assert int(all_res.headers["x-total-count"]) == len(all_mods)
+
+    if all_mods:
+        first_title = all_mods[0]["title"]
+        filtered = await async_client.get(
+            "/api/v1/modules",
+            params={"q": first_title[:6], "limit": 1, "offset": 0},
+            headers=candidate_headers,
+        )
+        assert filtered.status_code == 200
+        assert len(filtered.json()["data"]) <= 1
+        assert int(filtered.headers["x-total-count"]) >= 1
+
+    # 2. Explore topic WITHOUT subtopic_count (dynamic 3-8), partial resource failure resilience, and cache hit
+    call_count = 0
+
+    async def flaky_resources(subtopic_title: str, **_kwargs):
+        nonlocal call_count
+        call_count += 1
+        if call_count == 2:
+            raise RuntimeError("Transient network error")
+        return {
+            "blogs": [{"title": f"Blog {subtopic_title}", "url": "https://dev.to/example", "source": "Dev.to", "resource_type": "blog", "metadata": "5 min"}],
+            "courses": [],
+            "videos": [],
+        }
+
+    monkeypatch.setattr(LearningResourceService, "search_subtopic_resources", flaky_resources)
+    dyn_res = await async_client.post(
+        "/api/v1/modules/explore-topic",
+        headers=candidate_headers,
+        json={"broad_topic": "Microservices Observability"},
+    )
+    assert dyn_res.status_code == 200, dyn_res.text
+    dyn_data = dyn_res.json()["data"]
+    assert 3 <= len(dyn_data["subtopics"]) <= 8
+    first_calls = call_count
+
+    # Second call hits in-process TTL cache -> zero additional resource calls
+    cached_res = await async_client.post(
+        "/api/v1/modules/explore-topic",
+        headers=candidate_headers,
+        json={"broad_topic": "Microservices Observability"},
+    )
+    assert cached_res.status_code == 200
+    assert call_count == first_calls

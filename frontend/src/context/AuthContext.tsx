@@ -39,6 +39,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err) {
       localStorage.removeItem('aairo_access_token');
       localStorage.removeItem('aairo_refresh_token');
+      try {
+        for (const key of Object.keys(localStorage)) {
+          if (
+            key.startsWith('aairo_explored_topics_') ||
+            key.startsWith('aairo_dismissed_modules_') ||
+            key.startsWith('aairo_roadmap_prefs_') ||
+            key.startsWith('aairo_roadmap_target_')
+          ) {
+            localStorage.removeItem(key);
+          }
+        }
+      } catch {
+        // ignore storage cleanup errors
+      }
       setUser(null);
       setProfile(null);
       throw err;
@@ -67,6 +81,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err) {
       localStorage.removeItem('aairo_access_token');
       localStorage.removeItem('aairo_refresh_token');
+      try {
+        for (const key of Object.keys(localStorage)) {
+          if (
+            key.startsWith('aairo_explored_topics_') ||
+            key.startsWith('aairo_dismissed_modules_') ||
+            key.startsWith('aairo_roadmap_prefs_') ||
+            key.startsWith('aairo_roadmap_target_')
+          ) {
+            localStorage.removeItem(key);
+          }
+        }
+      } catch {
+        // ignore storage cleanup errors
+      }
       setUser(null);
       setProfile(null);
       throw err;
@@ -88,6 +116,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       localStorage.removeItem('aairo_access_token');
       localStorage.removeItem('aairo_refresh_token');
+      try {
+        for (const key of Object.keys(localStorage)) {
+          if (
+            key.startsWith('aairo_explored_topics_') ||
+            key.startsWith('aairo_dismissed_modules_') ||
+            key.startsWith('aairo_roadmap_prefs_') ||
+            key.startsWith('aairo_roadmap_target_')
+          ) {
+            localStorage.removeItem(key);
+          }
+        }
+      } catch {
+        // ignore storage cleanup errors
+      }
       setUser(null);
       setProfile(null);
       window.location.href = '/login';

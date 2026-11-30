@@ -168,8 +168,15 @@ export const modulesApi = {
   updateLesson: async (moduleId: string, lessonId: string, data: Record<string, unknown>) => apiClient(`/modules/manage/${moduleId}/lessons/${lessonId}`, { method: 'PATCH', body: JSON.stringify(data) }),
   archiveLesson: async (moduleId: string, lessonId: string) => apiClient(`/modules/manage/${moduleId}/lessons/${lessonId}`, { method: 'DELETE' }),
   deleteManaged: async (id: string) => apiClient<void>(`/modules/manage/${id}`, { method: 'DELETE' }),
-  listModules: async () => {
-    return apiClient<Module[]>('/modules');
+  listModules: async (params?: { q?: string; status?: string; limit?: number; offset?: number; sort?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.q) query.set('q', params.q);
+    if (params?.status) query.set('status', params.status);
+    if (params?.limit !== undefined) query.set('limit', String(params.limit));
+    if (params?.offset !== undefined) query.set('offset', String(params.offset));
+    if (params?.sort) query.set('sort', params.sort);
+    const qs = query.toString();
+    return apiClient<Module[]>(qs ? `/modules?${qs}` : '/modules');
   },
 
   getModuleDetail: async (id: string) => {
@@ -194,7 +201,7 @@ export const modulesApi = {
     });
   },
 
-  exploreTopic: async (broad_topic: string, subtopic_count = 4) => {
+  exploreTopic: async (broad_topic: string, subtopic_count?: number) => {
     return apiClient<{
       broad_topic: string;
       target_role: string;
@@ -212,7 +219,7 @@ export const modulesApi = {
       }>;
     }>('/modules/explore-topic', {
       method: 'POST',
-      body: JSON.stringify({ broad_topic, subtopic_count }),
+      body: JSON.stringify(subtopic_count !== undefined ? { broad_topic, subtopic_count } : { broad_topic }),
     });
   },
 };

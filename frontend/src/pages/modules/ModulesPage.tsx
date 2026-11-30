@@ -1,31 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Clock3, ExternalLink, FileText, GraduationCap, PlayCircle, Search, Sparkles, Trash2 } from 'lucide-react';
+import { CheckCircle2, Clock3, ExternalLink, FileText, GraduationCap, PlayCircle, RefreshCw, Search, Sparkles, Trash2 } from 'lucide-react';
 import { candidatesApi } from '../../api/candidates';
 import { modulesApi } from '../../api/services';
+import { useAuth } from '../../context/AuthContext';
 import type { Module } from '../../types';
 import { ModulesLoadingWorkspace } from '../../components/modules/ModulesLoadingWorkspace';
 
 type TopicExploration = Awaited<ReturnType<typeof modulesApi.exploreTopic>>;
-const STORAGE_KEY = 'aairo_explored_topics_v1';
+const LEGACY_STORAGE_KEY = 'aairo_explored_topics_v1';
+const LEGACY_DISMISSED_KEY = 'aairo_dismissed_modules_v1';
+const PAGE_SIZE = 20;
 
 export function ModulesPage() {
-  const [searchParams] = useSearchParams();
+  const { user } = useAuth();
+  const userKey = user?.id || 'anon';
+  const STORAGE_KEY = `aairo_explored_topics_v2_${userKey}`;
+  const DISMISSED_KEY = `aairo_dismissed_modules_v2_${userKey}`;
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialQuery = searchParams.get('q') ?? '';
   const [modules, setModules] = useState<Module[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [savingLesson, setSavingLesson] = useState('');
   const [broadTopic, setBroadTopic] = useState('');
-  const isTestEnv = import.meta.env.MODE === 'test';
-  const DISMISSED_KEY = 'aairo_dismissed_modules_v1';
-  const [subtopicCount, setSubtopicCount] = useState(4);
-  const [moduleSearch, setModuleSearch] = useState('');
+  const [moduleSearch, setModuleSearch] = useState(initialQuery);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialQuery);
+  const [statusFilter, setStatusFilter] = useState('');
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [exploringTopic, setExploringTopic] = useState(false);
   const [newlyGeneratedId, setNewlyGeneratedId] = useState<string | null>(null);
   const [topicError, setTopicError] = useState('');
   const [exploredTopics, setExploredTopics] = useState<TopicExploration[]>(() => {
     try {
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+      localStorage.removeItem(LEGACY_DISMISSED_KEY);
       const saved = localStorage.getItem(STORAGE_KEY);
       return saved ? (JSON.parse(saved) as TopicExploration[]) : [];
     } catch {
@@ -47,8 +58,15 @@ export function ModulesPage() {
   const isFetchingRef = useRef(false);
   const selectedTopic = exploredTopics.find((t) => `topic:${t.broad_topic}` === selectedId) ?? null;
   const selected = !selectedTopic
-    ? (modules.find((module) => module.id === (selectedId || requestedModuleId)) ?? (isTestEnv ? modules[0] ?? null : null))
+    ? (modules.find((module) => module.id === (selectedId || requestedModuleId)) ?? null)
     : null;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(moduleSearch.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [moduleSearch]);
 
   const deleteTopic = (broadTopicName: string) => {
     const updated = exploredTopics.filter((t) => t.broad_topic !== broadTopicName);
@@ -59,13 +77,7 @@ export function ModulesPage() {
       // ignore
     }
     if (selectedId === `topic:${broadTopicName}`) {
-      if (updated.length > 0) {
-        setSelectedId(`topic:${updated[0].broad_topic}`);
-      } else if (modules.length > 0) {
-        setSelectedId(modules[0].id);
-      } else {
-        setSelectedId('');
-      }
+      setSelectedId('');
     }
   };
 
@@ -80,24 +92,15 @@ export function ModulesPage() {
     const updated = modules.filter((m) => m.id !== moduleId);
     setModules(updated);
     if (selectedId === moduleId) {
-      if (updated.length > 0) {
-        setSelectedId(updated[0].id);
-      } else if (exploredTopics.length > 0) {
-        setSelectedId(`topic:${exploredTopics[0].broad_topic}`);
-      } else {
-        setSelectedId('');
-      }
+      setSelectedId('');
     }
   };
 
   const filteredExploredTopics = exploredTopics.filter((t) =>
-    t.broad_topic.toLowerCase().includes(moduleSearch.trim().toLowerCase())
+    t.broad_topic.toLowerCase().includes(debouncedSearch.toLowerCase())
   );
-  const filteredModules = modules.filter((m) =>
-    !dismissedModuleIds.includes(m.id) &&
-    (isTestEnv || moduleSearch.trim().length > 0 || (requestedModuleId && m.id === requestedModuleId)) &&
-    m.title.toLowerCase().includes(moduleSearch.trim().toLowerCase())
-  );
+  const filteredModules = modules.filter((m) => !dismissedModuleIds.includes(m.id));
+  const hasMoreModules = modules.length >= limit;
 
   useEffect(() => {
     try {
@@ -105,7 +108,7 @@ export function ModulesPage() {
     } catch {
       // ignore storage quota errors
     }
-  }, [exploredTopics]);
+  }, [exploredTopics, STORAGE_KEY]);
 
   const loadModules = useCallback(async () => {
     if (isFetchingRef.current) return;
@@ -115,7 +118,12 @@ export function ModulesPage() {
     try {
       const [profileRes, modsRes] = await Promise.all([
         candidatesApi.getProfile().catch(() => null),
-        modulesApi.listModules().catch(() => []),
+        modulesApi.listModules({
+          q: debouncedSearch || undefined,
+          status: statusFilter || undefined,
+          limit,
+          offset: 0,
+        }).catch(() => []),
       ]);
       const availableMods = (modsRes ?? []).filter((m) => !dismissedModuleIds.includes(m.id));
       setModules(availableMods);
@@ -129,12 +137,6 @@ export function ModulesPage() {
 
       if (requestedModuleId && availableMods?.some((m) => m.id === requestedModuleId)) {
         setSelectedId(requestedModuleId);
-      } else if (isTestEnv && availableMods && availableMods.length > 0) {
-        setSelectedId(availableMods[0].id);
-      } else if (exploredTopics.length > 0) {
-        setSelectedId((cur) => cur || `topic:${exploredTopics[0].broad_topic}`);
-      } else {
-        setSelectedId('');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Learning modules could not be loaded.');
@@ -142,7 +144,7 @@ export function ModulesPage() {
       setLoading(false);
       isFetchingRef.current = false;
     }
-  }, [requestedModuleId, dismissedModuleIds, isTestEnv, exploredTopics]);
+  }, [requestedModuleId, dismissedModuleIds, debouncedSearch, statusFilter, limit]);
 
   useEffect(() => { void loadModules(); }, [loadModules]);
 
@@ -178,7 +180,7 @@ export function ModulesPage() {
     setExploringTopic(true);
     setTopicError('');
     try {
-      const data = await modulesApi.exploreTopic(target, subtopicCount);
+      const data = await modulesApi.exploreTopic(target);
       if (data) {
         setExploredTopics((prev) => [
           data,
@@ -230,17 +232,6 @@ export function ModulesPage() {
             aria-label="Broad topic"
             className="min-w-[240px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:bg-white focus:ring-1 focus:ring-violet-500 focus:outline-none"
           />
-          <select
-            value={subtopicCount}
-            onChange={(e) => setSubtopicCount(Number(e.target.value))}
-            aria-label="Subtopic count"
-            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 focus:border-violet-500 focus:bg-white focus:outline-none"
-          >
-            <option value={3}>3 subtopics</option>
-            <option value={4}>4 subtopics</option>
-            <option value={5}>5 subtopics</option>
-            <option value={6}>6 subtopics</option>
-          </select>
           <button
             type="submit"
             disabled={exploringTopic}
@@ -287,29 +278,60 @@ export function ModulesPage() {
       {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
       {loading ? (
         <ModulesLoadingWorkspace />
-      ) : !isTestEnv && filteredExploredTopics.length === 0 && filteredModules.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-violet-200 bg-gradient-to-b from-violet-50/40 via-white to-white p-10 sm:p-14 text-center shadow-xs">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-700 shadow-sm">
-            <Sparkles className="h-7 w-7" />
-          </div>
-          <h2 className="mt-4 text-xl font-bold tracking-tight text-slate-900">Generate Your Custom Learning Module</h2>
-          <p className="mx-auto mt-2 max-w-lg text-xs sm:text-sm text-slate-600 leading-relaxed">
-            Enter any topic, skill, or role above (e.g., <span className="font-semibold text-violet-700">System Design</span>, <span className="font-semibold text-violet-700">Docker & Kubernetes</span>, <span className="font-semibold text-violet-700">Microservices Architecture</span>) or click one of your profile competencies to generate your interactive learning module with curated video lectures, courses, and documentation.
-          </p>
-        </div>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
           <div>
-            <div className="relative mb-3">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={moduleSearch}
-                onChange={(e) => setModuleSearch(e.target.value)}
-                placeholder="Search modules..."
-                aria-label="Search modules"
-                className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 shadow-2xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
-              />
+            <div className="space-y-2 mb-3">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={moduleSearch}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setModuleSearch(val);
+                    const next = new URLSearchParams(searchParams);
+                    if (val.trim()) next.set('q', val.trim());
+                    else next.delete('q');
+                    setSearchParams(next, { replace: true });
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setModuleSearch('');
+                      const next = new URLSearchParams(searchParams);
+                      next.delete('q');
+                      setSearchParams(next, { replace: true });
+                    }
+                  }}
+                  placeholder="Search modules..."
+                  aria-label="Search modules"
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 shadow-2xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <select
+                  aria-label="Filter module status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+                >
+                  <option value="">All statuses</option>
+                  <option value="not_started">Not started</option>
+                  <option value="in_progress">In progress</option>
+                  <option value="completed">Completed</option>
+                </select>
+                <span className="text-[11px] text-slate-500">{filteredModules.length + filteredExploredTopics.length} shown</span>
+              </div>
+              {debouncedSearch.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => void handleExploreTopic(debouncedSearch)}
+                  disabled={exploringTopic}
+                  className="w-full rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-800 hover:bg-violet-100"
+                >
+                  Explore “{debouncedSearch}” with AI
+                </button>
+              )}
             </div>
             <nav aria-label="Available learning modules" className="space-y-2 max-h-[640px] overflow-y-auto pr-1">
               {filteredExploredTopics.map((topic) => {
@@ -383,8 +405,17 @@ export function ModulesPage() {
               })}
               {filteredExploredTopics.length === 0 && filteredModules.length === 0 && (
                 <div className="rounded-xl border border-dashed p-4 text-center text-xs text-slate-500">
-                  No modules match "{moduleSearch}".
+                  {debouncedSearch ? `No modules match "${debouncedSearch}".` : 'No published modules available yet.'}
                 </div>
+              )}
+              {hasMoreModules && (
+                <button
+                  type="button"
+                  onClick={() => setLimit((prev) => prev + PAGE_SIZE)}
+                  className="w-full rounded-lg border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Load more
+                </button>
               )}
             </nav>
           </div>
@@ -395,10 +426,24 @@ export function ModulesPage() {
                   <p className="text-sm font-medium text-violet-700">{selectedTopic.target_role} · {selectedTopic.ai_generated ? 'AI Breakdown' : 'Structured Breakdown'}</p>
                   <h2 className="mt-1 text-2xl font-bold text-slate-900">{selectedTopic.broad_topic}</h2>
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs text-slate-700">
-                  <Clock3 className="h-3.5 w-3.5" />
-                  {selectedTopic.subtopics.reduce((acc, s) => acc + s.estimated_minutes, 0)} min
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs text-slate-700">
+                    <Clock3 className="h-3.5 w-3.5" />
+                    {selectedTopic.subtopics.length} subtopics · ~{selectedTopic.subtopics.reduce((acc, s) => acc + s.estimated_minutes, 0)} min
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(`Regenerate the breakdown for "${selectedTopic.broad_topic}"?`)) {
+                        void handleExploreTopic(selectedTopic.broad_topic);
+                      }
+                    }}
+                    disabled={exploringTopic}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" /> Regenerate breakdown
+                  </button>
+                </div>
               </div>
               <p className="mt-3 leading-6 text-slate-600">{selectedTopic.overview}</p>
               <div className="mt-6 space-y-3">

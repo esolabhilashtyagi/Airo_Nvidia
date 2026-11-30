@@ -98,7 +98,7 @@ class LessonManageCreate(BaseModel):
 
 class TopicExploreRequest(BaseModel):
     broad_topic: str = Field(min_length=2, max_length=150)
-    subtopic_count: int = Field(default=4, ge=3, le=6)
+    subtopic_count: Optional[int] = Field(default=None, ge=3, le=8)
 
 
 class TopicResourceLink(BaseModel):

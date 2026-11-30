@@ -1,7 +1,7 @@
 import uuid
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,8 +21,26 @@ router = APIRouter(prefix="/modules", tags=["Learning Modules & Roadmaps"])
 
 
 @router.get("/manage", response_model=APIResponse[List[ModuleResponse]])
-async def manage_modules(_auth=Depends(require_role([UserRole.ADMINISTRATOR, UserRole.CONTENT_MANAGER])), db: AsyncSession = Depends(get_async_db)):
-    rows = await db.scalars(select(Module).options(selectinload(Module.lessons), selectinload(Module.job_roles), selectinload(Module.skills)).order_by(Module.updated_at.desc()).limit(200))
+async def manage_modules(
+    response: Response,
+    q: Optional[str] = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    _auth=Depends(require_role([UserRole.ADMINISTRATOR, UserRole.CONTENT_MANAGER])),
+    db: AsyncSession = Depends(get_async_db),
+):
+    base = select(Module)
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        base = base.where(or_(Module.title.ilike(term), Module.description.ilike(term)))
+    total_count = await db.scalar(select(func.count()).select_from(base.subquery())) or 0
+    rows = await db.scalars(
+        base.options(selectinload(Module.lessons), selectinload(Module.job_roles), selectinload(Module.skills))
+        .order_by(Module.updated_at.desc())
+        .offset(offset)
+        .limit(limit)
+    )
+    response.headers["X-Total-Count"] = str(total_count)
     return APIResponse(data=[ModuleResponse.model_validate(row) for row in rows.all()], message="Module content retrieved")
 
 
@@ -128,10 +146,26 @@ async def archive_module(module_id: uuid.UUID, _auth=Depends(require_role([UserR
 
 @router.get("", response_model=APIResponse[List[ModuleResponse]])
 async def list_modules(
+    response: Response,
+    q: Optional[str] = Query(default=None),
+    status_filter: Optional[str] = Query(default=None, alias="status", pattern="^(not_started|in_progress|completed)$"),
+    limit: Optional[int] = Query(default=None, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    sort: str = Query(default="relevance", pattern="^(relevance|title|recent)$"),
     candidate_profile: CandidateProfile = Depends(get_current_candidate_profile),
-    db: AsyncSession = Depends(get_async_db)
+    db: AsyncSession = Depends(get_async_db),
 ):
-    modules = await ModuleService.list_modules_for_candidate(db, candidate_profile)
+    modules, total_count = await ModuleService.list_modules_for_candidate(
+        db,
+        candidate_profile,
+        q=q,
+        status_filter=status_filter,
+        limit=limit,
+        offset=offset,
+        sort=sort,
+        return_total=True,
+    )
+    response.headers["X-Total-Count"] = str(total_count)
     return APIResponse(data=modules, message="Modules retrieved")
 
 
