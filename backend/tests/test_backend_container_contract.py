@@ -9,6 +9,7 @@ def test_backend_image_has_runtime_dependencies_and_excludes_secrets_from_contex
     assert "COPY requirements.txt" in dockerfile
     assert "tesseract-ocr" in dockerfile
     assert 'USER aairo' in dockerfile
-    assert '"app.main:app"' in dockerfile
+    assert "app.main:app" in dockerfile
+    assert "sh" in dockerfile and "-c" in dockerfile
     assert ".env" in dockerignore
     assert "venv/" in dockerignore
