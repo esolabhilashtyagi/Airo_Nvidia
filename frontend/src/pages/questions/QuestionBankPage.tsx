@@ -1,7 +1,7 @@
 import { RequiredLabel } from '../../components/common/RequiredMark';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Bookmark, Search, ArrowRight, AlertCircle, Sparkles, Globe, Download, CheckCircle, ExternalLink, Code2, Copy, Check, X } from 'lucide-react';
+import { Bookmark, Search, ArrowRight, AlertCircle, Sparkles, Globe, Download, CheckCircle, ExternalLink, Code2, Copy, Check, X, ChevronDown } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { questionsApi, companyIntelApi } from '../../api/services';
 import type {
@@ -1213,49 +1213,58 @@ export function QuestionBankPage() {
                   className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
                 />
               </div>
-              <select
-                value={companyCategory}
-                onChange={(e) => {
-                  setCompanyCategory(e.target.value);
-                  setCompanyPage(1);
-                }}
-                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs sm:text-sm text-slate-700 focus:border-violet-600 focus:outline-none"
-              >
-                <option value="">All Categories & Topics ({availableCategories.length})</option>
-                {availableCategories.map((cat) => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
-              <select
-                value={companyDifficulty}
-                onChange={(e) => {
-                  setCompanyDifficulty(e.target.value);
-                  setCompanyPage(1);
-                }}
-                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs sm:text-sm text-slate-700 focus:border-violet-600 focus:outline-none"
-              >
-                <option value="">All Difficulties</option>
-                <option value="Easy">Easy</option>
-                <option value="Medium">Medium</option>
-                <option value="Hard">Hard</option>
-              </select>
-              <select
-                value={companyLimit}
-                onChange={(e) => {
-                  setCompanyLimit(Number(e.target.value));
-                  setCompanyPage(1);
-                }}
-                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs sm:text-sm text-slate-700 focus:border-violet-600 focus:outline-none"
-                aria-label="Top questions limit"
-              >
-                <option value={50}>Top 50 questions</option>
-                <option value={100}>Top 100 questions</option>
-                <option value={150}>Top 150 questions</option>
-                <option value={200}>Top 200 questions</option>
-              </select>
+              <div className="relative">
+                <select
+                  value={companyCategory}
+                  onChange={(e) => {
+                    setCompanyCategory(e.target.value);
+                    setCompanyPage(1);
+                  }}
+                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 shadow-2xs outline-none focus:border-violet-600 focus:outline-none cursor-pointer transition-all"
+                >
+                  <option value="">All Categories & Topics ({availableCategories.length})</option>
+                  {availableCategories.map((cat) => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              </div>
+              <div className="relative">
+                <select
+                  value={companyDifficulty}
+                  onChange={(e) => {
+                    setCompanyDifficulty(e.target.value);
+                    setCompanyPage(1);
+                  }}
+                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 shadow-2xs outline-none focus:border-violet-600 focus:outline-none cursor-pointer transition-all"
+                >
+                  <option value="">All Difficulties</option>
+                  <option value="Easy">Easy</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Hard">Hard</option>
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              </div>
+              <div className="relative">
+                <select
+                  value={companyLimit}
+                  onChange={(e) => {
+                    setCompanyLimit(Number(e.target.value));
+                    setCompanyPage(1);
+                  }}
+                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 shadow-2xs outline-none focus:border-violet-600 focus:outline-none cursor-pointer transition-all"
+                  aria-label="Top questions limit"
+                >
+                  <option value={50}>Top 50 questions</option>
+                  <option value={100}>Top 100 questions</option>
+                  <option value={150}>Top 150 questions</option>
+                  <option value={200}>Top 200 questions</option>
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              </div>
               <button
                 type="submit"
-                className="rounded-xl bg-violet-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs transition hover:bg-violet-800 shrink-0"
+                className="rounded-xl bg-violet-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs transition hover:bg-violet-800 shrink-0 cursor-pointer"
               >
                 Filter Questions
               </button>
@@ -1561,21 +1570,24 @@ export function QuestionBankPage() {
             <label className="sr-only" htmlFor="question-difficulty">
               Difficulty
             </label>
-            <select
-              id="question-difficulty"
-              value={filters.difficulty}
-              onChange={(event) => {
-                setFilters({ ...filters, difficulty: event.target.value });
-                setPage(1);
-              }}
-              className="rounded-lg border px-3 py-2.5 text-sm"
-            >
-              <option value="">All difficulties</option>
-              <option value="beginner">Beginner</option>
-              <option value="intermediate">Intermediate</option>
-              <option value="advanced">Advanced</option>
-              <option value="expert">Expert</option>
-            </select>
+            <div className="relative">
+              <select
+                id="question-difficulty"
+                value={filters.difficulty}
+                onChange={(event) => {
+                  setFilters({ ...filters, difficulty: event.target.value });
+                  setPage(1);
+                }}
+                className="w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 shadow-2xs outline-none focus:border-violet-600 focus:outline-none cursor-pointer"
+              >
+                <option value="">All difficulties</option>
+                <option value="beginner">Beginner</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+                <option value="expert">Expert</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            </div>
             {[
               ['industry_category_id', 'All categories', taxonomy.categories.map((x) => [x.id, x.name])],
               ['job_role_id', 'All roles', taxonomy.job_roles.map((x) => [x.id, x.title])],
@@ -1605,23 +1617,25 @@ export function QuestionBankPage() {
               ],
               ['bookmarked', 'All questions', [['true', 'Bookmarked only']]],
             ].map(([key, label, items]) => (
-              <select
-                key={String(key)}
-                aria-label={String(label)}
-                value={filters[key as keyof typeof filters]}
-                onChange={(event) => {
-                  setFilters({ ...filters, [key as string]: event.target.value });
-                  setPage(1);
-                }}
-                className="rounded-lg border px-3 py-2.5 text-sm"
-              >
-                <option value="">{String(label)}</option>
-                {(items as string[][]).map(([value, name]) => (
-                  <option key={value} value={value}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+              <div key={String(key)} className="relative">
+                <select
+                  aria-label={String(label)}
+                  value={filters[key as keyof typeof filters]}
+                  onChange={(event) => {
+                    setFilters({ ...filters, [key as string]: event.target.value });
+                    setPage(1);
+                  }}
+                  className="w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 shadow-2xs outline-none focus:border-violet-600 focus:outline-none cursor-pointer"
+                >
+                  <option value="">{String(label)}</option>
+                  {(items as string[][]).map(([value, name]) => (
+                    <option key={value} value={value}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              </div>
             ))}
             <button className="rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-800">
               Search

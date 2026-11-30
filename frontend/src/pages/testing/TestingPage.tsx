@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Clock3, Flag, History, Play, Send } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Clock3, Flag, History, Play, Send } from 'lucide-react';
 import { industriesApi } from '../../api/candidates';
 import { testingApi } from '../../api/services';
 import { useAuth } from '../../context/AuthContext';
@@ -259,39 +259,67 @@ export function TestingPage() {
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-4"><button onClick={() => setIndex((value) => Math.max(0, value - 1))} disabled={index === 0} className="inline-flex items-center gap-1 rounded-lg border px-4 py-2 text-sm disabled:opacity-40"><ChevronLeft className="h-4 w-4" />Previous</button><div className="flex flex-wrap gap-2"><button onClick={() => setIndex((value) => Math.min(active.questions.length - 1, value + 1))} disabled={index >= active.questions.length - 1} className="inline-flex items-center gap-1 rounded-lg border px-4 py-2 text-sm disabled:opacity-40">Next<ChevronRight className="h-4 w-4" /></button><button onClick={() => setConfirmSubmit(true)} className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white"><Send className="h-4 w-4" />Submit</button></div></div>
         <div className="mt-4 flex flex-wrap gap-2">{active.questions.map((question, questionIndex) => <button key={question.id} onClick={() => setIndex(questionIndex)} aria-label={`Go to question ${questionIndex + 1}`} className={`h-9 w-9 rounded-lg border text-xs font-semibold ${questionIndex === index ? 'border-violet-700 bg-violet-700 text-white' : answers[question.id]?.is_marked_for_review ? 'border-purple-400 bg-purple-50 text-purple-800' : 'bg-white text-slate-700'}`}>{questionIndex + 1}</button>)}</div>
         {confirmSubmit && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-500/20 p-4 backdrop-blur-[1px]"><div role="dialog" aria-modal="true" aria-labelledby="submit-title" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"><h2 id="submit-title" className="text-lg font-semibold">Submit assessment?</h2><p className="mt-2 text-sm text-slate-600">You have answered {Object.values(answers).filter((answer) => answer.selected_options.length || answer.text_response.trim()).length} of {active.questions.length} questions. Saved responses will be evaluated and the attempt will close.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => setConfirmSubmit(false)} className="rounded-lg border px-4 py-2 text-sm">Continue test</button><button onClick={() => void submit()} disabled={saving} className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800">Submit now</button></div></div></div>}
-      </article> : assessmentId ? <article className="mx-auto max-w-2xl rounded-xl border bg-white p-5 shadow-sm"><p className="text-xs font-semibold uppercase text-violet-700">Instructions</p><h2 className="mt-2 text-xl font-bold">Your assessment is ready</h2>{aiGeneratedQuestionCount > 0 && <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">This assessment includes {aiGeneratedQuestionCount} AI-generated question(s) that have not yet been editorially reviewed. They are practice material, not approved Question Bank content.</p>}<ul className="mt-4 list-inside list-disc space-y-2 text-sm text-slate-700"><li>The backend timer controls the deadline; refresh recovery uses the saved attempt.</li><li>Your answers autosave as you work. Objective questions are marked deterministically.</li><li>Subjective or coding evaluations may be unavailable without their provider; unavailable answers are saved without fabricated scores.</li><li>Answer keys and explanations appear only after final submission.</li></ul><button onClick={() => void begin()} className="mt-5 inline-flex items-center gap-2 rounded-lg bg-violet-700 px-5 py-2.5 font-semibold text-white"><Play className="h-4 w-4" />Start timed assessment</button></article> : <div className="mx-auto max-w-2xl space-y-5">
-        <article className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs">
+      </article> : assessmentId ? <article className="mx-auto max-w-4xl rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-xs"><p className="text-xs font-semibold uppercase text-violet-700">Instructions</p><h2 className="mt-2 text-xl font-bold">Your assessment is ready</h2>{aiGeneratedQuestionCount > 0 && <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">This assessment includes {aiGeneratedQuestionCount} AI-generated question(s) that have not yet been editorially reviewed. They are practice material, not approved Question Bank content.</p>}<ul className="mt-4 list-inside list-disc space-y-2 text-sm text-slate-700"><li>The backend timer controls the deadline; refresh recovery uses the saved attempt.</li><li>Your answers autosave as you work. Objective questions are marked deterministically.</li><li>Subjective or coding evaluations may be unavailable without their provider; unavailable answers are saved without fabricated scores.</li><li>Answer keys and explanations appear only after final submission.</li></ul><button onClick={() => void begin()} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-700 px-5 py-2.5 font-semibold text-white shadow-xs hover:bg-violet-800 transition-colors"><Play className="h-4 w-4" />Start timed assessment</button></article> : <div className="mx-auto max-w-4xl space-y-5">
+        <article className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-xs">
           <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">Configure your assessment</h2>
           <p className="mt-1 text-xs text-slate-500">
             Published Question Bank content is used first; if matching questions are insufficient, practice questions are generated.
           </p>
-          <form onSubmit={(event) => { event.preventDefault(); void configure(); }} className="mt-5 space-y-3.5">
-            <div className="grid gap-3 sm:grid-cols-2">
+          <form onSubmit={(event) => { event.preventDefault(); void configure(); }} className="mt-5 space-y-4">
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <label className="text-xs font-semibold text-slate-700">
                 <RequiredLabel>Industry</RequiredLabel>
-                <select required value={industryId} onChange={(event) => { setIndustryId(event.target.value); setRoleId(''); }} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none">
-                  <option value="">Choose industry</option>
-                  {industries.map((industry) => <option key={industry.id} value={industry.id}>{industry.name}</option>)}
-                </select>
+                <div className="relative mt-1">
+                  <select
+                    required
+                    value={industryId}
+                    onChange={(event) => { setIndustryId(event.target.value); setRoleId(''); }}
+                    className="block w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-900 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 cursor-pointer transition-all"
+                  >
+                    <option value="">Choose industry</option>
+                    {industries.map((industry) => <option key={industry.id} value={industry.id}>{industry.name}</option>)}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                </div>
               </label>
               <label className="text-xs font-semibold text-slate-700">
                 <RequiredLabel>Job role</RequiredLabel>
-                <select required value={roleId} onChange={(event) => setRoleId(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none">
-                  <option value="">Choose a role</option>
-                  {selectedIndustry?.job_roles.map((role) => <option key={role.id} value={role.id}>{role.title}</option>)}
-                </select>
+                <div className="relative mt-1">
+                  <select
+                    required
+                    value={roleId}
+                    onChange={(event) => setRoleId(event.target.value)}
+                    className="block w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-900 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 cursor-pointer transition-all"
+                  >
+                    <option value="">Choose a role</option>
+                    {selectedIndustry?.job_roles.map((role) => <option key={role.id} value={role.id}>{role.title}</option>)}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                </div>
               </label>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <label className="text-xs font-semibold text-slate-700">
                 <RequiredLabel>Subject</RequiredLabel>
-                <input required value={subject} onChange={(event) => { setSubject(event.target.value); setTopic(''); }} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none" placeholder="e.g. System Design" />
+                <input
+                  required
+                  value={subject}
+                  onChange={(event) => { setSubject(event.target.value); setTopic(''); }}
+                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-slate-900 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 transition-all placeholder:text-slate-400"
+                  placeholder="e.g. System Design"
+                />
                 {suggestionsLoading && <span role="status" className="mt-0.5 block text-[11px] font-normal text-slate-400">Finding topics…</span>}
               </label>
               <label className="text-xs font-semibold text-slate-700">
                 <RequiredLabel>Topic</RequiredLabel>
-                <input required value={topic} onChange={(event) => setTopic(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none" placeholder="Choose or enter topic" />
+                <input
+                  required
+                  value={topic}
+                  onChange={(event) => setTopic(event.target.value)}
+                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-slate-900 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 transition-all placeholder:text-slate-400"
+                  placeholder="Choose or enter topic"
+                />
                 {topicSuggestions.length > 0 && (
                   <span className="mt-1.5 flex flex-wrap gap-1">
                     {topicSuggestions.map((item) => (
@@ -304,17 +332,31 @@ export function TestingPage() {
               </label>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <label className="text-xs font-semibold text-slate-700">
                 <RequiredLabel>Difficulty</RequiredLabel>
-                <select required value={difficulty} onChange={(event) => setDifficulty(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none">
-                  <option value="">Choose difficulty</option>
-                  {['beginner', 'intermediate', 'advanced', 'expert', 'mixed'].map((value) => <option key={value} value={value}>{value}</option>)}
-                </select>
+                <div className="relative mt-1">
+                  <select
+                    required
+                    value={difficulty}
+                    onChange={(event) => setDifficulty(event.target.value)}
+                    className="block w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-900 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 cursor-pointer transition-all"
+                  >
+                    <option value="">Choose difficulty</option>
+                    {['beginner', 'intermediate', 'advanced', 'expert', 'mixed'].map((value) => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                </div>
               </label>
               <label className="text-xs font-semibold text-slate-700">
                 <RequiredLabel>Interview round</RequiredLabel>
-                <input required value={round} onChange={(event) => setRound(event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none" placeholder="e.g. Technical" />
+                <input
+                  required
+                  value={round}
+                  onChange={(event) => setRound(event.target.value)}
+                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-slate-900 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 transition-all placeholder:text-slate-400"
+                  placeholder="e.g. Technical"
+                />
               </label>
             </div>
 
@@ -322,24 +364,65 @@ export function TestingPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-0.5">
               <label className="text-xs font-semibold text-slate-700">
                 <RequiredLabel>Questions (1–50)</RequiredLabel>
-                <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={2} aria-label="Questions" placeholder="10" value={number} onChange={(event) => { const value = normalizeWholeNumberInput(event.target.value); if (value !== null) setNumber(value); }} aria-invalid={!isWholeNumberInRange(number, 1, 50)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 text-center font-medium focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none" />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={2}
+                  aria-label="Questions"
+                  placeholder="10"
+                  value={number}
+                  onChange={(event) => { const value = normalizeWholeNumberInput(event.target.value); if (value !== null) setNumber(value); }}
+                  aria-invalid={!isWholeNumberInRange(number, 1, 50)}
+                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3 text-xs sm:text-sm text-slate-900 text-center font-medium shadow-2xs focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none"
+                />
               </label>
               <label className="text-xs font-semibold text-slate-700">
                 <RequiredLabel>Duration (mins)</RequiredLabel>
-                <input type="number" min={5} max={180} value={duration} onChange={(event) => setDuration(Number(event.target.value))} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 text-center font-medium focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none" />
+                <input
+                  type="number"
+                  min={5}
+                  max={180}
+                  value={duration}
+                  onChange={(event) => setDuration(Number(event.target.value))}
+                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3 text-xs sm:text-sm text-slate-900 text-center font-medium shadow-2xs focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none"
+                />
               </label>
               <label className="text-xs font-semibold text-slate-700">
                 <RequiredLabel>Marks/Q (1–100)</RequiredLabel>
-                <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} aria-label="Marks per question" value={marks} onChange={(event) => { const value = normalizeWholeNumberInput(event.target.value); if (value !== null) setMarks(value); }} aria-invalid={!isWholeNumberInRange(marks, 1, 100)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 text-center font-medium focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none" />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={3}
+                  aria-label="Marks per question"
+                  value={marks}
+                  onChange={(event) => { const value = normalizeWholeNumberInput(event.target.value); if (value !== null) setMarks(value); }}
+                  aria-invalid={!isWholeNumberInRange(marks, 1, 100)}
+                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3 text-xs sm:text-sm text-slate-900 text-center font-medium shadow-2xs focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none"
+                />
               </label>
               <label className="text-xs font-semibold text-slate-700">
                 <span>Neg Marks (0–100)</span>
-                <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3} aria-label="Negative marks" value={negativeMarks} onChange={(event) => { const value = normalizeWholeNumberInput(event.target.value); if (value !== null) setNegativeMarks(value); }} aria-invalid={!isWholeNumberInRange(negativeMarks, 0, 100)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 text-center font-medium focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none" />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={3}
+                  aria-label="Negative marks"
+                  value={negativeMarks}
+                  onChange={(event) => { const value = normalizeWholeNumberInput(event.target.value); if (value !== null) setNegativeMarks(value); }}
+                  aria-invalid={!isWholeNumberInRange(negativeMarks, 0, 100)}
+                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3 text-xs sm:text-sm text-slate-900 text-center font-medium shadow-2xs focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 focus:outline-none"
+                />
               </label>
             </div>
 
             <div className="pt-2">
-              <button disabled={configuring || !industryId || !roleId || !subject.trim() || !topic.trim() || !difficulty || !round.trim() || !isWholeNumberInRange(number, 1, 50) || !isWholeNumberInRange(marks, 1, 100) || !isWholeNumberInRange(negativeMarks, 0, 100)} className="w-full rounded-xl bg-violet-700 py-2.5 px-4 font-semibold text-sm text-white shadow-xs transition-colors hover:bg-violet-800 disabled:opacity-50">
+              <button
+                disabled={configuring || !industryId || !roleId || !subject.trim() || !topic.trim() || !difficulty || !round.trim() || !isWholeNumberInRange(number, 1, 50) || !isWholeNumberInRange(marks, 1, 100) || !isWholeNumberInRange(negativeMarks, 0, 100)}
+                className="w-full rounded-xl bg-violet-700 py-2.5 px-4 font-semibold text-xs sm:text-sm text-white shadow-xs transition-colors hover:bg-violet-800 disabled:opacity-50 cursor-pointer"
+              >
                 {configuring ? 'Preparing questions…' : 'Prepare assessment'}
               </button>
             </div>

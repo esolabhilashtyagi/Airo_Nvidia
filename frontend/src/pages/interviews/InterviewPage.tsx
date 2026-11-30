@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { interviewsApi, type InterviewReport, type InterviewSession } from '../../api/interviews';
 import { industriesApi } from '../../api/candidates';
 import { RequiredLabel } from '../../components/common/RequiredMark';
@@ -9,7 +10,7 @@ export function InterviewPage() {
   const [industryId, setIndustryId] = useState('');
   const [role, setRole] = useState('');
   const [round, setRound] = useState('');
-  const [count, setCount] = useState(5);
+  const [count, setCount] = useState<number | ''>(5);
   const [session, setSession] = useState<InterviewSession | null>(null);
   const [report, setReport] = useState<InterviewReport | null>(null);
   const [answer, setAnswer] = useState('');
@@ -20,7 +21,6 @@ export function InterviewPage() {
   useEffect(() => {
     void industriesApi.listIndustries().then((rows) => {
       setIndustries(rows);
-      setIndustryId(rows[0]?.id ?? '');
     }).catch((caught) => setError(caught.message));
     void interviewsApi.history().then(setHistory).catch(() => undefined);
   }, []);
@@ -33,7 +33,7 @@ export function InterviewPage() {
         industry_id: industryId || null,
         job_role: role,
         interview_round: round,
-        number_of_questions: count,
+        number_of_questions: typeof count === 'number' ? count : 5,
         duration_minutes: 20,
         mode: 'text',
       });
@@ -96,15 +96,71 @@ export function InterviewPage() {
     </header>
     {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
 
-    {!session && !report && <section className="rounded-xl border bg-white p-6">
-      <h2 className="text-lg font-semibold">Configure a text interview</h2>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <label className="text-sm"><RequiredLabel>Industry</RequiredLabel><select required value={industryId} onChange={(event) => setIndustryId(event.target.value)} className="mt-1 block w-full rounded-lg border p-2.5"><option value="">Choose industry</option>{industries.map((industry) => <option key={industry.id} value={industry.id}>{industry.name}</option>)}</select></label>
-        <label className="text-sm"><RequiredLabel>Target role</RequiredLabel><input required value={role} onChange={(event) => setRole(event.target.value)} className="mt-1 block w-full rounded-lg border p-2.5" /></label>
-        <label className="text-sm"><RequiredLabel>Interview round</RequiredLabel><select required value={round} onChange={(event) => setRound(event.target.value)} className="mt-1 block w-full rounded-lg border p-2.5"><option value="">Choose interview round</option>{['Technical', 'Behavioral', 'HR', 'System Design', 'General'].map((item) => <option key={item}>{item}</option>)}</select></label>
-        <label className="text-sm"><RequiredLabel>Question count</RequiredLabel><input required type="number" min={1} max={20} value={count} onChange={(event) => setCount(Number(event.target.value))} className="mt-1 block w-full rounded-lg border p-2.5" /></label>
+    {!session && !report && <section className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs">
+      <h2 className="text-lg font-bold text-slate-900">Configure a text interview</h2>
+      <p className="mt-1 text-xs text-slate-500">Practice live interactive role-specific questions and receive evaluation feedback.</p>
+      <div className="mt-4 grid gap-3.5 sm:grid-cols-2">
+        <label className="text-xs font-semibold text-slate-700">
+          <RequiredLabel>Industry</RequiredLabel>
+          <div className="relative mt-1">
+            <select
+              required
+              value={industryId}
+              onChange={(event) => setIndustryId(event.target.value)}
+              className="block w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-800 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 cursor-pointer transition-all"
+            >
+              <option value="">Choose industry</option>
+              {industries.map((industry) => <option key={industry.id} value={industry.id}>{industry.name}</option>)}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          </div>
+        </label>
+        <label className="text-xs font-semibold text-slate-700">
+          <RequiredLabel>Target role</RequiredLabel>
+          <input
+            required
+            value={role}
+            placeholder="e.g. Associate AI Engineer"
+            onChange={(event) => setRole(event.target.value)}
+            className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-slate-800 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 transition-all placeholder:text-slate-400"
+          />
+        </label>
+        <label className="text-xs font-semibold text-slate-700">
+          <RequiredLabel>Interview round</RequiredLabel>
+          <div className="relative mt-1">
+            <select
+              required
+              value={round}
+              onChange={(event) => setRound(event.target.value)}
+              className="block w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-800 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 cursor-pointer transition-all"
+            >
+              <option value="">Choose interview round</option>
+              {['Technical', 'Behavioral', 'HR', 'System Design', 'General'].map((item) => <option key={item}>{item}</option>)}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+          </div>
+        </label>
+        <label className="text-xs font-semibold text-slate-700">
+          <RequiredLabel>Question count</RequiredLabel>
+          <input
+            required
+            type="number"
+            min={1}
+            max={20}
+            value={count}
+            placeholder="e.g. 5"
+            onChange={(event) => setCount(event.target.value ? Number(event.target.value) : '')}
+            className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-slate-800 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 transition-all"
+          />
+        </label>
       </div>
-      <button disabled={busy || !industryId || !role.trim() || !round || count < 1 || count > 20} onClick={() => void start()} className="mt-5 rounded-lg bg-violet-700 px-4 py-2.5 font-semibold text-white transition-colors hover:bg-violet-800 disabled:opacity-50">{busy ? 'Starting…' : 'Start interview'}</button>
+      <button
+        disabled={busy || !industryId || !role.trim() || !round || !count || count < 1 || count > 20}
+        onClick={() => void start()}
+        className="mt-5 rounded-xl bg-violet-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs transition-colors hover:bg-violet-800 disabled:opacity-50 cursor-pointer"
+      >
+        {busy ? 'Starting…' : 'Start interview'}
+      </button>
     </section>}
 
     {session && <section className="space-y-4 rounded-xl border bg-white p-6">

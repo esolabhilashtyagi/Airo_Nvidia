@@ -1,10 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Bot, BookOpen, ChevronDown, Send, Sparkles, Target, Trash2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Award,
+  Bot,
+  BookOpen,
+  Building2,
+  CheckCircle2,
+  ChevronDown,
+  Compass,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  Trash2,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { coachApi, modulesApi } from '../../api/services';
 import type { Roadmap } from '../../types';
 import { RequiredLabel } from '../../components/common/RequiredMark';
 import { CoachLoadingWorkspace } from '../../components/coach/CoachLoadingWorkspace';
+import { useAuth } from '../../context/AuthContext';
 
 type SkillGap = Awaited<ReturnType<typeof coachApi.getSkillGap>>;
 type Conversation = Awaited<ReturnType<typeof coachApi.getConversation>>;
@@ -31,76 +46,264 @@ function CoachMessageText({ text }: { text: string }) {
     .replace(/\s+\*\s+(?=\*\*)/g, ' ')
     .replace(/\s+(?=\d+\.\s+\*\*)/g, '\n');
   const rawLines = normalized.split(/\n+/).map((line) => line.trim()).filter(Boolean);
-  const blocks: Array<{ type: 'paragraph' | 'ordered' | 'unordered' | 'divider' | 'callout' | 'phase'; lines: string[] }> = [];
+
+  type BlockType =
+    | { type: 'heading'; title: string; kind: 'assessment' | 'strengths' | 'gaps' | 'companies' | 'roadmap' | 'verdict' | 'general' }
+    | { type: 'phase'; title: string }
+    | { type: 'company_card'; name: string; focus?: string; action?: string }
+    | { type: 'callout'; content: string }
+    | { type: 'divider' }
+    | { type: 'ordered'; lines: string[] }
+    | { type: 'unordered'; lines: string[] }
+    | { type: 'paragraph'; content: string };
+
+  const blocks: BlockType[] = [];
 
   for (const line of rawLines) {
     if (line === '---' || line === '***' || line === '___') {
-      blocks.push({ type: 'divider', lines: [] });
+      blocks.push({ type: 'divider' });
       continue;
     }
+
     if (/^\*?(?:Note|Notice|Important):/i.test(line)) {
-      blocks.push({ type: 'callout', lines: [line.replace(/^\*|\*$/g, '')] });
+      blocks.push({ type: 'callout', content: line.replace(/^\*|\*$/g, '') });
       continue;
     }
-    if (/^(?:Phase\s+\d+|Milestone\s+\d+|Step\s+\d+):/i.test(line)) {
-      blocks.push({ type: 'phase', lines: [line] });
+
+    if (/^(?:Final Verdict|Verdict):?/i.test(line)) {
+      blocks.push({
+        type: 'heading',
+        title: 'Final Verdict & Readiness Assessment',
+        kind: 'verdict',
+      });
       continue;
     }
+
+    if (/^Profile Assessment:?/i.test(line)) {
+      blocks.push({
+        type: 'heading',
+        title: line.replace(/^#+\s*/, ''),
+        kind: 'assessment',
+      });
+      continue;
+    }
+
+    if (/^Strengths & Competitive Edge/i.test(line)) {
+      blocks.push({
+        type: 'heading',
+        title: 'Strengths & Competitive Edge',
+        kind: 'strengths',
+      });
+      continue;
+    }
+
+    if (/^Realistic Gaps to Address/i.test(line)) {
+      blocks.push({
+        type: 'heading',
+        title: 'Realistic Gaps to Address',
+        kind: 'gaps',
+      });
+      continue;
+    }
+
+    if (/^Company-Specific Alignment/i.test(line)) {
+      blocks.push({
+        type: 'heading',
+        title: 'Company-Specific Alignment & Hiring Loops',
+        kind: 'companies',
+      });
+      continue;
+    }
+
+    if (/^Actionable Preparation Roadmap/i.test(line)) {
+      blocks.push({
+        type: 'heading',
+        title: 'Actionable Preparation Roadmap',
+        kind: 'roadmap',
+      });
+      continue;
+    }
+
+    const mdHeaderMatch = line.match(/^#{1,6}\s+(.+)$/);
+    if (mdHeaderMatch) {
+      const headerText = mdHeaderMatch[1].trim();
+      if (/^(?:Phase\s+\d+|Milestone\s+\d+|Track\s+[A-Z]|Step\s+\d+):?/i.test(headerText)) {
+        blocks.push({
+          type: 'phase',
+          title: headerText,
+        });
+      } else {
+        blocks.push({
+          type: 'heading',
+          title: headerText,
+          kind: 'general',
+        });
+      }
+      continue;
+    }
+
+    if (/^(?:Phase\s+\d+|Milestone\s+\d+|Step\s+\d+|Track\s+[A-Z]):/i.test(line)) {
+      blocks.push({
+        type: 'phase',
+        title: line,
+      });
+      continue;
+    }
+
+    const companyMatch = line.match(/^([A-Za-z0-9&/ ,()]+):\s*Focus:\s*(.+?)(?:\s*Action:\s*(.+))?$/i);
+    if (companyMatch) {
+      blocks.push({
+        type: 'company_card',
+        name: companyMatch[1].trim(),
+        focus: companyMatch[2].trim(),
+        action: companyMatch[3]?.trim(),
+      });
+      continue;
+    }
+
     const ordered = /^\d+\.\s+/.test(line);
     const unordered = /^[-*•]\s+/.test(line);
-    const type = ordered ? 'ordered' : unordered ? 'unordered' : 'paragraph';
-    const previous = blocks.at(-1);
-    if (previous?.type === type && (type === 'ordered' || type === 'unordered')) {
-      previous.lines.push(line.replace(/^(?:\d+\.|[-*•])\s+/, ''));
-    } else {
-      blocks.push({ type, lines: [line.replace(/^(?:\d+\.|[-*•])\s+/, '')] });
+    if (ordered || unordered) {
+      const cleanLine = line.replace(/^(?:\d+\.|[-*•])\s+/, '');
+      const last = blocks.at(-1);
+      if (last && last.type === (ordered ? 'ordered' : 'unordered')) {
+        last.lines.push(cleanLine);
+      } else {
+        blocks.push({
+          type: ordered ? 'ordered' : 'unordered',
+          lines: [cleanLine],
+        });
+      }
+      continue;
     }
+
+    blocks.push({
+      type: 'paragraph',
+      content: line,
+    });
   }
 
   return (
-    <div className="space-y-3 leading-relaxed">
+    <div className="space-y-3 leading-relaxed text-slate-800">
       {blocks.map((block, index) => {
         if (block.type === 'divider') {
           return <hr key={index} className="my-3 border-slate-200" />;
         }
+
         if (block.type === 'callout') {
           return (
-            <div key={index} className="rounded-xl border border-violet-200/70 bg-violet-50/70 p-3.5 text-xs sm:text-sm text-slate-700 leading-6 shadow-2xs">
+            <div key={index} className="rounded-xl border border-violet-200 bg-violet-50/70 p-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed shadow-2xs">
               <span className="font-semibold text-violet-900 block mb-1">Coach Note:</span>
-              <p>{formatInline(block.lines[0].replace(/^\*?(?:Note|Notice|Important):\s*/i, ''))}</p>
+              <p>{formatInline(block.content.replace(/^\*?(?:Note|Notice|Important):\s*/i, ''))}</p>
             </div>
           );
         }
+
+        if (block.type === 'heading') {
+          return (
+            <div
+              key={index}
+              className={`rounded-xl border p-3 sm:p-3.5 my-2 shadow-2xs ${
+                block.kind === 'strengths'
+                  ? 'border-emerald-200 bg-emerald-50/60'
+                  : block.kind === 'gaps'
+                  ? 'border-amber-200 bg-amber-50/60'
+                  : block.kind === 'companies'
+                  ? 'border-indigo-200 bg-indigo-50/60'
+                  : block.kind === 'roadmap'
+                  ? 'border-violet-200 bg-violet-50/60'
+                  : block.kind === 'verdict'
+                  ? 'border-purple-200 bg-purple-50/70 ring-1 ring-purple-300'
+                  : 'border-slate-200 bg-slate-50/70'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {block.kind === 'strengths' ? (
+                  <ShieldCheck className="h-4 w-4 text-emerald-700 shrink-0" />
+                ) : block.kind === 'gaps' ? (
+                  <Target className="h-4 w-4 text-amber-700 shrink-0" />
+                ) : block.kind === 'companies' ? (
+                  <Building2 className="h-4 w-4 text-indigo-700 shrink-0" />
+                ) : block.kind === 'roadmap' ? (
+                  <Compass className="h-4 w-4 text-violet-700 shrink-0" />
+                ) : block.kind === 'verdict' ? (
+                  <Award className="h-4 w-4 text-purple-700 shrink-0" />
+                ) : (
+                  <Sparkles className="h-4 w-4 text-violet-700 shrink-0" />
+                )}
+                <h3 className="font-bold text-xs sm:text-sm text-slate-900 tracking-tight">
+                  {formatInline(block.title)}
+                </h3>
+              </div>
+            </div>
+          );
+        }
+
         if (block.type === 'phase') {
           return (
-            <div key={index} className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 shadow-2xs">
-              <p className="text-sm font-bold text-slate-900">{formatInline(block.lines[0])}</p>
+            <div key={index} className="rounded-xl border border-violet-200/90 bg-white p-3 sm:p-3.5 shadow-2xs my-1.5">
+              <div className="flex items-center gap-2">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-100 text-violet-700 text-[10px] font-bold">
+                  ★
+                </span>
+                <p className="text-xs sm:text-sm font-bold text-violet-950 tracking-tight">{formatInline(block.title)}</p>
+              </div>
             </div>
           );
         }
+
+        if (block.type === 'company_card') {
+          return (
+            <div key={index} className="rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5 shadow-2xs space-y-1.5 my-1.5">
+              <div className="flex items-center gap-2">
+                <Building2 className="h-3.5 w-3.5 text-indigo-700 shrink-0" />
+                <h4 className="font-bold text-xs sm:text-sm text-slate-900">{block.name}</h4>
+              </div>
+              {block.focus && (
+                <div className="text-xs text-slate-700 leading-relaxed">
+                  <span className="font-semibold text-indigo-900 bg-indigo-50 px-1.5 py-0.5 rounded mr-1.5 inline-block">
+                    Focus:
+                  </span>
+                  {formatInline(block.focus)}
+                </div>
+              )}
+              {block.action && (
+                <div className="text-xs text-slate-700 leading-relaxed">
+                  <span className="font-semibold text-emerald-900 bg-emerald-50 px-1.5 py-0.5 rounded mr-1.5 inline-block">
+                    Action:
+                  </span>
+                  {formatInline(block.action)}
+                </div>
+              )}
+            </div>
+          );
+        }
+
         if (block.type === 'ordered') {
           return (
-            <ol key={index} className="list-decimal space-y-2 pl-5">
+            <ol key={index} className="list-decimal space-y-1.5 pl-5 text-xs sm:text-sm">
               {block.lines.map((line, itemIndex) => (
-                <li key={itemIndex} className="pl-1">{formatInline(line)}</li>
+                <li key={itemIndex} className="pl-1 leading-relaxed">{formatInline(line)}</li>
               ))}
             </ol>
           );
         }
+
         if (block.type === 'unordered') {
           return (
-            <ul key={index} className="list-disc space-y-2 pl-5">
+            <ul key={index} className="list-disc space-y-1.5 pl-5 text-xs sm:text-sm">
               {block.lines.map((line, itemIndex) => (
-                <li key={itemIndex} className="pl-1">{formatInline(line)}</li>
+                <li key={itemIndex} className="pl-1 leading-relaxed">{formatInline(line)}</li>
               ))}
             </ul>
           );
         }
-        const heading = block.lines[0].match(/^#{1,3}\s+(.+)$/);
-        if (heading) {
-          return <h3 key={index} className="font-bold text-base text-slate-900 pt-1">{formatInline(heading[1])}</h3>;
-        }
-        return <p key={index}>{formatInline(block.lines[0])}</p>;
+
+        return (
+          <p key={index} className="text-xs sm:text-sm leading-relaxed text-slate-700">
+            {formatInline(block.content)}
+          </p>
+        );
       })}
     </div>
   );
@@ -108,33 +311,55 @@ function CoachMessageText({ text }: { text: string }) {
 
 const COACH_CACHE_KEY = 'aairo_coach_workspace_cache_v1';
 
-export function CoachPage() {
-  const cachedData = (() => {
-    try {
-      const item = sessionStorage.getItem(COACH_CACHE_KEY);
-      return item ? JSON.parse(item) : null;
-    } catch {
-      return null;
-    }
-  })();
+function getCoachCachedData() {
+  try {
+    const item = sessionStorage.getItem(COACH_CACHE_KEY);
+    return item ? JSON.parse(item) : null;
+  } catch {
+    return null;
+  }
+}
 
-  const [skillGap, setSkillGap] = useState<SkillGap | null>(cachedData?.skillGap || null);
-  const [roadmap, setRoadmap] = useState<Roadmap | null>(cachedData?.roadmap || null);
+export function CoachPage() {
+  const { profile } = useAuth();
+  const currentFingerprint = profile
+    ? `${profile.id}_${profile.target_role || ''}_${profile.industry_id || ''}_${profile.key_skills?.join(',') || ''}`
+    : 'default';
+
+  const [skillGap, setSkillGap] = useState<SkillGap | null>(() => getCoachCachedData()?.skillGap || null);
+  const [roadmap, setRoadmap] = useState<Roadmap | null>(() => getCoachCachedData()?.roadmap || null);
   const [conversations, setConversations] = useState<Awaited<ReturnType<typeof coachApi.listConversations>>>(
-    cachedData?.conversations || []
+    () => getCoachCachedData()?.conversations || []
   );
-  const [conversation, setConversation] = useState<Conversation | null>(cachedData?.conversation || null);
+  const [conversation, setConversation] = useState<Conversation | null>(() => getCoachCachedData()?.conversation || null);
   const [message, setMessage] = useState('');
-  const [loading, setLoading] = useState(!cachedData);
+  const [loading, setLoading] = useState(() => !getCoachCachedData());
   const [sending, setSending] = useState(false);
   const [isBuildingRoadmap, setIsBuildingRoadmap] = useState(false);
   const [error, setError] = useState('');
   const [coachStatus, setCoachStatus] = useState('');
   const [expandedTaskId, setExpandedTaskId] = useState('');
   const isFetchingRef = useRef(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const refreshCoach = useCallback(async () => {
+  // Auto-resize textarea height to content
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 180)}px`;
+    }
+  }, [message]);
+
+  const refreshCoach = useCallback(async (force = false) => {
     if (isFetchingRef.current) return;
+
+    const cached = getCoachCachedData();
+    // Avoid unnecessary reprocessing when already cached for this exact profile
+    if (!force && cached && cached.fingerprint === currentFingerprint && cached.skillGap && cached.roadmap) {
+      setLoading(false);
+      return;
+    }
+
     isFetchingRef.current = true;
     setError('');
     try {
@@ -155,6 +380,7 @@ export function CoachPage() {
         sessionStorage.setItem(
           COACH_CACHE_KEY,
           JSON.stringify({
+            fingerprint: currentFingerprint,
             skillGap: gaps,
             roadmap: activeRoadmap,
             conversations: history || [],
@@ -165,14 +391,14 @@ export function CoachPage() {
         // ignore cache write error
       }
     } catch (caught) {
-      if (!cachedData) {
+      if (!getCoachCachedData()) {
         setError(caught instanceof Error ? caught.message : 'Coach data could not be loaded.');
       }
     } finally {
       setLoading(false);
       isFetchingRef.current = false;
     }
-  }, []);
+  }, [currentFingerprint]);
 
   useEffect(() => { void refreshCoach(); }, [refreshCoach]);
 
@@ -181,7 +407,21 @@ export function CoachPage() {
     setError('');
     setIsBuildingRoadmap(true);
     try {
-      setRoadmap(await coachApi.generateRoadmap());
+      const newRoadmap = await coachApi.generateRoadmap();
+      setRoadmap(newRoadmap);
+      try {
+        const item = sessionStorage.getItem(COACH_CACHE_KEY);
+        const parsed = item ? JSON.parse(item) : {};
+        sessionStorage.setItem(
+          COACH_CACHE_KEY,
+          JSON.stringify({
+            ...parsed,
+            roadmap: newRoadmap,
+          })
+        );
+      } catch {
+        // ignore
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'A roadmap could not be created.');
     } finally {
@@ -192,7 +432,21 @@ export function CoachPage() {
   async function toggleTask(taskId: string) {
     try {
       await modulesApi.toggleRoadmapTask(taskId);
-      setRoadmap(await modulesApi.getActiveRoadmap());
+      const next = await modulesApi.getActiveRoadmap();
+      setRoadmap(next);
+      try {
+        const item = sessionStorage.getItem(COACH_CACHE_KEY);
+        const parsed = item ? JSON.parse(item) : {};
+        sessionStorage.setItem(
+          COACH_CACHE_KEY,
+          JSON.stringify({
+            ...parsed,
+            roadmap: next,
+          })
+        );
+      } catch {
+        // ignore
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Roadmap progress could not be saved.');
     }
@@ -200,7 +454,8 @@ export function CoachPage() {
 
   async function openConversation(id: string) {
     try {
-      setConversation(await coachApi.getConversation(id));
+      const conv = await coachApi.getConversation(id);
+      setConversation(conv);
       setCoachStatus('');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Conversation could not be loaded.');
@@ -217,7 +472,8 @@ export function CoachPage() {
       const history = await coachApi.listConversations();
       setConversations(history);
       if (history.length > 0) {
-        setConversation(await coachApi.getConversation(history[0].id));
+        const nextConv = await coachApi.getConversation(history[0].id);
+        setConversation(nextConv);
       } else {
         setConversation(null);
       }
@@ -227,8 +483,8 @@ export function CoachPage() {
     }
   }
 
-  async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function sendMessage(event?: React.FormEvent) {
+    if (event) event.preventDefault();
     const text = message.trim();
     if (!text || sending) return;
     setSending(true);
@@ -236,6 +492,9 @@ export function CoachPage() {
     try {
       const result = await coachApi.chat(text, conversation?.id);
       setMessage('');
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
+      }
       setCoachStatus(result.ai_status === 'ai_generated'
         ? ''
         : 'Your message was saved. A response is temporarily unavailable; you can retry later.');
@@ -248,6 +507,20 @@ export function CoachPage() {
       setSending(false);
     }
   }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter') {
+      if (e.ctrlKey || e.shiftKey) {
+        // Ctrl+Enter or Shift+Enter allows new line
+        return;
+      }
+      // Enter alone sends message
+      e.preventDefault();
+      if (message.trim() && !sending) {
+        void sendMessage();
+      }
+    }
+  };
 
   if (loading) {
     return <CoachLoadingWorkspace onSelectPrompt={(prompt) => setMessage(prompt)} />;
@@ -371,7 +644,43 @@ export function CoachPage() {
           )}
           {coachStatus && <p role="status" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">{coachStatus}</p>}
         </div>
-        <form onSubmit={(event) => void sendMessage(event)} className="flex flex-col gap-3 border-t border-slate-200 bg-white p-4 sm:flex-row sm:items-end sm:px-6 sm:py-5"><label htmlFor="coach-message" className="block min-w-0 flex-1 text-xs font-semibold text-slate-700"><RequiredLabel>Message</RequiredLabel><textarea id="coach-message" aria-label="Message the coach" rows={3} maxLength={10000} value={message} onChange={(event) => setMessage(event.target.value)} className="mt-2 block min-h-24 w-full resize-y rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-normal leading-6 text-slate-800 shadow-sm outline-none placeholder:text-slate-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-100" placeholder="Ask a question or tell me what you’re working toward…" /><span className="mt-1 block text-right text-[11px] font-normal text-slate-400">{message.length}/10,000</span></label><button type="submit" disabled={!message.trim() || sending} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-800 focus:outline-none focus:ring-2 focus:ring-violet-400 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:mb-6 sm:w-auto">{sending ? 'Sending…' : 'Send message'} <Send className="h-4 w-4" /></button></form>
+        <form
+          onSubmit={(event) => void sendMessage(event)}
+          className="border-t border-slate-200 bg-white p-3.5 sm:px-6 sm:py-4"
+        >
+          <div className="flex items-end gap-2.5 sm:gap-3">
+            <div className="relative min-w-0 flex-1">
+              <label htmlFor="coach-message" className="sr-only">
+                Message the coach
+              </label>
+              <textarea
+                ref={textareaRef}
+                id="coach-message"
+                aria-label="Message the coach"
+                rows={1}
+                maxLength={10000}
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                onKeyDown={handleKeyDown}
+                className="block w-full resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed text-slate-800 shadow-2xs outline-none placeholder:text-slate-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-100 transition-all"
+                style={{ minHeight: '42px', maxHeight: '180px' }}
+                placeholder="Ask a question or request guidance… (Press Enter to send, Ctrl+Enter for next line)"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={!message.trim() || sending}
+              className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-violet-700 px-4 text-xs sm:text-sm font-semibold text-white shadow-xs transition-all hover:bg-violet-800 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span>{sending ? 'Sending…' : 'Send message'}</span>
+              <Send className="h-3.5 w-3.5 stroke-[2.25]" />
+            </button>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between px-1 text-[11px] text-slate-400 font-normal">
+            <span>Press <kbd className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[10px] text-slate-600">Enter</kbd> to send, <kbd className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[10px] text-slate-600">Ctrl+Enter</kbd> for next line</span>
+            <span>{message.length}/10,000</span>
+          </div>
+        </form>
       </article>
     </section>
   );
