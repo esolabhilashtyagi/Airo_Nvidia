@@ -185,16 +185,6 @@ def _database_health_error(request: Request, error_code: str) -> JSONResponse:
     )
 
 
-@app.get("/", tags=["Root"])
-async def root():
-    return {
-        "name": settings.APP_NAME,
-        "status": "online",
-        "api_v1": settings.API_V1_PREFIX,
-        "health": "/health",
-    }
-
-
 @app.get("/health", tags=["Health"])
 async def health_check(request: Request):
     try:

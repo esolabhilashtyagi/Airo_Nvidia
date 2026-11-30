@@ -38,7 +38,12 @@ async def test_root_and_ai_status_routes_boot_without_database_or_provider_call(
         ai_status = await client.get("/api/v1/system/ai-status")
 
     assert root.status_code == 200
-    assert root.json()["status"] == "online"
+    assert root.json() == {
+        "status": "online",
+        "service": settings.APP_NAME,
+        "version": "1.0.0",
+        "docs": "/docs",
+    }
     assert root.headers["x-content-type-options"] == "nosniff"
     assert root.headers["x-frame-options"] == "DENY"
     assert root.headers["referrer-policy"] == "strict-origin-when-cross-origin"
