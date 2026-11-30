@@ -1,6 +1,7 @@
+import re
 import uuid
-from typing import List, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Any, List, Optional
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.models.module import ModuleProgressStatus
 
 
@@ -57,6 +58,13 @@ class RoadmapResponse(BaseModel):
     tasks: List[RoadmapTaskResponse] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def strip_generation_context_digest(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return re.sub(r"\s*\[generation-context:v1:[0-9a-fA-F]{64}\]\s*$", "", value)
+        return value
 
 class ModuleManageCreate(BaseModel):
     industry_id: uuid.UUID
