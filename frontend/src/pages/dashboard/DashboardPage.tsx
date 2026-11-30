@@ -35,6 +35,17 @@ function DeferredDashboardCharts(props: React.ComponentProps<typeof DashboardCha
   );
 }
 
+const READINESS_PACE_THRESHOLDS = [
+  { min: 75, label: 'Strong Pace', description: '75–100%: Strong evidence across evaluated areas.' },
+  { min: 40, label: 'Active Pace', description: '40–74%: Active preparation with room to improve.' },
+  { min: 1, label: 'Getting Started', description: '1–39%: Early evidence recorded.' },
+  { min: 0, label: 'Baseline', description: '0%: Complete an assessment or upload a resume to build your estimate.' },
+] as const;
+
+function getReadinessPace(score: number) {
+  return READINESS_PACE_THRESHOLDS.find((tier) => score >= tier.min) ?? READINESS_PACE_THRESHOLDS[3];
+}
+
 export const DashboardPage: React.FC = () => {
   const { user, profile } = useAuth();
   const onboardingCompleted = profile?.onboarding_completed;
@@ -44,7 +55,6 @@ export const DashboardPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const targetRole = profile?.target_role || overview?.target_role;
-  const targetIndustry = profile?.industry?.name || overview?.industry_name || 'your selected industry';
 
   useEffect(() => {
     if (profileIncomplete) return;
@@ -108,10 +118,10 @@ export const DashboardPage: React.FC = () => {
             <h1 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
               Welcome back, {user?.full_name?.split(' ')[0] || 'Candidate'}!
             </h1>
-            <p className="mt-1.5 text-xs sm:text-sm leading-5 sm:leading-6 text-slate-600 sm:whitespace-nowrap xl:whitespace-normal">
+            <p className="mt-1.5 text-xs sm:text-sm leading-5 sm:leading-6 text-slate-600">
               {targetRole
-                ? <>Targeting <span className="font-semibold text-violet-800">{targetRole}</span> in <span className="font-semibold text-slate-900">{targetIndustry}</span>. </>
-                : <>Choose a target role to personalize your preparation in <span className="font-semibold text-slate-900">{targetIndustry}</span>. </>}
+                ? <>Targeting <span className="font-semibold text-violet-800">{targetRole}</span>. </>
+                : <><Link to="/profile" className="font-semibold text-violet-700 hover:underline">Add a target role</Link> to personalize your preparation. </>}
               Your preparation metrics are summarized below.
             </p>
 
@@ -145,13 +155,32 @@ export const DashboardPage: React.FC = () => {
                 <span className="text-2xl font-bold tracking-tight text-slate-900">
                   {overview?.interview_readiness_score ?? 0}%
                 </span>
-                <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200/60">
-                  Active Pace
-                </span>
+                {(() => {
+                  const pace = getReadinessPace(overview?.interview_readiness_score ?? 0);
+                  return (
+                    <span
+                      title={pace.description}
+                      className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200/60"
+                    >
+                      {pace.label}
+                    </span>
+                  );
+                })()}
               </div>
               <p className="mt-0.5 text-[11px] text-slate-500">
                 {overview?.readiness_factors?.coverage_percent ?? 0}% evidence recorded
               </p>
+              {(() => {
+                const components = Object.values(overview?.readiness_factors?.components ?? {}).filter((c) => c.included && c.score_percent !== null && c.score_percent < 80);
+                if (!components.length) return null;
+                const drag = components.sort((a, b) => ((a.score_percent ?? 0) - (b.score_percent ?? 0)) || (b.weight_percent - a.weight_percent))[0];
+                return (
+                  <p className="mt-1 text-[11px] text-amber-800">
+                    Biggest drag: {drag.label} {drag.score_percent}% ({drag.weight_percent}% weight).{' '}
+                    <Link to="/testing" className="font-semibold underline">Update</Link>
+                  </p>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -172,6 +201,15 @@ export const DashboardPage: React.FC = () => {
             : metric.change_text;
           const iconName = isReadiness ? 'BookOpen' : metric.icon;
 
+          const getInfoText = (cardTitle: string) => {
+            const lower = cardTitle.toLowerCase();
+            if (lower.includes('learning')) return 'Average completion across visible published modules. Included in readiness: No (tracked separately).';
+            if (lower.includes('resume')) return 'Latest completed resume analysis score. Included in readiness: Yes (25% weight).';
+            if (lower.includes('test')) return 'Completed assessment performance. Included in readiness: Yes (30% weight).';
+            if (lower.includes('interview')) return 'Completed mock interview evaluation score. Included in readiness: Yes (30% weight).';
+            return undefined;
+          };
+
           return (
             <MetricCard
               key={i}
@@ -180,6 +218,7 @@ export const DashboardPage: React.FC = () => {
               changeText={changeText}
               changeType={metric.change_type}
               iconName={iconName}
+              infoText={getInfoText(title)}
               href={getMetricHref(title)}
             />
           );
@@ -202,14 +241,21 @@ export const DashboardPage: React.FC = () => {
           Weighted average of available evidence. Missing assessments are excluded, not counted as zero. Current evidence coverage: {overview?.readiness_factors?.coverage_percent ?? 0}%.
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3.5">
           {Object.entries(overview?.readiness_factors?.components ?? {}).map(([key, component]) => (
             <div key={key} className="p-3 bg-slate-50/80 rounded-lg border border-slate-200/60">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase">{component.label}</span>
-              <p className="text-sm font-bold text-slate-900 mt-1">{component.included ? `${component.score_percent}%` : 'Not assessed'}</p>
+              <span className="text-[11px] font-semibold text-slate-500 uppercase">{component.label} ({component.weight_percent}% weight)</span>
+              <p className="text-sm font-bold text-slate-900 mt-1">{component.included ? `${component.score_percent}% · Included` : 'Not assessed · Excluded'}</p>
               <p className="text-[11px] text-slate-500 mt-0.5">{component.description}</p>
             </div>
           ))}
+          <div className="p-3 bg-violet-50/50 rounded-lg border border-violet-200/60">
+            <span className="text-[11px] font-semibold text-violet-800 uppercase">Learning progress</span>
+            <p className="text-sm font-bold text-slate-900 mt-1">
+              {analytics?.module_completion_percentage != null ? `${Math.round(analytics.module_completion_percentage)}%` : '0%'}
+            </p>
+            <p className="text-[11px] text-slate-600 mt-0.5">Tracked separately, not part of this estimate.</p>
+          </div>
         </div>
       </div>
 

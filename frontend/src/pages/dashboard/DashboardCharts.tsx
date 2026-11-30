@@ -131,7 +131,7 @@ export function DashboardCharts({ weeklyActivity, scoreHistory, totalPracticeCou
               </span>
             </div>
           </div>
-          {chartData.length ? (
+          {displayedCount > 0 && chartData.length ? (
             <div
               tabIndex={-1}
               style={{ outline: 'none' }}
@@ -189,6 +189,9 @@ export function DashboardCharts({ weeklyActivity, scoreHistory, totalPracticeCou
             <p className="text-xs text-slate-500">Assessment and interview scores are shown separately</p>
           </div>
         </div>
+        {scoreHistory.length === 1 && (
+          <p className="mb-2 text-xs text-slate-500">1 completed session recorded — complete another to see your trend.</p>
+        )}
         {scoreHistory.length ? (
           <div
             tabIndex={-1}

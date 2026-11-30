@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, Award, BookOpen, CheckCircle2, FileText, Video, ArrowUpRight, type LucideIcon } from 'lucide-react';
+import { Activity, Award, BookOpen, CheckCircle2, FileText, Info, Video, ArrowUpRight, type LucideIcon } from 'lucide-react';
 
 const metricIcons: Record<string, LucideIcon> = {
   Activity,
@@ -17,6 +17,7 @@ export interface MetricCardProps {
   changeText?: string;
   changeType?: 'positive' | 'negative' | 'neutral';
   iconName?: string;
+  infoText?: string;
   href?: string;
   onClick?: () => void;
 }
@@ -27,6 +28,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   changeText,
   changeType = 'neutral',
   iconName = 'Activity',
+  infoText,
   href,
   onClick,
 }) => {
@@ -44,8 +46,13 @@ export const MetricCard: React.FC<MetricCardProps> = ({
     }`}>
       <div>
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 group-hover:text-violet-700 transition-colors">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 group-hover:text-violet-700 transition-colors">
             {title}
+            {infoText && (
+              <span title={infoText} aria-label={infoText} className="inline-flex text-slate-400 hover:text-violet-700">
+                <Info className="h-3.5 w-3.5" />
+              </span>
+            )}
           </span>
           <div className="flex items-center gap-1.5">
             <div className={`w-10 h-10 rounded-lg flex items-center justify-center transition-colors ${

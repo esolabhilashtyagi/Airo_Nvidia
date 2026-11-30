@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.assessment import AssessmentAttempt, AssessmentResult
 from app.models.candidate import CandidateProfile
 from app.models.interview import InterviewEvaluation, InterviewStatus, MockInterview
-from app.models.module import CandidateModuleProgress
+from app.models.module import CandidateModuleProgress, Module
 from app.models.question import Question, QuestionPracticeLog
 from app.models.resume import Resume, ResumeAnalysis
 from app.models.user import User
@@ -24,9 +24,9 @@ class DashboardService:
         candidate_profile: CandidateProfile,
         user: User
     ) -> DashboardOverviewResponse:
-        # 1. Fetch latest resume score
+        # 1. Fetch latest resume score with source file name and date
         res_q = (
-            select(ResumeAnalysis.overall_score)
+            select(ResumeAnalysis.overall_score, Resume.file_name, ResumeAnalysis.created_at)
             .join(Resume, ResumeAnalysis.resume_id == Resume.id)
             .where(
                 Resume.candidate_profile_id == candidate_profile.id,
@@ -36,7 +36,10 @@ class DashboardService:
             .order_by(ResumeAnalysis.created_at.desc())
         )
         res_res = await db.execute(res_q)
-        latest_resume_score_value = res_res.scalars().first()
+        latest_resume_row = res_res.first()
+        latest_resume_score_value = latest_resume_row[0] if latest_resume_row else None
+        latest_resume_file = latest_resume_row[1] if latest_resume_row else None
+        latest_resume_date = latest_resume_row[2] if latest_resume_row else None
         latest_resume_score = float(latest_resume_score_value) if latest_resume_score_value is not None else 0.0
 
         # 2. Fetch completed tests count and average score
@@ -72,14 +75,26 @@ class DashboardService:
             interview_score=avg_interview_score if mock_interviews_completed > 0 else None,
         )
 
-        # 5. Fetch learning module completion
-        mod_q = select(func.count(CandidateModuleProgress.id), func.avg(CandidateModuleProgress.completion_percentage)).where(
-            CandidateModuleProgress.candidate_profile_id == candidate_profile.id
+        # 5. Fetch learning module completion restricted to published, non-archived modules
+        mod_q = (
+            select(func.count(CandidateModuleProgress.id), func.avg(CandidateModuleProgress.completion_percentage))
+            .join(Module, Module.id == CandidateModuleProgress.module_id)
+            .where(
+                CandidateModuleProgress.candidate_profile_id == candidate_profile.id,
+                Module.is_published.is_(True),
+                Module.is_archived.is_(False),
+                *( [Module.industry_id == candidate_profile.industry_id] if candidate_profile.industry_id else [] ),
+            )
         )
         mod_res = await db.execute(mod_q)
         mod_count, mod_avg = mod_res.one()
         modules_count = mod_count or 0
         avg_completion = round(float(mod_avg or 0.0), 1)
+
+        resume_source_label = "Upload resume to score"
+        if latest_resume_score_value is not None:
+            date_part = latest_resume_date.strftime("%b %d, %Y") if latest_resume_date else "Completed"
+            resume_source_label = f"{latest_resume_file} · {date_part}" if latest_resume_file else "Completed resume analysis"
 
         # Cards
         metrics = [
@@ -93,21 +108,21 @@ class DashboardService:
             DashboardMetricCard(
                 title="Resume Score",
                 value=f"{round(latest_resume_score, 1)}%" if latest_resume_score_value is not None else "Pending",
-                change_text="Completed resume analysis" if latest_resume_score_value is not None else "Upload resume to score",
+                change_text=resume_source_label,
                 change_type="positive" if latest_resume_score >= 75 else "neutral",
                 icon="FileText"
             ),
             DashboardMetricCard(
                 title="Tests Completed",
                 value=tests_completed,
-                change_text=f"Avg Score: {avg_score}%" if tests_completed > 0 else "No assessments taken yet",
+                change_text=f"{tests_completed} completed · {avg_score}%" if tests_completed > 0 else "No assessments taken yet",
                 change_type="positive" if tests_completed > 0 else "neutral",
                 icon="CheckCircle2"
             ),
             DashboardMetricCard(
                 title="Mock Interviews",
                 value=mock_interviews_completed,
-                change_text="Completed sessions" if mock_interviews_completed > 0 else "Ready for session 1",
+                change_text="Completed sessions" if mock_interviews_completed > 0 else "No sessions yet — start your first",
                 change_type="positive" if mock_interviews_completed > 0 else "neutral",
                 icon="Video"
             )
@@ -238,9 +253,19 @@ class DashboardService:
         ).group_by(Question.topic).order_by(func.count(QuestionPracticeLog.id).desc()).limit(12))
         topic_performance = [TopicPerformanceItem(topic=topic or "Uncategorized", proficiency=round(float(avg), 1) if avg is not None else None, total_questions=count) for topic, avg, count in topic_rows.all()]
 
-        # 4. Module completion percentage
-        mod_q = select(func.avg(CandidateModuleProgress.completion_percentage)).where(
-            CandidateModuleProgress.candidate_profile_id == candidate_profile_id
+        # 4. Module completion percentage (published, non-archived modules in candidate industry)
+        profile_industry_id = await db.scalar(
+            select(CandidateProfile.industry_id).where(CandidateProfile.id == candidate_profile_id)
+        )
+        mod_q = (
+            select(func.avg(CandidateModuleProgress.completion_percentage))
+            .join(Module, Module.id == CandidateModuleProgress.module_id)
+            .where(
+                CandidateModuleProgress.candidate_profile_id == candidate_profile_id,
+                Module.is_published.is_(True),
+                Module.is_archived.is_(False),
+                *( [Module.industry_id == profile_industry_id] if profile_industry_id else [] ),
+            )
         )
         mod_res = await db.execute(mod_q)
         avg_mod = mod_res.scalar_one() or 0.0

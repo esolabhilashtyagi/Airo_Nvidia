@@ -58,3 +58,75 @@ def test_score_history_preserves_exact_timezone_aware_completion_timestamp():
 
     assert event.timestamp == completed_at
     assert event.model_dump(mode="json")["timestamp"] == "2026-11-25T04:07:09Z"
+
+
+def test_readiness_estimate_matches_sample_with_zero_assessment():
+    score, factors = DashboardService._readiness_estimate(
+        profile_score=100,
+        resume_score=81.2,
+        assessment_score=0,
+        interview_score=None,
+    )
+    assert score == 50.4
+    assert factors["coverage_percent"] == 70
+
+
+@pytest.mark.asyncio
+async def test_learning_progress_excludes_archived_and_unpublished_modules(
+    async_client: AsyncClient, candidate_headers: dict, admin_headers: dict
+):
+    profile = (await async_client.get("/api/v1/candidates/profile", headers=candidate_headers)).json()["data"]
+    industry_id = profile["industry_id"]
+    before_overview = (await async_client.get("/api/v1/dashboard/overview", headers=candidate_headers)).json()["data"]
+    before_analytics = (await async_client.get("/api/v1/dashboard/analytics", headers=candidate_headers)).json()["data"]
+    before_card = next(m for m in before_overview["metrics"] if m["title"] == "Learning Progress")
+
+    # Create a draft (unpublished) module and an archived module, and verify overview excludes them
+    from uuid import uuid4
+    from sqlalchemy import select
+    from app.core.database import AsyncSessionLocal
+    from app.models.module import CandidateModuleProgress, Module, ModuleProgressStatus
+
+    async with AsyncSessionLocal() as db:
+        draft_mod = Module(
+            industry_id=industry_id,
+            title=f"zz_test_draft_{uuid4().hex[:8]}",
+            description="Draft module",
+            is_published=False,
+            is_archived=False,
+        )
+        archived_mod = Module(
+            industry_id=industry_id,
+            title=f"zz_test_archived_{uuid4().hex[:8]}",
+            description="Archived module",
+            is_published=True,
+            is_archived=True,
+        )
+        db.add_all([draft_mod, archived_mod])
+        await db.commit()
+        await db.refresh(draft_mod)
+        await db.refresh(archived_mod)
+
+        db.add_all([
+            CandidateModuleProgress(
+                candidate_profile_id=profile["id"],
+                module_id=draft_mod.id,
+                completion_percentage=100.0,
+                status=ModuleProgressStatus.COMPLETED,
+            ),
+            CandidateModuleProgress(
+                candidate_profile_id=profile["id"],
+                module_id=archived_mod.id,
+                completion_percentage=100.0,
+                status=ModuleProgressStatus.COMPLETED,
+            ),
+        ])
+        await db.commit()
+
+    overview = (await async_client.get("/api/v1/dashboard/overview", headers=candidate_headers)).json()["data"]
+    analytics = (await async_client.get("/api/v1/dashboard/analytics", headers=candidate_headers)).json()["data"]
+    learning_card = next(m for m in overview["metrics"] if m["title"] == "Learning Progress")
+    # Neither draft nor archived 100% rows may change Learning Progress
+    assert learning_card["value"] == before_card["value"]
+    assert learning_card["change_text"] == before_card["change_text"]
+    assert analytics["module_completion_percentage"] == before_analytics["module_completion_percentage"]

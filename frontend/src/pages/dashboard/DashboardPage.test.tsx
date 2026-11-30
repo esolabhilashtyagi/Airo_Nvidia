@@ -56,8 +56,12 @@ describe('DashboardPage overview', () => {
 
     expect(await screen.findByText('Career Preparation Overview')).toBeTruthy();
     expect(screen.queryByText(/AI Career Intelligence Dashboard/i)).toBeNull();
+    expect(screen.queryByText(/in Finance/i)).toBeNull();
     expect(screen.getByText(/Current evidence coverage: 70%/)).toBeTruthy();
-    expect(screen.getByText('Not assessed')).toBeTruthy();
+    expect(screen.getByText(/Not assessed/)).toBeTruthy();
+    expect(screen.getByText(/15% weight/)).toBeTruthy();
+    expect(screen.getByText(/Tracked separately, not part of this estimate/)).toBeTruthy();
+    expect(screen.getByText(/Biggest drag: Resume structure and analysis 70%/)).toBeTruthy();
     expect(screen.getByText(/Your preparation metrics are summarized below/)).toBeTruthy();
   });
 });
