@@ -1,5 +1,6 @@
 import re
 import uuid
+from datetime import datetime
 from typing import Any, List, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.models.module import ModuleProgressStatus
@@ -55,6 +56,8 @@ class RoadmapResponse(BaseModel):
     title: str
     description: Optional[str] = None
     status: str
+    created_at: Optional[datetime] = None
+    is_stale: bool = False
     tasks: List[RoadmapTaskResponse] = Field(default_factory=list)
 
     model_config = ConfigDict(from_attributes=True)

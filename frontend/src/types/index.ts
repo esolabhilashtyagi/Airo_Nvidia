@@ -374,6 +374,8 @@ export interface Roadmap {
   title: string;
   description?: string;
   status: string;
+  created_at?: string | null;
+  is_stale?: boolean;
   tasks: RoadmapTask[];
 }
 

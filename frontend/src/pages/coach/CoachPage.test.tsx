@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 const { coachApi, modulesApi } = vi.hoisted(() => ({
   coachApi: {
     getSkillGap: vi.fn(), listConversations: vi.fn(), getConversation: vi.fn(), chat: vi.fn(),
-    generateRoadmap: vi.fn(), deleteConversation: vi.fn(),
+    generateRoadmap: vi.fn(), deleteConversation: vi.fn(), searchResources: vi.fn(),
   },
   modulesApi: { getActiveRoadmap: vi.fn(), toggleRoadmapTask: vi.fn() },
 }));
@@ -52,5 +52,57 @@ describe('CoachPage conversation flow', () => {
     expect(screen.queryByText('Loading your coaching workspace…')).toBeNull();
     expect(coachApi.getSkillGap).toHaveBeenCalledTimes(1);
     expect(modulesApi.getActiveRoadmap).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders interactive roadmap stepper, optimistic toggle with undo, lazy resources, and Ask coach', async () => {
+    sessionStorage.clear();
+    localStorage.clear();
+    coachApi.getSkillGap.mockResolvedValue({
+      strong_skills: ['Python'], weak_skills: [], missing_skills: [], technical_gaps: [], domain_gaps: [],
+      self_reported_skills: ['Python'], skill_evidence: {}, evidence_sources: [], learning_priorities: [],
+      coach_summary: 'Summary', ai_status: 'unavailable',
+    });
+    coachApi.listConversations.mockResolvedValue([]);
+    modulesApi.getActiveRoadmap.mockResolvedValue({
+      id: 'roadmap-1',
+      candidate_profile_id: 'profile-1',
+      title: 'AI Engineer Path',
+      description: 'Focused milestones',
+      status: 'active',
+      is_stale: true,
+      tasks: [
+        { id: 'task-1', roadmap_id: 'roadmap-1', title: 'RAG Evaluation', description: 'Learn RAGAS', module_id: 'mod-1', order_index: 1, is_completed: false },
+        { id: 'task-2', roadmap_id: 'roadmap-1', title: 'Vector Indexing', description: 'HNSW basics', module_id: null, order_index: 2, is_completed: true },
+      ],
+    });
+    modulesApi.toggleRoadmapTask.mockResolvedValue({ id: 'task-1', is_completed: true });
+    coachApi.searchResources.mockResolvedValue({
+      topic: 'RAG Evaluation',
+      target_role: 'Software Engineer',
+      videos: [{ title: 'RAGAS Deep Dive', url: 'https://example.com/v1', channel: 'AI', view_count: 100, source: 'youtube' }],
+      articles: [{ title: 'Evaluating RAG', url: 'https://example.com/a1', citation_count: 10, source: 'arxiv' }],
+      article_status: 'ok',
+      video_status: 'ok',
+      ranking_notes: { articles: '', videos: '' },
+    });
+
+    const user = userEvent.setup();
+    render(<MemoryRouter><CoachPage /></MemoryRouter>);
+
+    expect(await screen.findByText('AI Engineer Path')).toBeTruthy();
+    expect(screen.getByText('1 / 2 completed (50%)')).toBeTruthy();
+    expect(screen.getByText(/profile was updated after this roadmap was built/i)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'RAG Evaluation' }));
+    expect(await screen.findByText('RAGAS Deep Dive')).toBeTruthy();
+    expect(screen.getByText('Evaluating RAG')).toBeTruthy();
+    expect(coachApi.searchResources).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Ask coach' }));
+    expect((screen.getByRole('textbox', { name: 'Message the coach' }) as HTMLTextAreaElement).value).toBe('Help me with roadmap step: RAG Evaluation');
+
+    await user.click(screen.getByLabelText('Complete RAG Evaluation'));
+    expect(await screen.findByText('Undo')).toBeTruthy();
+    expect(modulesApi.toggleRoadmapTask).toHaveBeenCalledWith('task-1');
   });
 });

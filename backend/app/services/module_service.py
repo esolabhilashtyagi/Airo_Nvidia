@@ -267,7 +267,13 @@ class ModuleService:
         roadmap = result.scalars().first()
         if not roadmap:
             return None
-        return RoadmapResponse.model_validate(roadmap)
+        profile_updated_at = await db.scalar(
+            select(CandidateProfile.updated_at).where(CandidateProfile.id == candidate_profile_id)
+        )
+        response = RoadmapResponse.model_validate(roadmap)
+        if profile_updated_at and roadmap.created_at and profile_updated_at > roadmap.created_at:
+            response.is_stale = True
+        return response
 
     @staticmethod
     async def toggle_roadmap_task(

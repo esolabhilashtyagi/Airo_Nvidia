@@ -1,19 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
   Bot,
   BookOpen,
   Building2,
+  Check,
   ChevronDown,
+  ClipboardCopy,
   Compass,
+  ExternalLink,
+  Printer,
+  RefreshCw,
   Send,
   ShieldCheck,
   Sparkles,
   Target,
   Trash2,
+  Undo2,
+  Video,
+  FileText,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { coachApi, modulesApi } from '../../api/services';
 import type { Roadmap } from '../../types';
 import { CoachLoadingWorkspace } from '../../components/coach/CoachLoadingWorkspace';
@@ -331,6 +339,9 @@ function CoachMessageText({ text, tone = 'onSurface' }: { text: string; tone?: M
   );
 }
 
+type TaskResources = Awaited<ReturnType<typeof coachApi.searchResources>>;
+type RoadmapFilter = 'all' | 'todo' | 'done';
+
 const COACH_CACHE_KEY = 'aairo_coach_workspace_cache_v1';
 
 function getCoachCachedData() {
@@ -342,8 +353,21 @@ function getCoachCachedData() {
   }
 }
 
+function readJsonStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function CoachPage() {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
+  const location = useLocation();
+  const userKey = user?.id || profile?.id || user?.email || 'anon';
+  const prefsStorageKey = `aairo_roadmap_prefs_${userKey}`;
+  const paceStorageKey = `aairo_roadmap_target_${userKey}`;
   const currentFingerprint = profile
     ? `${profile.id}_${profile.target_role || ''}_${profile.industry_id || ''}_${profile.key_skills?.join(',') || ''}`
     : 'default';
@@ -360,9 +384,52 @@ export function CoachPage() {
   const [isBuildingRoadmap, setIsBuildingRoadmap] = useState(false);
   const [error, setError] = useState('');
   const [coachStatus, setCoachStatus] = useState('');
-  const [expandedTaskId, setExpandedTaskId] = useState('');
+  const [expandedTaskIds, setExpandedTaskIds] = useState<string[]>(() => {
+    const hash = location.hash.startsWith('#task-') ? location.hash.slice(6) : '';
+    return hash ? [hash] : [];
+  });
+  const [selectedTaskId, setSelectedTaskId] = useState<string>(() =>
+    location.hash.startsWith('#task-') ? location.hash.slice(6) : ''
+  );
+  const [roadmapFilter, setRoadmapFilter] = useState<RoadmapFilter>(() =>
+    readJsonStorage(prefsStorageKey, { filter: 'all' as RoadmapFilter, hideCompleted: false }).filter
+  );
+  const [hideCompleted, setHideCompleted] = useState<boolean>(() =>
+    readJsonStorage(prefsStorageKey, { filter: 'all' as RoadmapFilter, hideCompleted: false }).hideCompleted
+  );
+  const [paceTarget, setPaceTarget] = useState<{ targetDate: string; hoursPerWeek: number }>(() =>
+    readJsonStorage(paceStorageKey, { targetDate: '', hoursPerWeek: 6 })
+  );
+  const [undoToast, setUndoToast] = useState<{ taskId: string; title: string; nextCompleted: boolean } | null>(null);
+  const [copiedChecklist, setCopiedChecklist] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [resourcesByTaskId, setResourcesByTaskId] = useState<Record<string, TaskResources>>({});
+  const [loadingResourceTaskId, setLoadingResourceTaskId] = useState<string | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
   const isFetchingRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(prefsStorageKey, JSON.stringify({ filter: roadmapFilter, hideCompleted }));
+    } catch {
+      // ignore storage write error
+    }
+  }, [prefsStorageKey, roadmapFilter, hideCompleted]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(paceStorageKey, JSON.stringify(paceTarget));
+    } catch {
+      // ignore storage write error
+    }
+  }, [paceStorageKey, paceTarget]);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+    };
+  }, []);
 
   // Auto-resize textarea height to content
   useEffect(() => {
@@ -451,11 +518,24 @@ export function CoachPage() {
     }
   }
 
-  async function toggleTask(taskId: string) {
+  async function toggleTask(taskId: string, isUndo = false) {
+    if (!roadmap) return;
+    const previousRoadmap = roadmap;
+    const targetTask = roadmap.tasks.find((t) => t.id === taskId);
+    if (!targetTask) return;
+    const nextCompleted = !targetTask.is_completed;
+    const optimisticRoadmap: Roadmap = {
+      ...roadmap,
+      tasks: roadmap.tasks.map((t) => (t.id === taskId ? { ...t, is_completed: nextCompleted } : t)),
+    };
+    setRoadmap(optimisticRoadmap);
+    setError('');
+
     try {
       await modulesApi.toggleRoadmapTask(taskId);
       const next = await modulesApi.getActiveRoadmap();
-      setRoadmap(next);
+      const resolved = next ?? optimisticRoadmap;
+      setRoadmap(resolved);
       try {
         const item = sessionStorage.getItem(COACH_CACHE_KEY);
         const parsed = item ? JSON.parse(item) : {};
@@ -463,13 +543,21 @@ export function CoachPage() {
           COACH_CACHE_KEY,
           JSON.stringify({
             ...parsed,
-            roadmap: next,
+            roadmap: resolved,
           })
         );
       } catch {
         // ignore
       }
+      if (undoTimerRef.current) window.clearTimeout(undoTimerRef.current);
+      if (!isUndo) {
+        setUndoToast({ taskId, title: targetTask.title, nextCompleted });
+        undoTimerRef.current = window.setTimeout(() => setUndoToast(null), 5000);
+      } else {
+        setUndoToast(null);
+      }
     } catch (caught) {
+      setRoadmap(previousRoadmap);
       setError(caught instanceof Error ? caught.message : 'Roadmap progress could not be saved.');
     }
   }
@@ -478,6 +566,7 @@ export function CoachPage() {
     try {
       const conv = await coachApi.getConversation(id);
       setConversation(conv);
+      setConfirmDeleteId(null);
       setCoachStatus('');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Conversation could not be loaded.');
@@ -485,12 +574,10 @@ export function CoachPage() {
   }
 
   async function deleteCurrentConversation(id: string) {
-    if (!window.confirm('Are you sure you want to delete this conversation? This action cannot be undone.')) {
-      return;
-    }
     setError('');
     try {
       await coachApi.deleteConversation(id);
+      setConfirmDeleteId(null);
       const history = await coachApi.listConversations();
       setConversations(history);
       if (history.length > 0) {
@@ -544,6 +631,87 @@ export function CoachPage() {
     }
   };
 
+  const roadmapTasks = useMemo(() => roadmap?.tasks ?? [], [roadmap]);
+  const doneCount = useMemo(() => roadmapTasks.filter((t) => t.is_completed).length, [roadmapTasks]);
+  const totalCount = roadmapTasks.length;
+  const completionPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+  const firstIncompleteId = useMemo(
+    () => roadmapTasks.find((t) => !t.is_completed)?.id ?? roadmapTasks[0]?.id ?? '',
+    [roadmapTasks],
+  );
+  const activeTask = useMemo(
+    () => roadmapTasks.find((t) => t.id === selectedTaskId) ?? roadmapTasks.find((t) => t.id === firstIncompleteId) ?? null,
+    [roadmapTasks, selectedTaskId, firstIncompleteId],
+  );
+
+  const visibleTasks = useMemo(() => {
+    return roadmapTasks.filter((t) => {
+      if (hideCompleted && t.is_completed) return false;
+      if (roadmapFilter === 'todo') return !t.is_completed;
+      if (roadmapFilter === 'done') return t.is_completed;
+      return true;
+    });
+  }, [roadmapTasks, hideCompleted, roadmapFilter]);
+
+  const loadTaskResources = useCallback(async (taskId: string, topicTitle: string) => {
+    const role = (profile?.target_role || '').trim();
+    if (!role || resourcesByTaskId[taskId] || typeof coachApi.searchResources !== 'function') return;
+    setLoadingResourceTaskId(taskId);
+    try {
+      const res = await coachApi.searchResources(topicTitle, role);
+      setResourcesByTaskId((prev) => ({ ...prev, [taskId]: res }));
+    } catch {
+      // keep silent; user can still use Learn/Practice/Ask coach
+    } finally {
+      setLoadingResourceTaskId((prev) => (prev === taskId ? null : prev));
+    }
+  }, [profile?.target_role, resourcesByTaskId]);
+
+  function selectAndExpandTask(taskId: string, title: string, toggleExpand = true) {
+    setSelectedTaskId(taskId);
+    if (typeof window !== 'undefined' && window.history?.replaceState) {
+      window.history.replaceState(null, '', `#task-${taskId}`);
+    }
+    if (toggleExpand) {
+      setExpandedTaskIds((prev) => (prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId]));
+    }
+    void loadTaskResources(taskId, title);
+  }
+
+  function askCoachAboutTask(taskTitle: string) {
+    setMessage(`Help me with roadmap step: ${taskTitle}`);
+    textareaRef.current?.focus();
+    textareaRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  }
+
+  async function copyRoadmapChecklist() {
+    if (!roadmap) return;
+    const lines = [
+      `# ${roadmap.title}`,
+      ...roadmap.tasks.map((t) => `- [${t.is_completed ? 'x' : ' '}] ${t.title}`),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopiedChecklist(true);
+      window.setTimeout(() => setCopiedChecklist(false), 2000);
+    } catch {
+      // ignore clipboard error
+    }
+  }
+
+  const paceSummary = useMemo(() => {
+    const remaining = totalCount - doneCount;
+    if (remaining <= 0) return 'All roadmap steps completed.';
+    if (!paceTarget.targetDate) {
+      const estWeeks = Math.max(1, Math.ceil((remaining * 2) / Math.max(1, paceTarget.hoursPerWeek)));
+      return `${remaining} steps left · ~${estWeeks} wk at ${paceTarget.hoursPerWeek} hrs/wk`;
+    }
+    const msLeft = new Date(paceTarget.targetDate).getTime() - Date.now();
+    const weeksLeft = Math.max(1, Math.ceil(msLeft / (7 * 24 * 60 * 60 * 1000)));
+    const perWeek = Math.max(1, Math.ceil(remaining / weeksLeft));
+    return `${remaining} steps left · ~${perWeek} step${perWeek > 1 ? 's' : ''}/wk by ${paceTarget.targetDate}`;
+  }, [totalCount, doneCount, paceTarget]);
+
   if (loading) {
     return <CoachLoadingWorkspace onSelectPrompt={(prompt) => setMessage(prompt)} />;
   }
@@ -556,20 +724,70 @@ export function CoachPage() {
       </header>
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
-      <div className="grid gap-5 xl:grid-cols-2">
-        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-3"><Target className="h-5 w-5 text-violet-700" /><div><h2 className="font-semibold text-slate-900">Skill analysis</h2><p className="text-xs text-slate-500">A profile-based view of your current strengths and next steps</p></div></div>
+      <div className="grid gap-5 xl:grid-cols-12">
+        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <Target className="h-5 w-5 text-violet-700" />
+              <div>
+                <h2 className="font-semibold text-slate-900">Skill analysis</h2>
+                <p className="text-xs text-slate-500">A profile-based view of your current strengths and next steps</p>
+              </div>
+            </div>
+            {skillGap && (
+              <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${skillGap.ai_status === 'ai_generated' ? 'bg-violet-50 text-violet-800' : 'bg-slate-100 text-slate-600'}`}>
+                {skillGap.ai_status === 'ai_generated' ? 'AI-assisted summary' : 'Rule-based summary'}
+              </span>
+            )}
+          </div>
           <p className="mt-4 text-sm leading-6 text-slate-700">{skillGap?.coach_summary}</p>
           {!!skillGap?.self_reported_skills.length && <div className="mt-4"><h3 className="text-sm font-semibold">Your self-reported skills</h3><div className="mt-2 flex flex-wrap gap-2">{skillGap.self_reported_skills.map((skill) => <span key={skill} className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">{skill}</span>)}</div></div>}
           {!!skillGap?.strong_skills.length && <div className="mt-4"><h3 className="text-sm font-semibold">Strengths to build on</h3><p className="mt-1 text-sm text-slate-700">{skillGap.strong_skills.join(', ')}</p></div>}
           {!!skillGap?.weak_skills.length && <div className="mt-4"><h3 className="text-sm font-semibold">Areas to strengthen</h3><p className="mt-1 text-sm text-slate-700">{skillGap.weak_skills.join(', ')}</p></div>}
           {!!skillGap?.missing_skills.length && <div className="mt-4"><h3 className="text-sm font-semibold">Potential role requirements</h3><p className="mt-1 text-sm text-slate-700">{skillGap.missing_skills.join(', ')}</p><p className="mt-1 text-xs text-slate-500">These are recommendations based on available role content, not proof that you lack a skill.</p></div>}
           {!!skillGap?.learning_priorities.length && <div className="mt-4 space-y-2">{skillGap.learning_priorities.map((item) => <div key={`${item.priority}-${item.skill_or_topic}`} className="rounded-lg bg-violet-50 p-3 text-sm"><strong>{item.priority}. {item.skill_or_topic}</strong><p className="mt-1">{item.actionable_recommendation}</p></div>)}</div>}
-          {!!skillGap?.skill_evidence && <details className="mt-4 text-xs text-slate-500"><summary className="cursor-pointer">Evidence and provenance</summary><ul className="mt-2 space-y-1">{Object.entries(skillGap.skill_evidence).map(([skill, evidence]) => <li key={skill}>{skill}: {evidence}</li>)}</ul></details>}
+          {!!skillGap?.skill_evidence && Object.keys(skillGap.skill_evidence).length > 0 && <details className="mt-4 text-xs text-slate-500"><summary className="cursor-pointer">Evidence and provenance</summary><ul className="mt-2 space-y-1">{Object.entries(skillGap.skill_evidence).map(([skill, evidence]) => <li key={skill}>{skill}: {evidence}</li>)}</ul></details>}
         </article>
 
-        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-3"><BookOpen className="h-5 w-5 text-violet-700" /><div><h2 className="font-semibold text-slate-900">Learning roadmap</h2><p className="text-xs text-slate-500">Published modules matched to your industry, target role, and self-reported skills</p></div></div>
+        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-7">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <BookOpen className="h-5 w-5 text-violet-700" />
+              <div>
+                <h2 className="font-semibold text-slate-900">Learning roadmap</h2>
+                <p className="text-xs text-slate-500">Published modules matched to your industry, target role, and self-reported skills</p>
+              </div>
+            </div>
+            {roadmap && (
+              <div className="flex flex-wrap items-center gap-1.5 print:hidden">
+                <button
+                  type="button"
+                  onClick={() => void createRoadmap()}
+                  disabled={isBuildingRoadmap}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${isBuildingRoadmap ? 'animate-spin' : ''}`} />
+                  <span>{isBuildingRoadmap ? 'Rebuilding…' : 'Regenerate'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void copyRoadmapChecklist()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <ClipboardCopy className="h-3.5 w-3.5" />
+                  <span>{copiedChecklist ? 'Copied!' : 'Copy checklist'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>Print</span>
+                </button>
+              </div>
+            )}
+          </div>
           {!roadmap ? (
             isBuildingRoadmap ? (
               <div className="mt-4 rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50/70 via-white to-indigo-50/50 p-6 text-center shadow-xs">
@@ -601,20 +819,312 @@ export function CoachPage() {
                 </button>
               </div>
             )
-          ) : <>
-            <h3 className="mt-4 text-lg font-semibold">{roadmap.title}</h3><p className="mt-1 text-sm text-slate-600">{(roadmap.description ?? '').split('\n')[0]}</p>
-            <ol className="mt-4 space-y-2">{roadmap.tasks.map((task) => { const expanded = expandedTaskId === task.id; return <li key={task.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"><div className="flex items-start gap-3"><input aria-label={`Complete ${task.title}`} type="checkbox" checked={task.is_completed} onChange={() => void toggleTask(task.id)} className="mt-1 h-4 w-4 accent-violet-700" /><div className="min-w-0 flex-1"><button type="button" aria-expanded={expanded} onClick={() => setExpandedTaskId(expanded ? '' : task.id)} className="flex w-full items-center justify-between gap-3 text-left font-medium text-slate-900"><span>{task.title}</span><ChevronDown className={`h-4 w-4 shrink-0 text-violet-700 transition-transform ${expanded ? 'rotate-180' : ''}`} /></button>{expanded && <div className="mt-2 border-t border-slate-200 pt-2">{task.description && <p className="text-sm leading-6 text-slate-600">{task.description}</p>}{task.module_id ? <Link to={`/modules?moduleId=${encodeURIComponent(task.module_id)}`} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-violet-800 underline">Open learning module <ArrowRight className="h-4 w-4" /></Link> : <p className="mt-2 text-xs text-slate-500">Suggested learning step based on your profile.</p>}</div>}</div></div></li>; })}</ol>
-          </>}
+          ) : (
+            <div className="mt-4 space-y-4">
+              {roadmap.is_stale && (
+                <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 print:hidden">
+                  <span>Your profile was updated after this roadmap was built.</span>
+                  <button type="button" onClick={() => void createRoadmap()} className="font-semibold underline hover:text-amber-950">
+                    Regenerate roadmap
+                  </button>
+                </div>
+              )}
+
+              <div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-lg font-semibold text-slate-900">{roadmap.title}</h3>
+                  <span className="text-xs font-semibold text-violet-800">
+                    {doneCount} / {totalCount} completed ({completionPct}%)
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-slate-600">{(roadmap.description ?? '').split('\n')[0]}</p>
+                <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-full rounded-full bg-violet-700 transition-all" style={{ width: `${completionPct}%` }} />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs print:hidden">
+                <div className="flex flex-wrap items-center gap-1">
+                  {(['all', 'todo', 'done'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setRoadmapFilter(f)}
+                      className={`rounded-md px-2.5 py-1 font-medium capitalize transition ${
+                        roadmapFilter === f ? 'bg-violet-700 text-white' : 'text-slate-600 hover:bg-slate-200/70'
+                      }`}
+                    >
+                      {f === 'todo' ? 'To do' : f}
+                    </button>
+                  ))}
+                  <label className="ml-2 inline-flex cursor-pointer items-center gap-1.5 text-slate-600">
+                    <input
+                      type="checkbox"
+                      checked={hideCompleted}
+                      onChange={(e) => setHideCompleted(e.target.checked)}
+                      className="h-3.5 w-3.5 accent-violet-700"
+                    />
+                    <span>Hide completed</span>
+                  </label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedTaskIds(
+                        expandedTaskIds.length === roadmapTasks.length ? [] : roadmapTasks.map((t) => t.id)
+                      )
+                    }
+                    className="font-medium text-violet-800 hover:underline"
+                  >
+                    {expandedTaskIds.length === roadmapTasks.length ? 'Collapse all' : 'Expand all'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-600 print:hidden">
+                <span className="font-medium text-slate-700">{paceSummary}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex items-center gap-1">
+                    <span>Hrs/wk</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={60}
+                      value={paceTarget.hoursPerWeek}
+                      onChange={(e) =>
+                        setPaceTarget((p) => ({ ...p, hoursPerWeek: Math.max(1, Number(e.target.value) || 1) }))
+                      }
+                      className="w-12 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-900"
+                    />
+                  </label>
+                  <label className="inline-flex items-center gap-1">
+                    <span>Target</span>
+                    <input
+                      type="date"
+                      value={paceTarget.targetDate}
+                      onChange={(e) => setPaceTarget((p) => ({ ...p, targetDate: e.target.value }))}
+                      className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-xs text-slate-900"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {undoToast && (
+                <div role="status" className="flex items-center justify-between gap-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs text-violet-900 print:hidden">
+                  <span>
+                    Marked <strong>{undoToast.title}</strong> as {undoToast.nextCompleted ? 'completed' : 'to do'}.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void toggleTask(undoToast.taskId, true)}
+                    className="inline-flex items-center gap-1 font-semibold text-violet-800 underline"
+                  >
+                    <Undo2 className="h-3.5 w-3.5" />
+                    <span>Undo</span>
+                  </button>
+                </div>
+              )}
+
+              <div className="grid gap-4 lg:grid-cols-12">
+                <ol className="relative space-y-2.5 lg:col-span-7">
+                  {visibleTasks.length === 0 ? (
+                    <li className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
+                      No roadmap steps match this filter.
+                    </li>
+                  ) : (
+                    visibleTasks.map((task, idx) => {
+                      const expanded = expandedTaskIds.includes(task.id);
+                      const isCurrent = !task.is_completed && task.id === firstIncompleteId;
+                      const isSelected = activeTask?.id === task.id;
+                      return (
+                        <li
+                          key={task.id}
+                          id={`task-${task.id}`}
+                          className={`rounded-xl border p-3 transition ${
+                            isSelected
+                              ? 'border-violet-300 bg-violet-50/40'
+                              : 'border-slate-200 bg-slate-50/70'
+                          }`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className="flex items-center gap-2 pt-0.5">
+                              <span
+                                aria-hidden="true"
+                                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                                  task.is_completed
+                                    ? 'bg-emerald-600 text-white'
+                                    : isCurrent
+                                    ? 'bg-violet-700 text-white ring-4 ring-violet-100'
+                                    : 'border border-slate-300 bg-white text-slate-600'
+                                }`}
+                              >
+                                {task.is_completed ? <Check className="h-3.5 w-3.5" /> : idx + 1}
+                              </span>
+                              <input
+                                aria-label={`Complete ${task.title}`}
+                                type="checkbox"
+                                checked={task.is_completed}
+                                onChange={() => void toggleTask(task.id)}
+                                className="h-4 w-4 accent-violet-700"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <button
+                                type="button"
+                                aria-expanded={expanded}
+                                onClick={() => selectAndExpandTask(task.id, task.title, true)}
+                                className="flex w-full items-center justify-between gap-2 text-left text-sm font-medium text-slate-900"
+                              >
+                                <span className={task.is_completed ? 'line-through text-slate-500' : ''}>
+                                  {task.title}
+                                </span>
+                                <ChevronDown
+                                  className={`h-4 w-4 shrink-0 text-violet-700 transition-transform ${
+                                    expanded ? 'rotate-180' : ''
+                                  }`}
+                                />
+                              </button>
+                              {expanded && (
+                                <div className="mt-2 border-t border-slate-200 pt-2">
+                                  {task.description && (
+                                    <p className="text-xs leading-5 text-slate-600">{task.description}</p>
+                                  )}
+                                  <div className="mt-2.5 flex flex-wrap items-center gap-2 print:hidden">
+                                    <Link
+                                      to={
+                                        task.module_id
+                                          ? `/modules?moduleId=${encodeURIComponent(task.module_id)}`
+                                          : `/modules?q=${encodeURIComponent(task.title)}`
+                                      }
+                                      className="inline-flex items-center gap-1 rounded-md bg-violet-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-violet-800"
+                                    >
+                                      <span>Learn</span>
+                                      <ArrowRight className="h-3 w-3" />
+                                    </Link>
+                                    <Link
+                                      to={`/testing?topic=${encodeURIComponent(task.title)}`}
+                                      className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                    >
+                                      Practice
+                                    </Link>
+                                    <Link
+                                      to={`/question-bank?q=${encodeURIComponent(task.title)}`}
+                                      className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                                    >
+                                      Quick quiz
+                                    </Link>
+                                    <button
+                                      type="button"
+                                      onClick={() => askCoachAboutTask(task.title)}
+                                      className="rounded-md border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-800 hover:bg-violet-100"
+                                    >
+                                      Ask coach
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })
+                  )}
+                </ol>
+
+                <aside className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 lg:col-span-5 lg:sticky lg:top-4 lg:self-start print:hidden">
+                  {activeTask ? (
+                    <div className="space-y-3">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-violet-700">
+                          Selected step
+                        </p>
+                        <h4 className="mt-0.5 text-sm font-semibold text-slate-900">{activeTask.title}</h4>
+                        {activeTask.description && (
+                          <p className="mt-1 text-xs leading-5 text-slate-600">{activeTask.description}</p>
+                        )}
+                      </div>
+                      <div className="border-t border-slate-200 pt-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-slate-800">Curated resources</span>
+                          {!resourcesByTaskId[activeTask.id] && (
+                            <button
+                              type="button"
+                              onClick={() => void loadTaskResources(activeTask.id, activeTask.title)}
+                              disabled={loadingResourceTaskId === activeTask.id || !profile?.target_role}
+                              className="text-xs font-medium text-violet-700 hover:underline disabled:opacity-50"
+                            >
+                              {loadingResourceTaskId === activeTask.id ? 'Loading…' : 'Load resources'}
+                            </button>
+                          )}
+                        </div>
+                        {!profile?.target_role ? (
+                          <p className="mt-1.5 text-xs text-slate-500">
+                            Set a target role in your profile to load tailored videos and articles.
+                          </p>
+                        ) : loadingResourceTaskId === activeTask.id ? (
+                          <p className="mt-2 text-xs text-slate-500">Searching top videos and articles…</p>
+                        ) : resourcesByTaskId[activeTask.id] ? (
+                          <div className="mt-2 space-y-2.5 text-xs">
+                            {resourcesByTaskId[activeTask.id].videos.slice(0, 3).map((v, i) => (
+                              <a
+                                key={`v-${i}`}
+                                href={v.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 hover:border-violet-300"
+                              >
+                                <span className="flex min-w-0 items-center gap-1.5">
+                                  <Video className="h-3.5 w-3.5 shrink-0 text-violet-700" />
+                                  <span className="truncate font-medium text-slate-800">{v.title}</span>
+                                </span>
+                                <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" />
+                              </a>
+                            ))}
+                            {resourcesByTaskId[activeTask.id].articles.slice(0, 3).map((a, i) => (
+                              <a
+                                key={`a-${i}`}
+                                href={a.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 hover:border-violet-300"
+                              >
+                                <span className="flex min-w-0 items-center gap-1.5">
+                                  <FileText className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                                  <span className="truncate font-medium text-slate-800">{a.title}</span>
+                                </span>
+                                <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" />
+                              </a>
+                            ))}
+                            {resourcesByTaskId[activeTask.id].videos.length === 0 &&
+                              resourcesByTaskId[activeTask.id].articles.length === 0 && (
+                                <p className="text-slate-500">No external resources returned for this step.</p>
+                              )}
+                          </div>
+                        ) : (
+                          <p className="mt-1.5 text-xs text-slate-500">
+                            Click any step or &ldquo;Load resources&rdquo; to fetch up to 3 videos and 3 articles.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500">Select a roadmap step to see details and resources.</p>
+                  )}
+                </aside>
+              </div>
+            </div>
+          )}
         </article>
       </div>
 
-      <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-200/60">
+      <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-200/60 print:hidden">
         <div className="flex flex-col gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-200 bg-white text-slate-800 shadow-2xs"><Bot className="h-5 w-5 stroke-[2.5] text-slate-800" /></span><div><h2 className="font-semibold text-slate-900">Career coach</h2><p className="mt-0.5 text-xs text-slate-500">Your private space for career and learning guidance</p></div></div>
           <div className="flex flex-wrap items-center gap-2">
             {conversation && (
               <button
                 type="button"
-                onClick={() => { setConversation(null); setCoachStatus(''); }}
+                onClick={() => { setConversation(null); setConfirmDeleteId(null); setCoachStatus(''); }}
                 className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
               >
                 New conversation
@@ -625,7 +1135,7 @@ export function CoachPage() {
                 <span>History</span>
                 <select
                   aria-label="Choose conversation"
-                  className="max-w-60 bg-transparent text-xs font-medium text-slate-900 outline-none cursor-pointer"
+                  className="max-w-44 truncate bg-transparent text-xs font-medium text-slate-900 outline-none cursor-pointer"
                   value={conversation?.id ?? ''}
                   onChange={(event) => event.target.value ? void openConversation(event.target.value) : setConversation(null)}
                 >
@@ -637,16 +1147,36 @@ export function CoachPage() {
               </label>
             )}
             {conversation && (
-              <button
-                type="button"
-                onClick={() => void deleteCurrentConversation(conversation.id)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs font-semibold text-rose-700 shadow-2xs transition hover:bg-rose-100 hover:border-rose-300 active:scale-95"
-                title="Delete this conversation"
-                aria-label="Delete this conversation"
-              >
-                <Trash2 className="h-3.5 w-3.5 stroke-[2.25]" />
-                <span>Delete</span>
-              </button>
+              confirmDeleteId === conversation.id ? (
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-xs">
+                  <span className="font-medium text-rose-800">Delete?</span>
+                  <button
+                    type="button"
+                    onClick={() => void deleteCurrentConversation(conversation.id)}
+                    className="rounded bg-rose-700 px-2 py-0.5 font-semibold text-white hover:bg-rose-800"
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(null)}
+                    className="rounded px-1.5 py-0.5 font-medium text-slate-700 hover:bg-slate-200"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteId(conversation.id)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs font-semibold text-rose-700 shadow-2xs transition hover:bg-rose-100 hover:border-rose-300 active:scale-95"
+                  title="Delete this conversation"
+                  aria-label="Delete this conversation"
+                >
+                  <Trash2 className="h-3.5 w-3.5 stroke-[2.25]" />
+                  <span>Delete</span>
+                </button>
+              )
             )}
           </div>
         </div>
