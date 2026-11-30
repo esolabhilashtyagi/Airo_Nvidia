@@ -15,22 +15,26 @@ function formatTime(seconds: number) {
   return `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
 }
 
+const STANDARD_ROUNDS = ['Technical', 'System Design', 'Coding / DSA', 'Behavioral', 'HR', 'Managerial'];
+
 export function TestingPage() {
   const [searchParams] = useSearchParams();
   const requestedAssessmentId = searchParams.get('assessmentId');
-  const { user } = useAuth();
+  const requestedTopic = searchParams.get('topic') ?? '';
+  const { user, profile } = useAuth();
   const userSessionKey = user?.id ? assessmentSessionKey(user.id) : null;
   const [industries, setIndustries] = useState<Industry[]>([]);
   const [history, setHistory] = useState<AssessmentAttempt[]>([]);
-  const [industryId, setIndustryId] = useState('');
+  const [industryId, setIndustryId] = useState(() => profile?.industry_id ?? '');
   const [roleId, setRoleId] = useState('');
   const [difficulty, setDifficulty] = useState('');
   const [subject, setSubject] = useState('');
-  const [topic, setTopic] = useState('');
+  const [topic, setTopic] = useState(() => requestedTopic);
   const [topicSuggestions, setTopicSuggestions] = useState<Awaited<ReturnType<typeof testingApi.suggestTopics>>['suggestions']>([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
-  const [round, setRound] = useState('');
-  const [number, setNumber] = useState('');
+  const [roundChoice, setRoundChoice] = useState('');
+  const [customRound, setCustomRound] = useState('');
+  const [number, setNumber] = useState('10');
   const [duration, setDuration] = useState(20);
   const [marks, setMarks] = useState('10');
   const [negativeMarks, setNegativeMarks] = useState('0');
@@ -76,6 +80,19 @@ export function TestingPage() {
       if (!mounted) return;
       setIndustries(items);
       setHistory(previous);
+      const effectiveIndustryId = industryId || profile?.industry_id || '';
+      if (effectiveIndustryId) {
+        const matchedInd = items.find((item) => item.id === effectiveIndustryId);
+        if (matchedInd) {
+          setIndustryId((prev) => prev || matchedInd.id);
+          if (profile?.target_role) {
+            const matchedRole = matchedInd.job_roles.find(
+              (r) => r.title.toLowerCase() === profile.target_role?.toLowerCase()
+            );
+            if (matchedRole) setRoleId((prev) => prev || matchedRole.id);
+          }
+        }
+      }
       const storedAssessment = requestedAssessmentId || (userSessionKey ? localStorage.getItem(userSessionKey) : null);
       if (requestedAssessmentId && userSessionKey) localStorage.setItem(userSessionKey, requestedAssessmentId);
       if (storedAssessment) await loadAttempt(storedAssessment);
@@ -152,6 +169,8 @@ export function TestingPage() {
     return () => window.clearInterval(timer);
   }, [active, result, submit]);
 
+  const effectiveRound = roundChoice === '__other__' ? customRound.trim() : roundChoice.trim();
+
   async function configure() {
     setError('');
     if (!isWholeNumberInRange(number, 1, 50)) {
@@ -174,7 +193,7 @@ export function TestingPage() {
         subject: subject || null,
         topic: topic || null,
         difficulty: difficulty || null,
-        interview_round: round || null,
+        interview_round: effectiveRound || null,
         num_questions: Number(number),
         duration_minutes: duration,
         marks_per_question: Number(marks),
@@ -230,6 +249,34 @@ export function TestingPage() {
   const currentQuestion = active?.questions[index];
   const currentAnswer = currentQuestion ? answers[currentQuestion.id] ?? { selected_options: [], text_response: '', is_marked_for_review: false } : null;
   const selectedIndustry = industries.find((item) => item.id === industryId);
+  const profileRounds = Array.from(
+    new Set([
+      ...(profile?.target_companies ?? []).flatMap((company) =>
+        Array.isArray((company as { interview_stages?: string[] }).interview_stages)
+          ? (company as { interview_stages?: string[] }).interview_stages ?? []
+          : []
+      ),
+      ...STANDARD_ROUNDS,
+    ])
+  ).filter(Boolean);
+
+  const missingFields: string[] = [];
+  if (!industryId) missingFields.push('Industry');
+  if (!roleId) missingFields.push('Job role');
+  if (!subject.trim()) missingFields.push('Subject');
+  if (!topic.trim()) missingFields.push('Topic');
+  if (!difficulty) missingFields.push('Difficulty');
+  if (!effectiveRound) missingFields.push('Interview round');
+  if (!isWholeNumberInRange(number, 1, 50)) missingFields.push('Questions (1–50)');
+  if (!isWholeNumberInRange(marks, 1, 100)) missingFields.push('Marks/Q (1–100)');
+  if (!isWholeNumberInRange(negativeMarks, 0, 100)) missingFields.push('Negative marks (0–100)');
+
+  const validQuestionCount = isWholeNumberInRange(number, 1, 50) ? Number(number) : 0;
+  const validMarks = isWholeNumberInRange(marks, 1, 100) ? Number(marks) : 0;
+  const validNegMarks = isWholeNumberInRange(negativeMarks, 0, 100) ? Number(negativeMarks) : 0;
+  const totalMarks = validQuestionCount * validMarks;
+  const minsPerQuestion = validQuestionCount > 0 ? duration / validQuestionCount : 0;
+  const tightPace = validQuestionCount > 0 && minsPerQuestion < 1;
 
   return (
     <section className="space-y-6">
@@ -256,8 +303,8 @@ export function TestingPage() {
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-4"><button onClick={() => setIndex((value) => Math.max(0, value - 1))} disabled={index === 0} className="inline-flex items-center gap-1 rounded-lg border px-4 py-2 text-sm disabled:opacity-40"><ChevronLeft className="h-4 w-4" />Previous</button><div className="flex flex-wrap gap-2"><button onClick={() => setIndex((value) => Math.min(active.questions.length - 1, value + 1))} disabled={index >= active.questions.length - 1} className="inline-flex items-center gap-1 rounded-lg border px-4 py-2 text-sm disabled:opacity-40">Next<ChevronRight className="h-4 w-4" /></button><button onClick={() => setConfirmSubmit(true)} className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white"><Send className="h-4 w-4" />Submit</button></div></div>
         <div className="mt-4 flex flex-wrap gap-2">{active.questions.map((question, questionIndex) => <button key={question.id} onClick={() => setIndex(questionIndex)} aria-label={`Go to question ${questionIndex + 1}`} className={`h-9 w-9 rounded-lg border text-xs font-semibold ${questionIndex === index ? 'border-violet-700 bg-violet-700 text-white' : answers[question.id]?.is_marked_for_review ? 'border-purple-400 bg-purple-50 text-purple-800' : 'bg-white text-slate-700'}`}>{questionIndex + 1}</button>)}</div>
         {confirmSubmit && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-500/20 p-4 backdrop-blur-[1px]"><div role="dialog" aria-modal="true" aria-labelledby="submit-title" className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"><h2 id="submit-title" className="text-lg font-semibold">Submit assessment?</h2><p className="mt-2 text-sm text-slate-600">You have answered {Object.values(answers).filter((answer) => answer.selected_options.length || answer.text_response.trim()).length} of {active.questions.length} questions. Saved responses will be evaluated and the attempt will close.</p><div className="mt-5 flex justify-end gap-2"><button onClick={() => setConfirmSubmit(false)} className="rounded-lg border px-4 py-2 text-sm">Continue test</button><button onClick={() => void submit()} disabled={saving} className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800">Submit now</button></div></div></div>}
-      </article> : assessmentId ? <article className="mx-auto max-w-4xl rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-xs"><p className="text-xs font-semibold uppercase text-violet-700">Instructions</p><h2 className="mt-2 text-xl font-bold">Your assessment is ready</h2>{aiGeneratedQuestionCount > 0 && <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">This assessment includes {aiGeneratedQuestionCount} AI-generated question(s) that have not yet been editorially reviewed. They are practice material, not approved Question Bank content.</p>}<ul className="mt-4 list-inside list-disc space-y-2 text-sm text-slate-700"><li>The backend timer controls the deadline; refresh recovery uses the saved attempt.</li><li>Your answers autosave as you work. Objective questions are marked deterministically.</li><li>Subjective or coding evaluations may be unavailable without their provider; unavailable answers are saved without fabricated scores.</li><li>Answer keys and explanations appear only after final submission.</li></ul><button onClick={() => void begin()} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-700 px-5 py-2.5 font-semibold text-white shadow-xs hover:bg-violet-800 transition-colors"><Play className="h-4 w-4" />Start timed assessment</button></article> : <div className="mx-auto max-w-4xl space-y-5">
-        <article className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-xs">
+      </article> : assessmentId ? <article className="mx-auto max-w-4xl rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-xs"><p className="text-xs font-semibold uppercase text-violet-700">Instructions</p><h2 className="mt-2 text-xl font-bold">Your assessment is ready</h2>{aiGeneratedQuestionCount > 0 && <p role="status" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">This assessment includes {aiGeneratedQuestionCount} AI-generated question(s) that have not yet been editorially reviewed. They are practice material, not approved Question Bank content.</p>}<ul className="mt-4 list-inside list-disc space-y-2 text-sm text-slate-700"><li>The backend timer controls the deadline; refresh recovery uses the saved attempt.</li><li>Your answers autosave as you work. Objective questions are marked deterministically.</li><li>Subjective or coding evaluations may be unavailable without their provider; unavailable answers are saved without fabricated scores.</li><li>Answer keys and explanations appear only after final submission.</li></ul><button onClick={() => void begin()} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-700 px-5 py-2.5 font-semibold text-white shadow-xs hover:bg-violet-800 transition-colors"><Play className="h-4 w-4" />Start timed assessment</button></article> : <div className="mx-auto max-w-7xl grid gap-6 lg:grid-cols-12 items-start">
+        <article className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-xs lg:col-span-7">
           <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">Configure your assessment</h2>
           <p className="mt-1 text-xs text-slate-500">
             Published Question Bank content is used first; if matching questions are insufficient, practice questions are generated.
@@ -345,16 +392,35 @@ export function TestingPage() {
                   <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 </div>
               </label>
-              <label className="text-xs font-semibold text-slate-700">
-                <RequiredLabel>Interview round</RequiredLabel>
-                <input
-                  required
-                  value={round}
-                  onChange={(event) => setRound(event.target.value)}
-                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-slate-900 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 transition-all placeholder:text-slate-400"
-                  placeholder="e.g. Technical"
-                />
-              </label>
+              <div className="text-xs font-semibold text-slate-700">
+                <label className="block">
+                  <RequiredLabel>Interview round</RequiredLabel>
+                  <div className="relative mt-1">
+                    <select
+                      required
+                      aria-label="Interview round"
+                      value={roundChoice}
+                      onChange={(event) => setRoundChoice(event.target.value)}
+                      className="block w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-900 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 cursor-pointer transition-all"
+                    >
+                      <option value="">Choose interview round</option>
+                      {profileRounds.map((r) => <option key={r} value={r}>{r}</option>)}
+                      <option value="__other__">Other…</option>
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  </div>
+                </label>
+                {roundChoice === '__other__' && (
+                  <input
+                    required
+                    aria-label="Custom interview round"
+                    value={customRound}
+                    onChange={(event) => setCustomRound(event.target.value)}
+                    className="mt-2 block w-full rounded-xl border border-slate-300 bg-white py-2 px-3.5 text-xs sm:text-sm text-slate-900 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 transition-all placeholder:text-slate-400"
+                    placeholder="Enter custom interview round"
+                  />
+                )}
+              </div>
             </div>
 
             {/* Compact 4-parameter numeric grid */}
@@ -415,16 +481,35 @@ export function TestingPage() {
               </label>
             </div>
 
-            <div className="pt-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs text-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span><strong>Total marks:</strong> {totalMarks}</span>
+                <span><strong>Pace:</strong> {validQuestionCount > 0 ? `${minsPerQuestion.toFixed(1)} min/Q` : '—'}</span>
+                <span><strong>Negative marks:</strong> {validNegMarks > 0 ? `-${validNegMarks} / wrong` : 'None'}</span>
+              </div>
+              {tightPace && (
+                <p role="status" className="mt-1.5 font-medium text-amber-700">
+                  Tight pace: under 1.0 min per question. Consider increasing duration or reducing questions.
+                </p>
+              )}
+            </div>
+
+            <div className="pt-1">
               <button
-                disabled={configuring || !industryId || !roleId || !subject.trim() || !topic.trim() || !difficulty || !round.trim() || !isWholeNumberInRange(number, 1, 50) || !isWholeNumberInRange(marks, 1, 100) || !isWholeNumberInRange(negativeMarks, 0, 100)}
+                disabled={configuring || missingFields.length > 0}
+                aria-describedby={missingFields.length > 0 ? 'configure-missing-fields' : undefined}
                 className="w-full rounded-xl bg-violet-700 py-2.5 px-4 font-semibold text-xs sm:text-sm text-white shadow-xs transition-colors hover:bg-violet-800 disabled:opacity-50 cursor-pointer"
               >
                 {configuring ? 'Preparing questions…' : 'Prepare assessment'}
               </button>
+              {missingFields.length > 0 && (
+                <p id="configure-missing-fields" className="mt-2 text-xs text-slate-500">
+                  Complete required fields: {missingFields.join(', ')}
+                </p>
+              )}
             </div>
           </form></article>
-        <article className="rounded-xl border bg-white p-5 shadow-sm"><div className="flex items-center gap-2"><History className="h-5 w-5 text-violet-700" /><h2 className="font-semibold">Assessment history</h2></div>{history.length ? <ul className="mt-4 space-y-2">{history.map((item) => <li key={item.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-3"><div><p className="text-sm font-medium">{item.assessment_title}</p><p className="text-xs text-slate-500">{item.status} · {item.evaluation_status ?? 'result pending'}</p></div>{item.completed_at && <button onClick={() => void openResult(item.id)} className="text-sm font-semibold text-violet-700">View report</button>}</li>)}</ul> : <p className="mt-4 text-sm text-slate-500">Completed attempts will appear here.</p>}</article>
+        <article className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-5 lg:sticky lg:top-6"><div className="flex items-center gap-2"><History className="h-5 w-5 text-violet-700" /><h2 className="font-semibold">Assessment history</h2></div>{history.length ? <ul className="mt-4 space-y-2">{history.map((item) => <li key={item.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-3"><div><p className="text-sm font-medium">{item.assessment_title}</p><p className="text-xs text-slate-500">{item.status} · {item.evaluation_status ?? 'result pending'}</p></div>{item.completed_at && <button onClick={() => void openResult(item.id)} className="text-sm font-semibold text-violet-700">View report</button>}</li>)}</ul> : <p className="mt-4 text-sm text-slate-500">Completed attempts will appear here.</p>}</article>
       </div>}
       {statusMessage && !active && !result && <p role="status" className="text-sm text-emerald-700">{statusMessage}</p>}
     </section>
