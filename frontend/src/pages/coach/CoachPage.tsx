@@ -22,23 +22,47 @@ import { useAuth } from '../../context/AuthContext';
 type SkillGap = Awaited<ReturnType<typeof coachApi.getSkillGap>>;
 type Conversation = Awaited<ReturnType<typeof coachApi.getConversation>>;
 
-function formatInline(text: string) {
+type MessageTone = 'onBrand' | 'onSurface';
+
+function formatInline(text: string, tone: MessageTone = 'onSurface') {
   const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
   return tokens.map((part, index) => {
     if (part.startsWith('**') && part.endsWith('**')) {
-      return <strong key={index} className="font-semibold text-slate-900">{part.slice(2, -2)}</strong>;
+      return (
+        <strong
+          key={index}
+          className={tone === 'onBrand' ? 'font-semibold text-white' : 'font-semibold text-slate-900'}
+        >
+          {part.slice(2, -2)}
+        </strong>
+      );
     }
     if (part.startsWith('`') && part.endsWith('`')) {
-      return <code key={index} className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-mono text-violet-800">{part.slice(1, -1)}</code>;
+      return (
+        <code
+          key={index}
+          className={
+            tone === 'onBrand'
+              ? 'rounded bg-white/15 px-1.5 py-0.5 text-xs font-mono text-white'
+              : 'rounded bg-slate-100 px-1.5 py-0.5 text-xs font-mono text-violet-800'
+          }
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
     }
     if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
-      return <em key={index} className="italic text-slate-600">{part.slice(1, -1)}</em>;
+      return (
+        <em key={index} className={tone === 'onBrand' ? 'italic text-violet-100' : 'italic text-slate-600'}>
+          {part.slice(1, -1)}
+        </em>
+      );
     }
     return part;
   });
 }
 
-function CoachMessageText({ text }: { text: string }) {
+function CoachMessageText({ text, tone = 'onSurface' }: { text: string; tone?: MessageTone }) {
   const normalized = text
     .replace(/\r/g, '')
     .replace(/\s+\*\s+(?=\*\*)/g, ' ')
@@ -279,9 +303,9 @@ function CoachMessageText({ text }: { text: string }) {
 
         if (block.type === 'ordered') {
           return (
-            <ol key={index} className="list-decimal space-y-1.5 pl-5 text-xs sm:text-sm">
+            <ol key={index} className={`list-decimal space-y-1.5 pl-5 text-xs sm:text-sm ${tone === 'onBrand' ? 'text-white' : 'text-slate-800'}`}>
               {block.lines.map((line, itemIndex) => (
-                <li key={itemIndex} className="pl-1 leading-relaxed">{formatInline(line)}</li>
+                <li key={itemIndex} className="pl-1 leading-relaxed">{formatInline(line, tone)}</li>
               ))}
             </ol>
           );
@@ -289,17 +313,17 @@ function CoachMessageText({ text }: { text: string }) {
 
         if (block.type === 'unordered') {
           return (
-            <ul key={index} className="list-disc space-y-1.5 pl-5 text-xs sm:text-sm">
+            <ul key={index} className={`list-disc space-y-1.5 pl-5 text-xs sm:text-sm ${tone === 'onBrand' ? 'text-white' : 'text-slate-800'}`}>
               {block.lines.map((line, itemIndex) => (
-                <li key={itemIndex} className="pl-1 leading-relaxed">{formatInline(line)}</li>
+                <li key={itemIndex} className="pl-1 leading-relaxed">{formatInline(line, tone)}</li>
               ))}
             </ul>
           );
         }
 
         return (
-          <p key={index} className="text-xs sm:text-sm leading-relaxed text-slate-700">
-            {formatInline(block.content)}
+          <p key={index} className={`text-xs sm:text-sm leading-relaxed ${tone === 'onBrand' ? 'text-white' : 'text-slate-800'}`}>
+            {formatInline(block.content, tone)}
           </p>
         );
       })}
@@ -627,7 +651,26 @@ export function CoachPage() {
           </div>
         </div>
         <div className="max-h-[34rem] min-h-64 space-y-5 overflow-y-auto bg-gradient-to-b from-slate-50/80 to-white p-4 sm:p-6" aria-live="polite">
-          {conversation?.messages.map((item) => <div key={item.id} className={`flex ${item.sender === 'user' ? 'justify-end' : 'justify-start'}`}><div className={`w-fit max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-7 shadow-sm sm:max-w-[82%] ${item.sender === 'user' ? 'rounded-br-md bg-violet-700 text-white' : 'rounded-bl-md border border-slate-200 bg-white text-slate-700'}`}><p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] opacity-65">{item.sender === 'user' ? 'You' : item.sender === 'assistant' ? 'Career coach' : 'System'}</p><CoachMessageText text={item.message_text} /></div></div>)}
+          {conversation?.messages.map((item) => (
+            <div key={item.id} className={`flex ${item.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+              <div
+                className={`w-fit max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-7 shadow-sm sm:max-w-[82%] ${
+                  item.sender === 'user'
+                    ? 'rounded-br-md bg-gradient-to-br from-violet-600 to-indigo-600 text-white'
+                    : 'rounded-bl-md border border-violet-100 bg-white text-slate-800'
+                }`}
+              >
+                <p
+                  className={`mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] ${
+                    item.sender === 'user' ? 'text-violet-100' : 'text-slate-500'
+                  }`}
+                >
+                  {item.sender === 'user' ? 'You' : item.sender === 'assistant' ? 'Career coach' : 'System'}
+                </p>
+                <CoachMessageText text={item.message_text} tone={item.sender === 'user' ? 'onBrand' : 'onSurface'} />
+              </div>
+            </div>
+          ))}
           {!conversation?.messages.length && <div className="mx-auto max-w-lg py-10 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-slate-800 shadow-xs"><Bot className="h-6 w-6 stroke-[2.5] text-slate-800" /></span><h3 className="mt-4 font-semibold text-slate-900">What would you like to work on?</h3><p className="mt-1 text-sm leading-6 text-slate-500">Ask about your target role, a skill you want to build, or how to prepare for an interview.</p></div>}
           {sending && (
             <div role="status" className="flex items-center gap-2 rounded-xl border border-violet-100 bg-violet-50/80 px-3.5 py-2.5 text-xs font-medium text-violet-800 shadow-2xs">
@@ -668,7 +711,7 @@ export function CoachPage() {
             <button
               type="submit"
               disabled={!message.trim() || sending}
-              className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-violet-700 px-4 text-xs sm:text-sm font-semibold text-white shadow-xs transition-all hover:bg-violet-800 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-violet-700 px-4 text-xs sm:text-sm font-semibold text-white shadow-xs transition-all hover:bg-violet-800 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600"
             >
               <span>{sending ? 'Sending…' : 'Send message'}</span>
               <Send className="h-3.5 w-3.5 stroke-[2.25]" />

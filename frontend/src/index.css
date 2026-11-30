@@ -2,6 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --aairo-brand-600: #7c3aed;
+  --aairo-brand-700: #6d28d9;
+  --aairo-brand-800: #5b21b6;
+  --aairo-surface: #ffffff;
+  --aairo-surface-muted: #f8fafc;
+  --aairo-border: #e2e8f0;
+  --aairo-text-primary: #0f172a;
+  --aairo-text-secondary: #475569;
+  --aairo-text-on-brand: #ffffff;
+  --aairo-text-on-brand-muted: #ede9fe;
+  --aairo-success: #047857;
+  --aairo-warning: #b45309;
+  --aairo-danger: #be123c;
+}
+
 @layer base {
   html, body {
     font-family: 'Century Gothic', CenturyGothic, AppleGothic, sans-serif;
