@@ -33,6 +33,7 @@ from app.integrations.ai.provider_factory import get_ai_provider
 from app.models.candidate import CandidateProfile
 from app.models.resume import Resume, ResumeAnalysis, ResumeATSReview, ResumeSuggestion, ResumeVersion, SuggestionStatus
 from app.models.system import ResumeRateLimit
+from app.services.resume_storage import LocalFilesystemResumeStore, ResumeFileStore
 from app.schemas.resume import (
     ResumeAnalysisResponse,
     ResumeATSReviewRequest,
@@ -579,19 +580,15 @@ class ResumeService:
             return all(cls._all_extracted_text_is_grounded(item, normalized_source) for item in value)
         return True
 
+    file_store: ResumeFileStore = LocalFilesystemResumeStore()
+
     @classmethod
     def _storage_root(cls) -> Path:
-        root = Path(settings.UPLOAD_DIR).expanduser().resolve()
-        root.mkdir(parents=True, exist_ok=True)
-        return root
+        return LocalFilesystemResumeStore.storage_root()
 
     @classmethod
     def _resolve_storage_path(cls, path_value: str) -> Path:
-        root = cls._storage_root()
-        path = Path(path_value).expanduser().resolve()
-        if not path.is_relative_to(root):
-            raise HTTPException(status_code=500, detail="Stored resume path is invalid.")
-        return path
+        return LocalFilesystemResumeStore.resolve_path(path_value)
 
     @classmethod
     async def upload_resume(cls, db: AsyncSession, candidate_profile: CandidateProfile, file: UploadFile) -> ResumeResponse:
@@ -613,10 +610,8 @@ class ResumeService:
         safe_name = Path(file.filename or f"resume{extension}").name
         safe_name = re.sub(r"[\x00-\x1f\x7f]", "", safe_name)[:255] or f"resume{extension}"
         stored_name = f"{uuid.uuid4()}{extension}"
-        storage_path = cls._storage_root() / stored_name
+        storage_ref = await cls.file_store.save(stored_name, content)
         try:
-            async with aiofiles.open(storage_path, "wb") as stored_file:
-                await stored_file.write(content)
             try:
                 raw_text = await run_in_threadpool(cls.extract_text, content, detected_mime)
                 if not raw_text.strip():
@@ -636,7 +631,7 @@ class ResumeService:
             resume = Resume(
                 candidate_profile_id=candidate_profile.id,
                 file_name=safe_name,
-                file_path=str(storage_path),
+                file_path=storage_ref,
                 file_size_bytes=len(content),
                 mime_type=detected_mime,
                 sha256_hash=sha256,
@@ -657,7 +652,7 @@ class ResumeService:
             return ResumeResponse.model_validate(resume)
         except Exception:
             await db.rollback()
-            storage_path.unlink(missing_ok=True)
+            await cls.file_store.delete(storage_ref)
             raise
 
     @classmethod
@@ -713,11 +708,7 @@ class ResumeService:
         resume = await cls._get_owned_resume(db, resume_id, profile_id)
         if not resume:
             raise HTTPException(status_code=404, detail="Resume not found.")
-        path = cls._resolve_storage_path(resume.file_path)
-        if not path.is_file():
-            raise HTTPException(status_code=410, detail="The original resume file is no longer available for extraction.")
-        async with aiofiles.open(path, "rb") as stored_file:
-            content = await stored_file.read()
+        content = await cls.file_store.read(resume.file_path)
         try:
             raw_text = await run_in_threadpool(cls.extract_text, content, resume.mime_type)
             if not raw_text.strip():
@@ -1076,10 +1067,11 @@ class ResumeService:
         resume = await cls._get_owned_resume(db, resume_id, profile_id)
         if not resume:
             raise HTTPException(status_code=404, detail="Resume not found.")
-        storage_path = cls._resolve_storage_path(resume.file_path)
+        storage_ref = resume.file_path
+        cls._resolve_storage_path(storage_ref)
         await db.delete(resume)
         await db.commit()
         try:
-            storage_path.unlink(missing_ok=True)
+            await cls.file_store.delete(storage_ref)
         except OSError as exc:
             logger.error("Could not remove stored resume file for id %s (%s)", resume_id, type(exc).__name__)
