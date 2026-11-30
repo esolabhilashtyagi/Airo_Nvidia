@@ -256,9 +256,10 @@ async def test_context_changes_regenerate_ai_plan_and_preserve_completed_history
     async with AsyncSessionLocal() as db:
         profile = await load_profile(db, roadmap_profile_id)
         roadmap = await coach_service.CoachService.generate_personalized_roadmap(db, profile)
-        marker = re.search(r"\[generation-context:v1:[0-9a-f]{64}\]", roadmap.description)
-        assert marker is not None
+        assert "generation-context" not in roadmap.description
         saved = await db.scalar(select(Roadmap).where(Roadmap.id == roadmap.id).options(selectinload(Roadmap.tasks)))
+        marker = re.search(r"\[generation-context:v1:[0-9a-f]{64}\]", saved.description)
+        assert marker is not None
         saved.tasks[0].is_completed = True
         await db.commit()
         reused = await coach_service.CoachService.generate_personalized_roadmap(db, profile)

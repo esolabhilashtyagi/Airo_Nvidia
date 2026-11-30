@@ -83,15 +83,22 @@ async def test_assessment_lifecycle(async_client: AsyncClient, candidate_headers
 
     # 4. Save Answer
     q1 = questions[0]
-    option_id = q1["options"][0]["id"] if q1.get("options") else "A"
+    if q1.get("question_type") in {"mcq_single", "mcq_multiple"} and q1.get("options"):
+        save_payload = {
+            "question_id": q1["id"],
+            "selected_options": [q1["options"][0]["id"]],
+            "is_marked_for_review": False,
+        }
+    else:
+        save_payload = {
+            "question_id": q1["id"],
+            "text_response": "Sample written response for lifecycle test.",
+            "is_marked_for_review": False,
+        }
     save_res = await async_client.post(
         f"/api/v1/testing/attempts/{attempt_id}/save-answer",
         headers=candidate_headers,
-        json={
-            "question_id": q1["id"],
-            "selected_options": [option_id],
-            "is_marked_for_review": False
-        }
+        json=save_payload,
     )
     assert save_res.status_code == 200, save_res.text
     assert save_res.json()["data"]["saved"] is True
