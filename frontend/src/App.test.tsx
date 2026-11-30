@@ -88,4 +88,13 @@ describe('application routes', () => {
     expect(screen.getByText('Preparation Suite')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Overview/ })).toBeTruthy();
   });
+
+  it('sets per-route document.title and renders polished 404 page for unknown routes', async () => {
+    window.history.replaceState({}, '', '/does-not-exist');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
+    expect(screen.queryByText(/planned for a later implementation phase/i)).toBeNull();
+    expect(document.title).toBe('Candidate Dashboard AAIRO');
+  });
 });

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { AuthLayout } from './layouts/AuthLayout';
@@ -26,13 +26,49 @@ const ModuleManagementPage = lazy(() => import('./pages/admin/ModuleManagementPa
 const QuestionTaxonomyPage = lazy(() => import('./pages/admin/QuestionTaxonomyPage').then((module) => ({ default: module.QuestionTaxonomyPage })));
 const SettingsPage = lazy(() => import('./pages/settings/SettingsPage').then((module) => ({ default: module.SettingsPage })));
 
+const ROUTE_TITLES: Array<[RegExp, string]> = [
+  [/^\/login$/, 'Sign In — AAIRO'],
+  [/^\/register$/, 'Create Account — AAIRO'],
+  [/^\/forgot-password$/, 'Forgot Password — AAIRO'],
+  [/^\/reset-password$/, 'Reset Password — AAIRO'],
+  [/^\/dashboard$/, 'Overview — AAIRO'],
+  [/^\/onboarding$/, 'Candidate Setup — AAIRO'],
+  [/^\/profile$/, 'Candidate Profile — AAIRO'],
+  [/^\/settings$/, 'Settings — AAIRO'],
+  [/^\/resume(?:\/.*)?$/, 'Resume Studio — AAIRO'],
+  [/^\/question-bank$/, 'Question Bank — AAIRO'],
+  [/^\/modules$/, 'Learning Modules — AAIRO'],
+  [/^\/coach$|^\/roadmap$/, 'Career Coach — AAIRO'],
+  [/^\/testing$/, 'Timed Assessments — AAIRO'],
+  [/^\/interviews$/, 'Mock Interviews — AAIRO'],
+  [/^\/reports$/, 'Reports — AAIRO'],
+  [/^\/admin(?:\/.*)?$/, 'Admin Console — AAIRO'],
+];
+
+function RouteTitleSync() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const match = ROUTE_TITLES.find(([pattern]) => pattern.test(pathname));
+    document.title = match ? match[1] : 'Candidate Dashboard AAIRO';
+  }, [pathname]);
+  return null;
+}
+
 function UnavailablePage() {
   const location = useLocation();
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-8">
-      <h1 className="text-xl font-semibold text-slate-900">This section is not available yet</h1>
-      <p className="mt-2 text-sm text-slate-600">{location.pathname} is planned for a later implementation phase.</p>
-      <Link className="mt-5 inline-flex text-sm font-semibold text-violet-700 hover:underline" to="/dashboard">Return to dashboard</Link>
+    <section className="mx-auto my-12 max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-widest text-violet-700">404</p>
+      <h1 className="mt-2 text-2xl font-bold text-slate-900">Page not found</h1>
+      <p className="mt-2 text-sm leading-6 text-slate-600">
+        We couldn&apos;t find a page at <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{location.pathname}</code>.
+      </p>
+      <Link
+        className="mt-6 inline-flex items-center justify-center rounded-xl bg-violet-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-800"
+        to="/dashboard"
+      >
+        Return to dashboard
+      </Link>
     </section>
   );
 }
@@ -40,6 +76,7 @@ function UnavailablePage() {
 export default function App() {
   return (
     <BrowserRouter>
+      <RouteTitleSync />
       <AuthProvider>
         <RouteErrorBoundary>
           <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><LoadingSpinner size="lg" message="Loading your workspace..." /></div>}>
