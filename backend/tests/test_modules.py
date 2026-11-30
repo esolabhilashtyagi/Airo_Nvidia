@@ -40,11 +40,15 @@ async def test_learning_module_resources_use_module_topic_and_require_access(asy
     module = modules[0]
     search = AsyncMock(return_value={"articles": [], "videos": [], "article_status": "available", "video_status": "unavailable_api_key_required"})
     monkeypatch.setattr(LearningResourceService, "search", search)
-    response = await async_client.get(f"/api/v1/modules/{module['id']}/resources?recent_years=2", headers=candidate_headers)
+    response = await async_client.get(
+        "/api/v1/coach/resources",
+        params={"topic": module["title"], "recent_years": 2},
+        headers=candidate_headers,
+    )
     assert response.status_code == 200
     assert search.await_args.args[0] == module["title"]
     assert search.await_args.kwargs["recent_years"] == 2
-    no_auth = await async_client.get(f"/api/v1/modules/{module['id']}/resources")
+    no_auth = await async_client.get("/api/v1/coach/resources", params={"topic": module["title"]})
     assert no_auth.status_code == 401
 
 
