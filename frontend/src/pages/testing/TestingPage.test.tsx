@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 describe('TestingPage configuration UX (U5B)', () => {
-  it('prefills industry and role, defaults Questions to 10, shows live summary, and supports Other interview round', async () => {
+  it('starts industry and role unselected, defaults Questions to 10, shows live summary, and supports Other interview round', async () => {
     render(
       <MemoryRouter initialEntries={['/testing?topic=RAG']}>
         <TestingPage />
@@ -51,10 +51,10 @@ describe('TestingPage configuration UX (U5B)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Configure your assessment' })).toBeTruthy();
 
-    await waitFor(() => {
-      const roleSelect = screen.getByLabelText(/Job role/i) as HTMLSelectElement;
-      expect(roleSelect.value).toBe('role-1');
-    });
+    const industrySelect = screen.getByLabelText(/Industry/i) as HTMLSelectElement;
+    const roleSelect = screen.getByLabelText(/Job role/i) as HTMLSelectElement;
+    expect(industrySelect.value).toBe('');
+    expect(roleSelect.value).toBe('');
 
     const questionsInput = screen.getByLabelText('Questions') as HTMLInputElement;
     expect(questionsInput.value).toBe('10');

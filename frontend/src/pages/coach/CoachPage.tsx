@@ -640,8 +640,8 @@ export function CoachPage() {
     [roadmapTasks],
   );
   const activeTask = useMemo(
-    () => roadmapTasks.find((t) => t.id === selectedTaskId) ?? roadmapTasks.find((t) => t.id === firstIncompleteId) ?? null,
-    [roadmapTasks, selectedTaskId, firstIncompleteId],
+    () => roadmapTasks.find((t) => t.id === selectedTaskId) ?? null,
+    [roadmapTasks, selectedTaskId],
   );
 
   const visibleTasks = useMemo(() => {

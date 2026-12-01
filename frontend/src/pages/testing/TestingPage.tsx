@@ -25,7 +25,7 @@ export function TestingPage() {
   const userSessionKey = user?.id ? assessmentSessionKey(user.id) : null;
   const [industries, setIndustries] = useState<Industry[]>([]);
   const [history, setHistory] = useState<AssessmentAttempt[]>([]);
-  const [industryId, setIndustryId] = useState(() => profile?.industry_id ?? '');
+  const [industryId, setIndustryId] = useState('');
   const [roleId, setRoleId] = useState('');
   const [difficulty, setDifficulty] = useState('');
   const [subject, setSubject] = useState('');
@@ -80,19 +80,6 @@ export function TestingPage() {
       if (!mounted) return;
       setIndustries(items);
       setHistory(previous);
-      const effectiveIndustryId = industryId || profile?.industry_id || '';
-      if (effectiveIndustryId) {
-        const matchedInd = items.find((item) => item.id === effectiveIndustryId);
-        if (matchedInd) {
-          setIndustryId((prev) => prev || matchedInd.id);
-          if (profile?.target_role) {
-            const matchedRole = matchedInd.job_roles.find(
-              (r) => r.title.toLowerCase() === profile.target_role?.toLowerCase()
-            );
-            if (matchedRole) setRoleId((prev) => prev || matchedRole.id);
-          }
-        }
-      }
       const storedAssessment = requestedAssessmentId || (userSessionKey ? localStorage.getItem(userSessionKey) : null);
       if (requestedAssessmentId && userSessionKey) localStorage.setItem(userSessionKey, requestedAssessmentId);
       if (storedAssessment) await loadAttempt(storedAssessment);

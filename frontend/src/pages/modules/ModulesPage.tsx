@@ -100,6 +100,7 @@ export function ModulesPage() {
     t.broad_topic.toLowerCase().includes(debouncedSearch.toLowerCase())
   );
   const showCatalogModules = Boolean(debouncedSearch || statusFilter || requestedModuleId);
+  const showSidebar = exploredTopics.length > 0 || showCatalogModules;
   const filteredModules = showCatalogModules ? modules.filter((m) => !dismissedModuleIds.includes(m.id)) : [];
   const hasMoreModules = showCatalogModules && modules.length >= limit;
 
@@ -280,8 +281,9 @@ export function ModulesPage() {
       {loading ? (
         <ModulesLoadingWorkspace />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[310px_minmax(0,1fr)] items-start">
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
+        <div className={showSidebar ? 'grid gap-5 lg:grid-cols-[310px_minmax(0,1fr)] items-start' : ''}>
+          {showSidebar && (
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
             <div className="space-y-2.5 mb-3">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -424,7 +426,8 @@ export function ModulesPage() {
                 </button>
               )}
             </nav>
-          </div>
+            </div>
+          )}
           {selectedTopic ? (
             <article className="rounded-xl border border-slate-200 bg-white p-5 sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-3">

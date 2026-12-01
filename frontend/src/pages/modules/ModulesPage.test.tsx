@@ -36,12 +36,10 @@ describe('ModulesPage behavior', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'Generate Your Custom Learning Module' })).toBeTruthy();
+    expect(screen.queryByLabelText('Search modules')).toBeNull();
     expect(screen.queryByText('First module')).toBeNull();
     expect(screen.queryByText('Second module')).toBeNull();
     expect(screen.queryByLabelText('Subtopic count')).toBeNull();
-
-    fireEvent.change(screen.getByLabelText('Search modules'), { target: { value: 'First' } });
-    expect(await screen.findByText('First module')).toBeTruthy();
   });
 
   it('selects the module when its query parameter changes in the current session', async () => {
