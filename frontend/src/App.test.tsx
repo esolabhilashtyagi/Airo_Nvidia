@@ -97,4 +97,37 @@ describe('application routes', () => {
     expect(screen.queryByText(/planned for a later implementation phase/i)).toBeNull();
     expect(document.title).toBe('Candidate Dashboard AAIRO');
   });
+
+  it('offers Continue without login (Instant Onboarding) on /login and provisions a guest session on /start', async () => {
+    window.history.replaceState({}, '', '/login');
+    render(<App />);
+    expect(await screen.findByRole('button', { name: /Continue without login \(Instant Onboarding\)/i })).toBeTruthy();
+    cleanup();
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/auth/guest')) {
+        return new Response(JSON.stringify({
+          data: { access_token: 'guest-access', refresh_token: 'guest-refresh', token_type: 'bearer', expires_in: 3600 },
+        }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.includes('/auth/me')) {
+        return new Response(JSON.stringify({
+          data: { id: 'guest-1', email: 'guest_123@guest.aairo.local', full_name: 'Candidate', role: 'candidate' },
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.includes('/candidates/profile')) {
+        return new Response(JSON.stringify({
+          data: { id: 'prof-1', user_id: 'guest-1', onboarding_completed: false, onboarding_step: 1, key_skills: [], education_history: [], experience_history: [], target_companies: [], interview_rounds_preferred: [] },
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+
+    window.history.replaceState({}, '', '/start');
+    render(<App />);
+    expect(await screen.findByText(/Preparing your AAIRO onboarding workspace/i)).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/auth/guest'))).toBe(true);
+    fetchMock.mockRestore();
+  });
 });

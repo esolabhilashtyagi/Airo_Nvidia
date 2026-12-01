@@ -214,6 +214,41 @@ class AuthService:
         )
 
     @classmethod
+    async def start_guest_session(
+        cls,
+        db: AsyncSession,
+        full_name: str = "Candidate",
+        client_ip: str = "unknown",
+    ) -> TokenResponse:
+        guest_key = f"guest:{client_ip}"
+        await AuthRateLimiter.ensure_allowed(db, "guest", guest_key, client_ip)
+        await AuthRateLimiter.record_attempt(db, "guest", guest_key, client_ip)
+
+        cleaned_name = (full_name or "Candidate").strip() or "Candidate"
+        guest_email = f"guest_{uuid.uuid4().hex[:16]}@guest.aairo.local"
+        new_user = User(
+            email=guest_email,
+            hashed_password=hash_password(secrets.token_urlsafe(32)),
+            full_name=cleaned_name[:120],
+            role=UserRole.CANDIDATE,
+            is_active=True,
+            is_verified=False,
+        )
+        db.add(new_user)
+        await db.flush()
+        db.add(
+            CandidateProfile(
+                user_id=new_user.id,
+                onboarding_completed=False,
+                onboarding_step=1,
+            )
+        )
+        await db.flush()
+        tokens = await cls._issue_tokens(db, new_user)
+        await db.commit()
+        return tokens
+
+    @classmethod
     async def login(
         cls,
         db: AsyncSession,
