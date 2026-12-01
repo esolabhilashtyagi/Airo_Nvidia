@@ -249,21 +249,21 @@ export const OnboardingWizard: React.FC = () => {
         ? parsed.education
             .map((e: any) => ({
               degree: String(e?.degree || e?.raw_entry || '').trim(),
-              field_of_study: String(e?.field_of_study || '').trim(),
-              institution: String(e?.institution || '').trim(),
+              field_of_study: String(e?.field_of_study || '').trim() || 'General',
+              institution: String(e?.institution || '').trim() || 'Not specified',
               start_year: typeof e?.start_year === 'number' ? e.start_year : undefined,
               end_year: typeof e?.end_year === 'number' ? e.end_year : typeof e?.graduation_year === 'number' ? e.graduation_year : undefined,
               is_current: Boolean(e?.is_current),
             }))
-            .filter((e) => e.degree || e.institution)
+            .filter((e) => e.degree)
         : [];
       if (parsedEdu.length > 0) setEducationList(parsedEdu);
 
       const parsedExp: Experience[] = Array.isArray(parsed.experience)
         ? parsed.experience
             .map((x: any) => ({
-              company_name: String(x?.company || x?.company_name || '').trim(),
-              job_title: String(x?.role || x?.job_title || x?.raw_entry || '').trim(),
+              company_name: String(x?.company || x?.company_name || '').trim() || 'Organization',
+              job_title: String(x?.role || x?.job_title || x?.raw_entry || '').trim() || 'Contributor',
               start_date: typeof x?.start_date === 'string' ? x.start_date : undefined,
               end_date: typeof x?.end_date === 'string' ? x.end_date : undefined,
               is_current: Boolean(x?.is_current),
@@ -271,10 +271,30 @@ export const OnboardingWizard: React.FC = () => {
             }))
             .filter((x) => x.job_title || x.company_name)
         : [];
+      const nextCandidateType = parsedExp.length > 0 ? 'working_professional' : 'student_fresher';
+      const nextSubCategory = parsedExp.length > 0 ? 'experienced_professional' : 'recent_graduate';
       if (parsedExp.length > 0) {
         setExperienceList(parsedExp);
         setCandidateType('working_professional');
+        setSubCategory('experienced_professional');
+      } else {
+        setCandidateType('student_fresher');
+        setSubCategory('recent_graduate');
       }
+
+      const inferredCurrentRole = parsedExp[0]?.job_title || currentRole.trim();
+      const inferredCurrentCompany = parsedExp[0]?.company_name || currentCompany.trim();
+      const inferredTargetRole = targetRole.trim() || inferredCurrentRole || (parsedSkills.length ? `${parsedSkills[0]} Engineer` : 'Software Engineer');
+      if (inferredCurrentRole) setCurrentRole(inferredCurrentRole);
+      if (inferredCurrentCompany) setCurrentCompany(inferredCurrentCompany);
+      if (inferredTargetRole) setTargetRole(inferredTargetRole);
+
+      const matchedIndustry =
+        industries.find((ind) => ind.id === selectedIndustryId) ||
+        industries.find((ind) => /information technology|software|tech/i.test(ind.name)) ||
+        industries[0];
+      const nextIndustryId = matchedIndustry?.id || selectedIndustryId || null;
+      if (nextIndustryId) setSelectedIndustryId(nextIndustryId);
 
       const parsedProjects: ProfileProject[] = Array.isArray(parsed.projects)
         ? parsed.projects
@@ -308,9 +328,47 @@ export const OnboardingWizard: React.FC = () => {
         : [];
       if (parsedCerts.length > 0) setCertifications(parsedCerts);
 
+      const nextPhone = typeof contact.phone === 'string' && contact.phone.trim() ? contact.phone.trim() : phone.trim();
+      const nextLocation = typeof contact.location === 'string' && contact.location.trim() ? contact.location.trim() : candidateLocation.trim();
+      const nextLinkedIn = typeof linkedIn === 'string' && linkedIn.trim() ? linkedIn.trim() : linkedinUrl.trim();
+      const nextGitHub = typeof gitHub === 'string' && gitHub.trim() ? gitHub.trim() : githubUrl.trim();
+      const nextSummary = typeof (parsed.professional_summary || parsed.summary) === 'string'
+        ? String(parsed.professional_summary || parsed.summary).trim()
+        : professionalSummary.trim();
+
+      await candidatesApi.saveOnboardingStep({
+        step: 7,
+        is_final_step: true,
+        candidate_type: nextCandidateType,
+        avatar_gender: avatarGender,
+        sub_category: nextSubCategory,
+        industry_id: nextIndustryId,
+        current_company: nextCandidateType === 'working_professional' ? inferredCurrentCompany : '',
+        current_role: nextCandidateType === 'working_professional' ? inferredCurrentRole : '',
+        target_role: inferredTargetRole,
+        total_experience_months: nextCandidateType === 'working_professional' ? totalExperienceMonths : 0,
+        education: parsedEdu.length > 0 ? parsedEdu : educationList,
+        experience: parsedExp.length > 0 ? parsedExp : experienceList,
+        key_skills: parsedSkills.length > 0 ? Array.from(new Set(parsedSkills)) : keySkillsInput.split(',').map((s) => s.trim()).filter(Boolean),
+        interview_rounds_preferred: selectedRounds,
+        target_companies: targetCompanies,
+        professional_summary: nextSummary,
+        phone: nextPhone,
+        location: nextLocation,
+        linkedin_url: nextLinkedIn,
+        github_url: nextGitHub,
+        projects: parsedProjects.length > 0 ? parsedProjects : projects,
+        certifications: parsedCerts.length > 0 ? parsedCerts : certifications,
+        interaction_preference: interactionPreference,
+      });
+      await refreshProfile();
       setResumeAutofillNote(
-        `Parsed "${file.name}" — prefilled ${parsedSkills.length} skills, ${parsedExp.length} experience, ${parsedEdu.length} education entries. Review or modify any step below.`
+        `Parsed "${file.name}" and saved your profile (${parsedSkills.length} skills, ${parsedExp.length} experience, ${parsedEdu.length} education).`
       );
+      setIsEditing(false);
+      if (location.pathname !== '/profile') {
+        navigate('/profile', { replace: true });
+      }
     } catch (err: any) {
       setError(err?.message || 'Could not parse resume. You can still fill your profile manually.');
     } finally {

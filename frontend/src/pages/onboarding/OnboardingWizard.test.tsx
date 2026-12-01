@@ -98,9 +98,10 @@ describe('OnboardingWizard', () => {
     expect(screen.queryByRole('button', { name: /Add “Google” as a new company/ })).toBeNull();
   });
 
-  it('parses uploaded resume in Step 1 to autofill profile fields and formats Subcategory select cleanly', async () => {
-    listIndustries.mockResolvedValue([]);
+  it('parses uploaded resume in Step 1, auto-saves complete profile, and formats Subcategory select cleanly', async () => {
+    listIndustries.mockResolvedValue([{ id: 'ind-1', name: 'Information Technology', job_roles: [], categories: [] }]);
     saveOnboardingStep.mockResolvedValue({});
+    refreshProfile.mockResolvedValue(undefined);
     uploadResume.mockResolvedValue({
       id: 'res-1',
       parsing_status: 'extracted',
@@ -124,13 +125,15 @@ describe('OnboardingWizard', () => {
     const file = new File(['%PDF-1.4'], 'resume.pdf', { type: 'application/pdf' });
     await user.upload(fileInput, file);
 
-    expect(await screen.findByText(/prefilled 2 skills, 1 experience, 1 education entries/i)).toBeTruthy();
-
-    await user.click(screen.getByRole('button', { name: /Save & Continue/ }));
     expect(saveOnboardingStep).toHaveBeenCalledWith(expect.objectContaining({
+      step: 7,
+      is_final_step: true,
+      industry_id: 'ind-1',
+      target_role: 'ML Engineer',
       key_skills: ['Python', 'FastAPI'],
       phone: '+91 9876543210',
       location: 'Bengaluru, India',
     }));
+    expect(refreshProfile).toHaveBeenCalled();
   });
 });
