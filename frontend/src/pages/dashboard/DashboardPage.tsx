@@ -5,7 +5,7 @@ import type { DashboardOverview } from '../../types';
 import { MetricCard } from '../../components/common/MetricCard';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import {
-  ArrowRight, FileText, Award, Video, HelpCircle, UserRound, Target
+  ArrowRight, FileText, Award, Video, HelpCircle, UserRound, Target, X
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -54,6 +54,7 @@ export const DashboardPage: React.FC = () => {
   const [analytics, setAnalytics] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showReadinessFlashcard, setShowReadinessFlashcard] = useState(false);
   const targetRole = profile?.target_role || overview?.target_role;
 
   useEffect(() => {
@@ -142,14 +143,18 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Quick Target Role Readiness Snapshot Widget */}
-          <div className="shrink-0 flex items-center gap-3.5 rounded-xl border border-violet-100/90 bg-white/80 p-3.5 shadow-2xs backdrop-blur-xs sm:p-4">
+          {/* Quick Target Role Readiness Snapshot Widget (Click for Flashcard) */}
+          <button
+            type="button"
+            onClick={() => setShowReadinessFlashcard(true)}
+            className="shrink-0 flex items-center gap-3.5 rounded-xl border border-violet-200/90 bg-white/90 p-3.5 text-left shadow-2xs backdrop-blur-xs transition hover:border-violet-400 hover:bg-white sm:p-4 cursor-pointer"
+          >
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-50 text-violet-700 border border-violet-100">
               <Target className="h-6 w-6" />
             </div>
             <div>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Target Role Readiness
+                Target Role Readiness · Click for flashcard
               </span>
               <div className="mt-0.5 flex items-baseline gap-2">
                 <span className="text-2xl font-bold tracking-tight text-slate-900">
@@ -176,13 +181,12 @@ export const DashboardPage: React.FC = () => {
                 const drag = components.sort((a, b) => ((a.score_percent ?? 0) - (b.score_percent ?? 0)) || (b.weight_percent - a.weight_percent))[0];
                 return (
                   <p className="mt-1 text-[11px] text-amber-800">
-                    Biggest drag: {drag.label} {drag.score_percent}% ({drag.weight_percent}% weight).{' '}
-                    <Link to="/testing" className="font-semibold underline">Update</Link>
+                    Biggest drag: {drag.label} {drag.score_percent}% ({drag.weight_percent}% weight).
                   </p>
                 );
               })()}
             </div>
-          </div>
+          </button>
         </div>
       </div>
 
@@ -190,21 +194,28 @@ export const DashboardPage: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {overview?.metrics?.map((metric, i) => {
           const isReadiness = metric.title.toLowerCase().includes('interview readiness');
+          const isLearning = metric.title.toLowerCase().includes('learning') || isReadiness;
           const title = isReadiness ? 'Learning Progress' : metric.title;
-          const value = isReadiness
-            ? (analytics?.module_completion_percentage != null
-              ? `${Math.round(analytics.module_completion_percentage)}%`
-              : 'Explore')
+          const testsDone = Number(overview?.metrics?.find((m) => m.title.toLowerCase().includes('test'))?.value ?? 0);
+          const interviewsDone = Number(overview?.metrics?.find((m) => m.title.toLowerCase().includes('interview'))?.value ?? 0);
+          const practiceTotal = Number(analytics?.total_practice_count ?? 0);
+          const modPct = Number(analytics?.module_completion_percentage ?? 0);
+          const quizPct = testsDone > 0 || practiceTotal > 0 ? Math.min(100, testsDone * 50 + practiceTotal * 10) : 0;
+          const mockPct = interviewsDone > 0 ? 100 : 0;
+          const cumulativeLearningPct = Math.round((modPct + quizPct + mockPct) / 3);
+
+          const value = isLearning
+            ? `${cumulativeLearningPct}%`
             : metric.value;
-          const changeText = isReadiness
-            ? 'Active learning modules'
+          const changeText = isLearning
+            ? `Modules ${Math.round(modPct)}% · Tests ${testsDone} · Mocks ${interviewsDone}`
             : metric.change_text;
           const iconName = isReadiness ? 'BookOpen' : metric.icon;
 
           const getInfoText = (cardTitle: string) => {
             const lower = cardTitle.toLowerCase();
-            if (lower.includes('learning')) return 'Average completion across visible published modules. Included in readiness: No (tracked separately).';
-            if (lower.includes('resume')) return 'Latest completed resume analysis score. Included in readiness: Yes (25% weight).';
+            if (lower.includes('learning')) return 'Cumulative progress across learning modules, practice quizzes/tests, and mock interviews. Included in readiness: No (tracked separately).';
+            if (lower.includes('resume')) return 'Cumulative average across all analyzed resumes. Included in readiness: Yes (25% weight).';
             if (lower.includes('test')) return 'Completed assessment performance. Included in readiness: Yes (30% weight).';
             if (lower.includes('interview')) return 'Completed mock interview evaluation score. Included in readiness: Yes (30% weight).';
             return undefined;
@@ -227,6 +238,8 @@ export const DashboardPage: React.FC = () => {
 
       <DeferredDashboardCharts
         weeklyActivity={analytics?.weekly_activity ?? []}
+        activity14d={analytics?.activity_14d ?? []}
+        monthlyActivity={analytics?.monthly_activity ?? []}
         scoreHistory={analytics?.score_history ?? []}
         totalPracticeCount={analytics?.total_practice_count ?? 0}
       />
@@ -300,6 +313,48 @@ export const DashboardPage: React.FC = () => {
           </Link>
         </div>
       </div>
+
+      {showReadinessFlashcard && (
+        <div role="dialog" aria-modal="true" aria-labelledby="readiness-flashcard-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700">Readiness Flashcard</p>
+                <h2 id="readiness-flashcard-title" className="mt-0.5 text-xl font-bold text-slate-900">
+                  Target Role Readiness: {overview?.interview_readiness_score ?? 0}%
+                </h2>
+                <p className="mt-1 text-xs text-slate-600">
+                  Computed from your My Profile baseline, cumulative Resume Score, Tests Completed, and Mock Interviews ({overview?.readiness_factors?.coverage_percent ?? 0}% evidence recorded).
+                </p>
+              </div>
+              <button type="button" onClick={() => setShowReadinessFlashcard(false)} aria-label="Close readiness flashcard" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-2.5">
+              {Object.entries(overview?.readiness_factors?.components ?? {}).map(([key, component]) => (
+                <div key={key} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-900">{component.label} ({component.weight_percent}% weight)</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${component.included ? 'bg-violet-100 text-violet-800' : 'bg-slate-200 text-slate-600'}`}>
+                      {component.included ? `${component.score_percent}%` : 'Not assessed yet'}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">{component.description}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
+              <Link to="/testing" onClick={() => setShowReadinessFlashcard(false)} className="inline-flex items-center gap-1.5 rounded-lg bg-violet-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-800">
+                Improve score in Testing <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <button type="button" onClick={() => setShowReadinessFlashcard(false)} className="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

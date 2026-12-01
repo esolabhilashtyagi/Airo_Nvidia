@@ -24,7 +24,7 @@ class DashboardService:
         candidate_profile: CandidateProfile,
         user: User
     ) -> DashboardOverviewResponse:
-        # 1. Fetch latest resume score with source file name and date
+        # 1. Fetch completed resume analyses (cumulative average + latest metadata)
         res_q = (
             select(ResumeAnalysis.overall_score, Resume.file_name, ResumeAnalysis.created_at)
             .join(Resume, ResumeAnalysis.resume_id == Resume.id)
@@ -36,11 +36,14 @@ class DashboardService:
             .order_by(ResumeAnalysis.created_at.desc())
         )
         res_res = await db.execute(res_q)
-        latest_resume_row = res_res.first()
-        latest_resume_score_value = latest_resume_row[0] if latest_resume_row else None
+        resume_rows = res_res.all()
+        scored_values = [float(row[0]) for row in resume_rows if row[0] is not None]
+        latest_resume_row = resume_rows[0] if resume_rows else None
+        latest_resume_score_value = round(sum(scored_values) / len(scored_values), 1) if scored_values else (latest_resume_row[0] if latest_resume_row else None)
         latest_resume_file = latest_resume_row[1] if latest_resume_row else None
         latest_resume_date = latest_resume_row[2] if latest_resume_row else None
         latest_resume_score = float(latest_resume_score_value) if latest_resume_score_value is not None else 0.0
+        scored_resume_count = len(scored_values)
 
         # 2. Fetch completed tests count and average score
         test_q = (
@@ -94,7 +97,10 @@ class DashboardService:
         resume_source_label = "Upload resume to score"
         if latest_resume_score_value is not None:
             date_part = latest_resume_date.strftime("%b %d, %Y") if latest_resume_date else "Completed"
-            resume_source_label = f"{latest_resume_file} · {date_part}" if latest_resume_file else "Completed resume analysis"
+            if scored_resume_count > 1:
+                resume_source_label = f"Avg of {scored_resume_count} resumes · Latest: {latest_resume_file or date_part}"
+            else:
+                resume_source_label = f"{latest_resume_file} · {date_part}" if latest_resume_file else "Completed resume analysis"
 
         # Cards
         metrics = [
@@ -191,6 +197,47 @@ class DashboardService:
                 if key in activity_by_date:
                     activity_by_date[key]["questions"] += 1
 
+        # 14-day and 6-month accurate activity buckets (practice logs + completed assessments)
+        activity_14d = [
+            {"day": (today - timedelta(days=offset)).strftime("%d %b"), "date": (today - timedelta(days=offset)).isoformat(), "questions": 0}
+            for offset in reversed(range(14))
+        ]
+        activity_14d_map = {item["date"]: item for item in activity_14d}
+
+        monthly_activity = []
+        month_map: dict[tuple[int, int], dict[str, Any]] = {}
+        for offset in reversed(range(6)):
+            m_year = today.year
+            m_month = today.month - offset
+            while m_month <= 0:
+                m_month += 12
+                m_year -= 1
+            m_date = datetime(m_year, m_month, 1, tzinfo=timezone.utc)
+            bucket = {"month": m_date.strftime("%b"), "year": m_year, "month_num": m_month, "questions": 0}
+            monthly_activity.append(bucket)
+            month_map[(m_year, m_month)] = bucket
+
+        six_months_start = datetime(monthly_activity[0]["year"], monthly_activity[0]["month_num"], 1, tzinfo=timezone.utc)
+        all_prac_dates = await db.execute(select(QuestionPracticeLog.created_at).where(
+            QuestionPracticeLog.candidate_profile_id == candidate_profile_id,
+            QuestionPracticeLog.created_at >= six_months_start,
+        ))
+        all_assess_dates = await db.execute(select(AssessmentAttempt.completed_at).where(
+            AssessmentAttempt.candidate_profile_id == candidate_profile_id,
+            AssessmentAttempt.completed_at.is_not(None),
+            AssessmentAttempt.completed_at >= six_months_start,
+        ))
+        for (ts,) in [*all_prac_dates.all(), *all_assess_dates.all()]:
+            if not ts:
+                continue
+            dt_utc = ts.replace(tzinfo=timezone.utc) if ts.tzinfo is None else ts.astimezone(timezone.utc)
+            d_key = dt_utc.date().isoformat()
+            if d_key in activity_14d_map:
+                activity_14d_map[d_key]["questions"] += 1
+            m_key = (dt_utc.year, dt_utc.month)
+            if m_key in month_map:
+                month_map[m_key]["questions"] += 1
+
         # 2. Score History
         score_events: list[tuple[datetime | None, ScoreHistoryItem]] = []
 
@@ -272,6 +319,8 @@ class DashboardService:
 
         return AnalyticsResponse(
             weekly_activity=weekly_activity,
+            activity_14d=activity_14d,
+            monthly_activity=monthly_activity,
             score_history=score_history,
             topic_performance=topic_performance,
             module_completion_percentage=round(float(avg_mod), 1),

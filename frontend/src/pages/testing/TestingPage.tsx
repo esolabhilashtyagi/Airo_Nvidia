@@ -266,10 +266,10 @@ export function TestingPage() {
   const tightPace = validQuestionCount > 0 && minsPerQuestion < 1;
 
   return (
-    <section className="space-y-6">
-      <header className="rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-indigo-50 p-6 text-slate-900 shadow-sm shadow-violet-950/5 sm:p-8">
+    <section className="mx-auto max-w-7xl space-y-6">
+      <header className="w-fit max-w-full rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-indigo-50 px-6 py-5 text-slate-900 shadow-sm shadow-violet-950/5 sm:px-8 sm:py-6">
         <h1 className="text-3xl font-bold text-slate-950">Practice under real time limits</h1>
-        <p className="mt-2 max-w-none text-sm leading-6 text-slate-600 sm:whitespace-nowrap xl:whitespace-normal">
+        <p className="mt-2 text-sm leading-6 text-slate-600">
           Configure a timed, scored assessment with answer review after submission. Mock interviews are conversational role-play with follow-up questions and coaching.
         </p>
       </header>

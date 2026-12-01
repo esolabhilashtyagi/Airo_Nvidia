@@ -37,6 +37,8 @@ class DashboardOverviewResponse(BaseModel):
 
 class AnalyticsResponse(BaseModel):
     weekly_activity: List[Dict[str, Any]] = []
+    activity_14d: List[Dict[str, Any]] = []
+    monthly_activity: List[Dict[str, Any]] = []
     score_history: List[ScoreHistoryItem] = []
     topic_performance: List[TopicPerformanceItem] = []
     module_completion_percentage: float = 0.0

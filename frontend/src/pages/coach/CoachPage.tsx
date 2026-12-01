@@ -391,11 +391,11 @@ export function CoachPage() {
   const [selectedTaskId, setSelectedTaskId] = useState<string>(() =>
     location.hash.startsWith('#task-') ? location.hash.slice(6) : ''
   );
-  const [roadmapFilter, setRoadmapFilter] = useState<RoadmapFilter>(() =>
-    readJsonStorage(prefsStorageKey, { filter: 'all' as RoadmapFilter, hideCompleted: false }).filter
+  const [roadmapFilter, setRoadmapFilter] = useState<RoadmapFilter | null>(() =>
+    readJsonStorage(prefsStorageKey, { filter: null as RoadmapFilter | null, hideCompleted: false }).filter
   );
   const [hideCompleted, setHideCompleted] = useState<boolean>(() =>
-    readJsonStorage(prefsStorageKey, { filter: 'all' as RoadmapFilter, hideCompleted: false }).hideCompleted
+    readJsonStorage(prefsStorageKey, { filter: null as RoadmapFilter | null, hideCompleted: false }).hideCompleted
   );
   const [paceTarget, setPaceTarget] = useState<{ targetDate: string; hoursPerWeek: number }>(() =>
     readJsonStorage(paceStorageKey, { targetDate: '', hoursPerWeek: 6 })
@@ -635,10 +635,6 @@ export function CoachPage() {
   const doneCount = useMemo(() => roadmapTasks.filter((t) => t.is_completed).length, [roadmapTasks]);
   const totalCount = roadmapTasks.length;
   const completionPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
-  const firstIncompleteId = useMemo(
-    () => roadmapTasks.find((t) => !t.is_completed)?.id ?? roadmapTasks[0]?.id ?? '',
-    [roadmapTasks],
-  );
   const activeTask = useMemo(
     () => roadmapTasks.find((t) => t.id === selectedTaskId) ?? null,
     [roadmapTasks, selectedTaskId],
@@ -718,9 +714,9 @@ export function CoachPage() {
 
   return (
     <section className="space-y-6">
-      <header className="rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-indigo-50 p-6 text-slate-900 shadow-sm shadow-violet-950/5 sm:p-8">
-        <h1 className="mt-2 text-3xl font-bold text-slate-950">Build a grounded plan for your next move</h1>
-        <p className="mt-2 max-w-none text-sm leading-6 text-slate-600 sm:whitespace-nowrap xl:whitespace-normal">Recommendations use your profile and published learning content. Self-reported skills are kept separate from assessed evidence.</p>
+      <header className="w-fit max-w-full rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-indigo-50 px-6 py-5 text-slate-900 shadow-sm shadow-violet-950/5 sm:px-8 sm:py-6">
+        <h1 className="mt-1 text-3xl font-bold text-slate-950">Build a grounded plan for your next move</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-600">Recommendations use your profile and published learning content. Self-reported skills are kept separate from assessed evidence.</p>
       </header>
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
@@ -743,9 +739,14 @@ export function CoachPage() {
             )}
           </div>
           {skillGap?.coach_summary && (
-            <p className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 text-sm leading-6 text-slate-700">
-              {skillGap.coach_summary.replace(/\s*\([A-Za-z]+Error\)/g, '')}
-            </p>
+            <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 text-sm leading-6 text-slate-700">
+              <p>{skillGap.coach_summary.replace(/\s*\([A-Za-z]+Error\)/g, '')}</p>
+              {skillGap.ai_status !== 'ai_generated' && (
+                <p className="mt-1.5 text-xs text-slate-500">
+                  Target role: <strong>{profile?.target_role || 'Not set'}</strong> · Complete a timed assessment or mock interview to convert self-reported skills into verified evidence.
+                </p>
+              )}
+            </div>
           )}
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             {!!skillGap?.self_reported_skills.length && (
@@ -874,7 +875,7 @@ export function CoachPage() {
                     <button
                       key={f}
                       type="button"
-                      onClick={() => setRoadmapFilter(f)}
+                      onClick={() => setRoadmapFilter((prev) => (prev === f ? null : f))}
                       className={`rounded-md px-2.5 py-1 font-medium capitalize transition ${
                         roadmapFilter === f ? 'bg-violet-700 text-white' : 'text-slate-600 hover:bg-slate-200/70'
                       }`}
@@ -960,7 +961,6 @@ export function CoachPage() {
                   ) : (
                     visibleTasks.map((task, idx) => {
                       const expanded = expandedTaskIds.includes(task.id);
-                      const isCurrent = !task.is_completed && task.id === firstIncompleteId;
                       const isSelected = activeTask?.id === task.id;
                       return (
                         <li
@@ -979,7 +979,7 @@ export function CoachPage() {
                                 className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                                   task.is_completed
                                     ? 'bg-emerald-600 text-white'
-                                    : isCurrent
+                                    : isSelected
                                     ? 'bg-violet-700 text-white ring-4 ring-violet-100'
                                     : 'border border-slate-300 bg-white text-slate-600'
                                 }`}
