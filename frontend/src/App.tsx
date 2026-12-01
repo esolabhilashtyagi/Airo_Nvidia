@@ -24,7 +24,6 @@ const AdminConsolePage = lazy(() => import('./pages/admin/AdminConsolePage').the
 const ReportsPage = lazy(() => import('./pages/reports/ReportsPage').then((module) => ({ default: module.ReportsPage })));
 const ModuleManagementPage = lazy(() => import('./pages/admin/ModuleManagementPage').then((module) => ({ default: module.ModuleManagementPage })));
 const QuestionTaxonomyPage = lazy(() => import('./pages/admin/QuestionTaxonomyPage').then((module) => ({ default: module.QuestionTaxonomyPage })));
-const SettingsPage = lazy(() => import('./pages/settings/SettingsPage').then((module) => ({ default: module.SettingsPage })));
 
 const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/login$/, 'Sign In — AAIRO'],
@@ -34,7 +33,6 @@ const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/dashboard$/, 'Overview — AAIRO'],
   [/^\/onboarding$/, 'Candidate Setup — AAIRO'],
   [/^\/profile$/, 'Candidate Profile — AAIRO'],
-  [/^\/settings$/, 'Settings — AAIRO'],
   [/^\/resume(?:\/.*)?$/, 'Resume Studio — AAIRO'],
   [/^\/question-bank$/, 'Question Bank — AAIRO'],
   [/^\/modules$/, 'Learning Modules — AAIRO'],
@@ -92,7 +90,6 @@ export default function App() {
                 <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/onboarding" element={<OnboardingWizard />} />
                 <Route path="/profile" element={<OnboardingWizard />} />
-                <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/resume" element={<ResumeLibraryPage />} />
                 <Route path="/resume/:resumeId" element={<ResumeDetailPage />} />
                 <Route path="/resume/:resumeId/analysis" element={<ResumeDetailPage />} />

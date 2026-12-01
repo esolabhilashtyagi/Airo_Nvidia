@@ -10,7 +10,6 @@ import {
   Video,
   BarChart3,
   User,
-  Settings,
   ShieldAlert,
   X,
 } from 'lucide-react';
@@ -31,7 +30,6 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onNavigate?: () => void }
     { name: 'Mock Interviews', to: '/interviews', icon: Video },
     { name: 'Performance Reports', to: '/reports', icon: BarChart3 },
     { name: 'My Profile', to: '/profile', icon: User },
-    { name: 'Settings', to: '/settings', icon: Settings },
   ];
 
   return (

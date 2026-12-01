@@ -74,9 +74,8 @@ describe('ProfileOverview', () => {
     expect(generateFromProfile).toHaveBeenCalledWith('standard', 'pdf');
   });
 
-  it('shows name and email in header, deduplicates company target role, and links empty sections to editor', async () => {
+  it('shows name and email in header, deduplicates company target role, and omits redundant Add in editor links', () => {
     const onEdit = vi.fn();
-    const user = userEvent.setup();
     render(
       <ProfileOverview
         profile={{
@@ -95,10 +94,7 @@ describe('ProfileOverview', () => {
     expect(screen.getByText('Google')).toBeTruthy();
     expect(screen.queryByText(/Google · Associate AI Engineer/)).toBeNull();
     expect(screen.getByText('Technical')).toBeTruthy();
-
-    const addButtons = screen.getAllByRole('button', { name: 'Add in editor' });
-    expect(addButtons.length).toBeGreaterThan(0);
-    await user.click(addButtons[0]);
-    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Add in editor' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Edit profile/i })).toBeTruthy();
   });
 });

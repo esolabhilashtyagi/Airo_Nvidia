@@ -181,7 +181,7 @@ export function ProfileOverview({ profile, onEdit }: { profile: CandidateProfile
 
     <div className="columns-1 gap-4 lg:columns-2">
       <DetailCard icon={UserRound} title="Contact & summary">
-        <div className="space-y-2 text-sm text-slate-700">{[profile.phone, profile.location, profile.linkedin_url, profile.github_url].filter(Boolean).map((value) => <p key={value}>{value}</p>)}{profile.professional_summary && <p className="border-t border-slate-100 pt-3 leading-6">{profile.professional_summary}</p>}{![profile.phone, profile.location, profile.linkedin_url, profile.github_url, profile.professional_summary].some(Boolean) && <div className="flex flex-wrap items-center justify-between gap-2 text-slate-600"><span>Add contact information and a short summary to your profile.</span><button type="button" onClick={onEdit} className="font-semibold text-violet-700 hover:underline">Add in editor</button></div>}</div>
+        <div className="space-y-2 text-sm text-slate-700">{[profile.phone, profile.location, profile.linkedin_url, profile.github_url].filter(Boolean).map((value) => <p key={value}>{value}</p>)}{profile.professional_summary && <p className="border-t border-slate-100 pt-3 leading-6">{profile.professional_summary}</p>}{![profile.phone, profile.location, profile.linkedin_url, profile.github_url, profile.professional_summary].some(Boolean) && <p className="text-slate-600">Add contact information and a short summary using Edit profile above.</p>}</div>
       </DetailCard>
       <DetailCard icon={BriefcaseBusiness} title={isGraduate ? 'Internships & experience' : 'Work experience'}>
         {profile.experience_history.length ? <div className="space-y-4">
@@ -190,16 +190,16 @@ export function ProfileOverview({ profile, onEdit }: { profile: CandidateProfile
               <p className="text-xs text-slate-500">{[item.start_date, item.end_date || (item.is_current ? 'Present' : '')].filter(Boolean).join(' – ')}</p></div>
             {item.description && <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">{item.description}</p>}
           </div>)}
-        </div> : <div className="flex flex-wrap items-center justify-between gap-2 text-sm leading-6 text-slate-600"><span>{isGraduate ? 'Add internships, volunteering, or relevant projects to your profile.' : 'No experience added yet.'}</span><button type="button" onClick={onEdit} className="font-semibold text-violet-700 hover:underline">Add in editor</button></div>}
+        </div> : <p className="text-sm leading-6 text-slate-600">{isGraduate ? 'Add internships, volunteering, or relevant projects using Edit profile above.' : 'No experience added yet.'}</p>}
         {!isGraduate && <p className="mt-4 border-t border-slate-100 pt-4 text-sm text-slate-600"><span className="font-medium text-slate-800">Current position:</span> {[profile.current_role, profile.current_company].filter(Boolean).join(' at ') || 'Not currently listed'}</p>}
       </DetailCard>
 
       <DetailCard icon={Building2} title="Projects">
-        {profile.projects?.length ? <div className="space-y-4">{profile.projects.map((project, index) => <div key={`${project.name}-${index}`} className={index ? 'border-t border-slate-100 pt-4' : ''}><p className="font-medium text-slate-900">{project.name}{project.role ? ` · ${project.role}` : ''}</p>{project.technologies?.length > 0 && <p className="mt-1 text-xs text-slate-500">{project.technologies.join(' · ')}</p>}{project.description && <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">{project.description}</p>}{project.url && <a href={project.url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-medium text-violet-800 underline">Project link</a>}</div>)}</div> : <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600"><span>Add coursework, personal, or professional projects to your profile.</span><button type="button" onClick={onEdit} className="font-semibold text-violet-700 hover:underline">Add in editor</button></div>}
+        {profile.projects?.length ? <div className="space-y-4">{profile.projects.map((project, index) => <div key={`${project.name}-${index}`} className={index ? 'border-t border-slate-100 pt-4' : ''}><p className="font-medium text-slate-900">{project.name}{project.role ? ` · ${project.role}` : ''}</p>{project.technologies?.length > 0 && <p className="mt-1 text-xs text-slate-500">{project.technologies.join(' · ')}</p>}{project.description && <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600">{project.description}</p>}{project.url && <a href={project.url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-medium text-violet-800 underline">Project link</a>}</div>)}</div> : <p className="text-sm text-slate-600">Add coursework, personal, or professional projects using Edit profile above.</p>}
       </DetailCard>
 
       <DetailCard icon={CheckCircle2} title="Certifications">
-        {profile.certifications?.length ? <ul className="space-y-3">{profile.certifications.map((item, index) => <li key={`${item.name}-${index}`} className={index ? 'border-t border-slate-100 pt-3' : ''}><p className="font-medium text-slate-900">{item.name}</p><p className="mt-1 text-sm text-slate-600">{[item.issuer, item.issue_date].filter(Boolean).join(' · ')}</p></li>)}</ul> : <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600"><span>Add relevant credentials to your profile.</span><button type="button" onClick={onEdit} className="font-semibold text-violet-700 hover:underline">Add in editor</button></div>}
+        {profile.certifications?.length ? <ul className="space-y-3">{profile.certifications.map((item, index) => <li key={`${item.name}-${index}`} className={index ? 'border-t border-slate-100 pt-3' : ''}><p className="font-medium text-slate-900">{item.name}</p><p className="mt-1 text-sm text-slate-600">{[item.issuer, item.issue_date].filter(Boolean).join(' · ')}</p></li>)}</ul> : <p className="text-sm text-slate-600">Add relevant credentials using Edit profile above.</p>}
       </DetailCard>
 
       <DetailCard icon={GraduationCap} title="Education">
@@ -210,11 +210,11 @@ export function ProfileOverview({ profile, onEdit }: { profile: CandidateProfile
             {(education.start_year || education.end_year) && <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-slate-500"><CalendarDays className="h-3.5 w-3.5" />{[education.start_year, education.end_year || (education.is_current ? 'Present' : '')].filter(Boolean).join(' – ')}</p>}
             {education.grade && <p className="mt-1 text-xs text-slate-500">Grade: {education.grade}</p>}
           </div>)}
-        </div> : <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600"><span>Add your degree or current program to strengthen your profile.</span><button type="button" onClick={onEdit} className="font-semibold text-violet-700 hover:underline">Add in editor</button></div>}
+        </div> : <p className="text-sm text-slate-600">Add your degree or current program using Edit profile above.</p>}
       </DetailCard>
 
       <DetailCard icon={Sparkles} title="Skills">
-        {profile.key_skills.length ? <div className="flex flex-wrap gap-2">{Array.from(new Set(profile.key_skills)).map((skill) => <span key={skill} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700">{skill}</span>)}</div> : <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600"><span>No skills added yet.</span><button type="button" onClick={onEdit} className="font-semibold text-violet-700 hover:underline">Add in editor</button></div>}
+        {profile.key_skills.length ? <div className="flex flex-wrap gap-2">{Array.from(new Set(profile.key_skills)).map((skill) => <span key={skill} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-700">{skill}</span>)}</div> : <p className="text-sm text-slate-600">No skills added yet.</p>}
         {profile.career_goals && <p className="mt-4 border-t border-slate-100 pt-4 text-sm leading-6 text-slate-600"><span className="font-medium text-slate-800">Career goal: </span>{profile.career_goals}</p>}
       </DetailCard>
 
@@ -223,7 +223,7 @@ export function ProfileOverview({ profile, onEdit }: { profile: CandidateProfile
         {profile.target_companies.length ? <div className="mt-2 flex flex-wrap gap-2">{profile.target_companies.map((item) => {
           const showCompanyRole = item.target_role && item.target_role.toLowerCase() !== (profile.target_role || '').toLowerCase();
           return <span key={item.id} className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1.5 text-sm text-violet-900"><Building2 className="h-3.5 w-3.5" />{item.company?.name || 'Company'}{showCompanyRole ? ` · ${item.target_role}` : ''}</span>;
-        })}</div> : <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600"><span>No target companies selected.</span><button type="button" onClick={onEdit} className="font-semibold text-violet-700 hover:underline">Add in editor</button></div>}
+        })}</div> : <p className="mt-1 text-sm text-slate-600">No target companies selected.</p>}
         <p className="mt-4 border-t border-slate-100 pt-4 text-sm text-slate-600"><span className="font-medium text-slate-800">Interview rounds: </span>{profile.interview_rounds_preferred.length ? Array.from(new Set(profile.interview_rounds_preferred)).join(', ') : 'Not selected'}</p>
       </DetailCard>
     </div>

@@ -23,7 +23,7 @@ export const DashboardLayout: React.FC = () => {
     return <Navigate to="/login" replace />;
   }
 
-  const profileSetupAllowed = ['/profile', '/onboarding', '/settings'].includes(location.pathname);
+  const profileSetupAllowed = ['/profile', '/onboarding'].includes(location.pathname);
   if (user?.role === 'candidate' && !profile?.onboarding_completed && !profileSetupAllowed) {
     return <Navigate to="/profile" replace state={{ profileIncomplete: true, from: location.pathname }} />;
   }

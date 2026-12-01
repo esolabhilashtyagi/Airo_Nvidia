@@ -94,7 +94,7 @@ describe('ResumeDetailPage PDF export & merge preview', () => {
     });
   });
 
-  it('shows low-confidence warning and opens merge preview dialog with conflicts', async () => {
+  it('opens unified Export Resume PDF dialog, shows low-confidence warning and conflicts, and omits .txt draft download', async () => {
     render(
       <MemoryRouter initialEntries={['/resume/resume-1/enhancement']}>
         <Routes>
@@ -103,9 +103,9 @@ describe('ResumeDetailPage PDF export & merge preview', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByRole('button', { name: /Download enhanced PDF/i })).toBeTruthy();
-    const refinedBtn = screen.getByRole('button', { name: /Download refined PDF/i });
-    fireEvent.click(refinedBtn);
+    const exportBtn = await screen.findByRole('button', { name: /Export Resume PDF/i });
+    expect(screen.queryByRole('button', { name: /Download enhanced draft \(\.txt\)/i })).toBeNull();
+    fireEvent.click(exportBtn);
 
     expect(await screen.findByRole('dialog')).toBeTruthy();
     expect(screen.getByText(/1 accepted enhancement\(s\) applied/i)).toBeTruthy();
