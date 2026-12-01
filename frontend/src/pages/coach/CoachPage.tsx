@@ -724,38 +724,63 @@ export function CoachPage() {
       </header>
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
-      <div className="grid gap-5 xl:grid-cols-12">
-        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-5">
+      <div className="space-y-6">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-3">
-              <Target className="h-5 w-5 text-violet-700" />
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
+                <Target className="h-5 w-5" />
+              </span>
               <div>
                 <h2 className="font-semibold text-slate-900">Skill analysis</h2>
-                <p className="text-xs text-slate-500">A profile-based view of your current strengths and next steps</p>
+                <p className="text-xs text-slate-500">Profile-grounded strengths, focus areas, and self-reported competencies</p>
               </div>
             </div>
             {skillGap && (
-              <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${skillGap.ai_status === 'ai_generated' ? 'bg-violet-50 text-violet-800' : 'bg-slate-100 text-slate-600'}`}>
-                {skillGap.ai_status === 'ai_generated' ? 'AI-assisted summary' : 'Rule-based summary'}
+              <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${skillGap.ai_status === 'ai_generated' ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-700'}`}>
+                {skillGap.ai_status === 'ai_generated' ? 'AI-assisted summary' : 'Profile-based summary'}
               </span>
             )}
           </div>
-          <p className="mt-4 text-sm leading-6 text-slate-700">{skillGap?.coach_summary}</p>
-          {!!skillGap?.self_reported_skills.length && <div className="mt-4"><h3 className="text-sm font-semibold">Your self-reported skills</h3><div className="mt-2 flex flex-wrap gap-2">{skillGap.self_reported_skills.map((skill) => <span key={skill} className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">{skill}</span>)}</div></div>}
-          {!!skillGap?.strong_skills.length && <div className="mt-4"><h3 className="text-sm font-semibold">Strengths to build on</h3><p className="mt-1 text-sm text-slate-700">{skillGap.strong_skills.join(', ')}</p></div>}
-          {!!skillGap?.weak_skills.length && <div className="mt-4"><h3 className="text-sm font-semibold">Areas to strengthen</h3><p className="mt-1 text-sm text-slate-700">{skillGap.weak_skills.join(', ')}</p></div>}
-          {!!skillGap?.missing_skills.length && <div className="mt-4"><h3 className="text-sm font-semibold">Potential role requirements</h3><p className="mt-1 text-sm text-slate-700">{skillGap.missing_skills.join(', ')}</p><p className="mt-1 text-xs text-slate-500">These are recommendations based on available role content, not proof that you lack a skill.</p></div>}
-          {!!skillGap?.learning_priorities.length && <div className="mt-4 space-y-2">{skillGap.learning_priorities.map((item) => <div key={`${item.priority}-${item.skill_or_topic}`} className="rounded-lg bg-violet-50 p-3 text-sm"><strong>{item.priority}. {item.skill_or_topic}</strong><p className="mt-1">{item.actionable_recommendation}</p></div>)}</div>}
-          {!!skillGap?.skill_evidence && Object.keys(skillGap.skill_evidence).length > 0 && <details className="mt-4 text-xs text-slate-500"><summary className="cursor-pointer">Evidence and provenance</summary><ul className="mt-2 space-y-1">{Object.entries(skillGap.skill_evidence).map(([skill, evidence]) => <li key={skill}>{skill}: {evidence}</li>)}</ul></details>}
+          {skillGap?.coach_summary && (
+            <p className="mt-4 rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 text-sm leading-6 text-slate-700">
+              {skillGap.coach_summary.replace(/\s*\([A-Za-z]+Error\)/g, '')}
+            </p>
+          )}
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {!!skillGap?.self_reported_skills.length && (
+              <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Your self-reported skills ({skillGap.self_reported_skills.length})</h3>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {skillGap.self_reported_skills.map((skill) => (
+                    <span key={skill} className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700">
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            {(!!skillGap?.strong_skills.length || !!skillGap?.weak_skills.length || !!skillGap?.missing_skills.length || !!skillGap?.learning_priorities.length) && (
+              <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/50 p-4">
+                {!!skillGap?.strong_skills.length && <div><h3 className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Strengths to build on</h3><p className="mt-1 text-sm text-slate-800">{skillGap.strong_skills.join(', ')}</p></div>}
+                {!!skillGap?.weak_skills.length && <div><h3 className="text-xs font-semibold uppercase tracking-wide text-amber-700">Areas to strengthen</h3><p className="mt-1 text-sm text-slate-800">{skillGap.weak_skills.join(', ')}</p></div>}
+                {!!skillGap?.missing_skills.length && <div><h3 className="text-xs font-semibold uppercase tracking-wide text-violet-700">Potential role requirements</h3><p className="mt-1 text-sm text-slate-800">{skillGap.missing_skills.join(', ')}</p></div>}
+                {!!skillGap?.learning_priorities.length && <div className="space-y-2 pt-1">{skillGap.learning_priorities.map((item) => <div key={`${item.priority}-${item.skill_or_topic}`} className="rounded-lg bg-violet-50 p-3 text-xs text-slate-800"><strong>{item.priority}. {item.skill_or_topic}</strong><p className="mt-0.5 text-slate-600">{item.actionable_recommendation}</p></div>)}</div>}
+              </div>
+            )}
+          </div>
+          {!!skillGap?.skill_evidence && Object.keys(skillGap.skill_evidence).length > 0 && <details className="mt-3 text-xs text-slate-500"><summary className="cursor-pointer font-medium hover:text-slate-700">Evidence and provenance</summary><ul className="mt-2 space-y-1 pl-2">{Object.entries(skillGap.skill_evidence).map(([skill, evidence]) => <li key={skill}>{skill}: {evidence}</li>)}</ul></details>}
         </article>
 
-        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-7">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <BookOpen className="h-5 w-5 text-violet-700" />
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
+                <BookOpen className="h-5 w-5" />
+              </span>
               <div>
                 <h2 className="font-semibold text-slate-900">Learning roadmap</h2>
-                <p className="text-xs text-slate-500">Published modules matched to your industry, target role, and self-reported skills</p>
+                <p className="text-xs text-slate-500">AI-suggested milestones &amp; matched published modules for your target role</p>
               </div>
             </div>
             {roadmap && (
@@ -1032,7 +1057,7 @@ export function CoachPage() {
                   )}
                 </ol>
 
-                <aside className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 lg:col-span-5 lg:sticky lg:top-4 lg:self-start print:hidden">
+                <aside className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 lg:col-span-5 lg:self-start print:hidden">
                   {activeTask ? (
                     <div className="space-y-3">
                       <div>
@@ -1186,18 +1211,18 @@ export function CoachPage() {
               <div
                 className={`w-fit max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-7 shadow-sm sm:max-w-[82%] ${
                   item.sender === 'user'
-                    ? 'rounded-br-md bg-gradient-to-br from-violet-600 to-indigo-600 text-white'
-                    : 'rounded-bl-md border border-violet-100 bg-white text-slate-800'
+                    ? 'rounded-br-md border border-violet-200 bg-violet-50 text-slate-900'
+                    : 'rounded-bl-md border border-slate-200 bg-white text-slate-900'
                 }`}
               >
                 <p
                   className={`mb-1.5 text-[10px] font-bold uppercase tracking-[0.12em] ${
-                    item.sender === 'user' ? 'text-violet-100' : 'text-slate-500'
+                    item.sender === 'user' ? 'text-violet-800' : 'text-slate-500'
                   }`}
                 >
                   {item.sender === 'user' ? 'You' : item.sender === 'assistant' ? 'Career coach' : 'System'}
                 </p>
-                <CoachMessageText text={item.message_text} tone={item.sender === 'user' ? 'onBrand' : 'onSurface'} />
+                <CoachMessageText text={item.message_text} tone="onSurface" />
               </div>
             </div>
           ))}
