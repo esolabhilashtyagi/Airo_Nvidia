@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Clock3, ExternalLink, FileText, GraduationCap, PlayCircle, RefreshCw, Search, Sparkles, Trash2 } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Clock3, ExternalLink, FileText, GraduationCap, PlayCircle, RefreshCw, Search, Sparkles, Trash2 } from 'lucide-react';
 import { candidatesApi } from '../../api/candidates';
 import { modulesApi } from '../../api/services';
 import { useAuth } from '../../context/AuthContext';
@@ -280,9 +280,9 @@ export function ModulesPage() {
       {loading ? (
         <ModulesLoadingWorkspace />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-          <div>
-            <div className="space-y-2 mb-3">
+        <div className="grid gap-5 lg:grid-cols-[310px_minmax(0,1fr)] items-start">
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
+            <div className="space-y-2.5 mb-3">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <input
@@ -306,22 +306,25 @@ export function ModulesPage() {
                   }}
                   placeholder="Search modules..."
                   aria-label="Search modules"
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 shadow-2xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 transition focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-violet-500"
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <select
-                  aria-label="Filter module status"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
-                >
-                  <option value="">All statuses</option>
-                  <option value="not_started">Not started</option>
-                  <option value="in_progress">In progress</option>
-                  <option value="completed">Completed</option>
-                </select>
-                <span className="text-[11px] text-slate-500">{filteredModules.length + filteredExploredTopics.length} shown</span>
+                <div className="relative inline-block">
+                  <select
+                    aria-label="Filter module status"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="appearance-none rounded-lg border border-slate-200 bg-slate-50/70 py-1.5 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none transition hover:border-slate-300 focus:border-violet-500 focus:bg-white focus:ring-1 focus:ring-violet-500 cursor-pointer"
+                  >
+                    <option value="">All statuses</option>
+                    <option value="not_started">Not started</option>
+                    <option value="in_progress">In progress</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                </div>
+                <span className="text-[11px] font-medium text-slate-500">{filteredModules.length + filteredExploredTopics.length} shown</span>
               </div>
               {debouncedSearch.length >= 2 && (
                 <button
@@ -334,12 +337,7 @@ export function ModulesPage() {
                 </button>
               )}
             </div>
-            <nav aria-label="Available learning modules" className="space-y-2 max-h-[640px] overflow-y-auto pr-1">
-              {filteredExploredTopics.length === 0 && filteredModules.length === 0 && (
-                <p className="rounded-xl border border-dashed border-slate-200 bg-white/70 p-4 text-center text-xs text-slate-500">
-                  No modules shown yet. Generate a topic above or search to browse.
-                </p>
-              )}
+            <nav aria-label="Available learning modules" className="space-y-2 max-h-[600px] overflow-y-auto pr-0.5">
               {filteredExploredTopics.map((topic) => {
                 const isSelected = selectedTopic?.broad_topic === topic.broad_topic;
                 const isNew = newlyGeneratedId === `topic:${topic.broad_topic}`;
@@ -410,8 +408,10 @@ export function ModulesPage() {
                 );
               })}
               {filteredExploredTopics.length === 0 && filteredModules.length === 0 && (
-                <div className="rounded-xl border border-dashed p-4 text-center text-xs text-slate-500">
-                  {debouncedSearch ? `No modules match "${debouncedSearch}".` : 'No published modules available yet.'}
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center text-xs leading-5 text-slate-500">
+                  {debouncedSearch || statusFilter
+                    ? 'No modules match your current search or filter.'
+                    : 'Search above or explore a topic to see modules here.'}
                 </div>
               )}
               {hasMoreModules && (
@@ -629,7 +629,7 @@ export function ModulesPage() {
               })}</div>
             </article>
           ) : (
-            <div className="rounded-2xl border border-dashed border-violet-200 bg-gradient-to-b from-violet-50/40 via-white to-white p-10 sm:p-14 text-center shadow-xs">
+            <div className="rounded-2xl border border-slate-200/90 bg-gradient-to-b from-violet-50/30 via-white to-white p-10 sm:p-14 text-center shadow-xs">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-700 shadow-sm">
                 <Sparkles className="h-7 w-7" />
               </div>
