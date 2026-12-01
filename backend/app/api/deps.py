@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
-from typing import AsyncGenerator, Callable, List, Optional
-from fastapi import Depends, HTTPException, Request, Security, status
+from typing import Callable, List, Optional
+from fastapi import Depends, HTTPException, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession

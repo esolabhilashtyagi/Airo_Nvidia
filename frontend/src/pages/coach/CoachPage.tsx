@@ -405,6 +405,7 @@ export function CoachPage() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [resourcesByTaskId, setResourcesByTaskId] = useState<Record<string, TaskResources>>({});
   const [loadingResourceTaskId, setLoadingResourceTaskId] = useState<string | null>(null);
+  const [nowMs] = useState(() => Date.now());
   const undoTimerRef = useRef<number | null>(null);
   const isFetchingRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -702,11 +703,11 @@ export function CoachPage() {
       const estWeeks = Math.max(1, Math.ceil((remaining * 2) / Math.max(1, paceTarget.hoursPerWeek)));
       return `${remaining} steps left · ~${estWeeks} wk at ${paceTarget.hoursPerWeek} hrs/wk`;
     }
-    const msLeft = new Date(paceTarget.targetDate).getTime() - Date.now();
+    const msLeft = new Date(paceTarget.targetDate).getTime() - nowMs;
     const weeksLeft = Math.max(1, Math.ceil(msLeft / (7 * 24 * 60 * 60 * 1000)));
     const perWeek = Math.max(1, Math.ceil(remaining / weeksLeft));
     return `${remaining} steps left · ~${perWeek} step${perWeek > 1 ? 's' : ''}/wk by ${paceTarget.targetDate}`;
-  }, [totalCount, doneCount, paceTarget]);
+  }, [totalCount, doneCount, paceTarget, nowMs]);
 
   if (loading) {
     return <CoachLoadingWorkspace onSelectPrompt={(prompt) => setMessage(prompt)} />;

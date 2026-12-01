@@ -12,7 +12,6 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.core.security import create_access_token, create_refresh_token, decode_token, hash_password, verify_password
-from app.core.config import settings
 from app.models.candidate import CandidateProfile
 from app.models.system import PasswordResetToken, RefreshTokenSession
 from app.models.user import User, UserRole
