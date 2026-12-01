@@ -27,6 +27,7 @@ class CandidateService:
                 selectinload(CandidateProfile.experience_history),
                 selectinload(CandidateProfile.target_companies).selectinload(CandidateTargetCompany.company)
             )
+            .execution_options(populate_existing=True)
         )
         result = await db.execute(query)
         profile = result.scalar_one_or_none()

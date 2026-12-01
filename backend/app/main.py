@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 from sqlalchemy import text
 from alembic.config import Config
 from alembic.script import ScriptDirectory
@@ -134,7 +135,11 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
     if isinstance(exc, HTTPException):
         return await http_exception_handler(request, exc)
     request_id = getattr(request.state, "request_id", request.headers.get("X-Request-ID", "unknown"))
-    logger.error("Unhandled system exception (request_id=%s, type=%s)", request_id, type(exc).__name__)
+    if isinstance(exc, ValidationError):
+        summary = [(err.get("loc"), err.get("type"), err.get("msg")) for err in exc.errors()[:5]]
+        logger.error("Unhandled ValidationError (request_id=%s, details=%s)", request_id, summary)
+    else:
+        logger.error("Unhandled system exception (request_id=%s, type=%s)", request_id, type(exc).__name__)
     db_error_code = database_error_response_code(exc)
     if db_error_code == "DATABASE_SCHEMA_MISMATCH":
         logger.error("Database schema mismatch (request_id=%s)", request_id)
