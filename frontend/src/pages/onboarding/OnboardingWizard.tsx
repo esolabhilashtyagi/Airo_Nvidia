@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { candidatesApi, companiesApi, industriesApi } from '../../api/candidates';
+import { resumesApi } from '../../api/resumes';
 import { useAuth } from '../../context/AuthContext';
 import type { Industry } from '../../types';
 import type { Education, Experience, ProfileCertification, ProfileProject } from '../../types';
 import { ProfileOverview } from './ProfileOverview';
 import {
-  Briefcase, GraduationCap, Building2, CheckCircle2,
+  Briefcase, GraduationCap, Building2, CheckCircle2, ChevronDown, Sparkles, Upload,
   ArrowRight, ArrowLeft, Plus, Trash2, Volume2, MessageSquare
 } from 'lucide-react';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
@@ -23,6 +24,8 @@ export const OnboardingWizard: React.FC = () => {
   const [industryLoadAttempt, setIndustryLoadAttempt] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [uploadingResume, setUploadingResume] = useState(false);
+  const [resumeAutofillNote, setResumeAutofillNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Form State
@@ -211,6 +214,110 @@ export const OnboardingWizard: React.FC = () => {
     setCompanyRoleInput('');
   };
 
+  const handleResumeAutofill = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingResume(true);
+    setError(null);
+    setResumeAutofillNote(null);
+    try {
+      let resume = await resumesApi.uploadResume(file);
+      if (resume.parsing_status !== 'extracted') {
+        resume = await resumesApi.extractResume(resume.id);
+      }
+      const parsed = (resume.parsed_data || {}) as Record<string, any>;
+      const contact = (parsed.contact_info || {}) as Record<string, any>;
+      const links = Array.isArray(contact.links) ? (contact.links as string[]) : [];
+
+      if (typeof contact.phone === 'string' && contact.phone.trim()) setPhone(contact.phone.trim());
+      if (typeof contact.location === 'string' && contact.location.trim()) setCandidateLocation(contact.location.trim());
+      const linkedIn = contact.linkedin || links.find((l) => /linkedin\.com/i.test(l));
+      const gitHub = contact.github || links.find((l) => /github\.com/i.test(l));
+      if (typeof linkedIn === 'string' && linkedIn.trim()) setLinkedinUrl(linkedIn.trim());
+      if (typeof gitHub === 'string' && gitHub.trim()) setGithubUrl(gitHub.trim());
+      if (typeof (parsed.professional_summary || parsed.summary) === 'string') {
+        setProfessionalSummary(String(parsed.professional_summary || parsed.summary).trim());
+      }
+
+      const parsedSkills = Array.isArray(parsed.skills)
+        ? parsed.skills.map((s) => String(s).trim()).filter(Boolean)
+        : [];
+      if (parsedSkills.length > 0) {
+        setKeySkillsInput(Array.from(new Set(parsedSkills)).join(', '));
+      }
+
+      const parsedEdu: Education[] = Array.isArray(parsed.education)
+        ? parsed.education
+            .map((e: any) => ({
+              degree: String(e?.degree || e?.raw_entry || '').trim(),
+              field_of_study: String(e?.field_of_study || '').trim(),
+              institution: String(e?.institution || '').trim(),
+              start_year: typeof e?.start_year === 'number' ? e.start_year : undefined,
+              end_year: typeof e?.end_year === 'number' ? e.end_year : typeof e?.graduation_year === 'number' ? e.graduation_year : undefined,
+              is_current: Boolean(e?.is_current),
+            }))
+            .filter((e) => e.degree || e.institution)
+        : [];
+      if (parsedEdu.length > 0) setEducationList(parsedEdu);
+
+      const parsedExp: Experience[] = Array.isArray(parsed.experience)
+        ? parsed.experience
+            .map((x: any) => ({
+              company_name: String(x?.company || x?.company_name || '').trim(),
+              job_title: String(x?.role || x?.job_title || x?.raw_entry || '').trim(),
+              start_date: typeof x?.start_date === 'string' ? x.start_date : undefined,
+              end_date: typeof x?.end_date === 'string' ? x.end_date : undefined,
+              is_current: Boolean(x?.is_current),
+              description: Array.isArray(x?.bullets) ? x.bullets.join('\n') : typeof x?.description === 'string' ? x.description : undefined,
+            }))
+            .filter((x) => x.job_title || x.company_name)
+        : [];
+      if (parsedExp.length > 0) {
+        setExperienceList(parsedExp);
+        setCandidateType('working_professional');
+      }
+
+      const parsedProjects: ProfileProject[] = Array.isArray(parsed.projects)
+        ? parsed.projects
+            .map((p: any) =>
+              typeof p === 'string'
+                ? { name: p, technologies: [], description: '' }
+                : {
+                    name: String(p?.name || p?.title || '').trim(),
+                    role: typeof p?.role === 'string' ? p.role : undefined,
+                    technologies: Array.isArray(p?.technologies) ? p.technologies.map(String) : [],
+                    description: typeof p?.description === 'string' ? p.description : '',
+                    url: typeof p?.url === 'string' ? p.url : undefined,
+                  }
+            )
+            .filter((p) => p.name)
+        : [];
+      if (parsedProjects.length > 0) setProjects(parsedProjects);
+
+      const parsedCerts: ProfileCertification[] = Array.isArray(parsed.certifications)
+        ? parsed.certifications
+            .map((c: any) =>
+              typeof c === 'string'
+                ? { name: c }
+                : {
+                    name: String(c?.name || c?.title || '').trim(),
+                    issuer: typeof c?.issuer === 'string' ? c.issuer : undefined,
+                    issue_date: typeof c?.issue_date === 'string' ? c.issue_date : undefined,
+                  }
+            )
+            .filter((c) => c.name)
+        : [];
+      if (parsedCerts.length > 0) setCertifications(parsedCerts);
+
+      setResumeAutofillNote(
+        `Parsed "${file.name}" — prefilled ${parsedSkills.length} skills, ${parsedExp.length} experience, ${parsedEdu.length} education entries. Review or modify any step below.`
+      );
+    } catch (err: any) {
+      setError(err?.message || 'Could not parse resume. You can still fill your profile manually.');
+    } finally {
+      setUploadingResume(false);
+    }
+  };
+
   if (isLoading) {
     return <LoadingSpinner size="lg" message="Configuring onboarding..." />;
   }
@@ -247,6 +354,40 @@ export const OnboardingWizard: React.FC = () => {
         {/* STEP 1: Candidate Type */}
         {currentStep === 1 && (
           <div className="space-y-6">
+            <div className="rounded-xl border border-violet-200 bg-gradient-to-r from-violet-50/80 via-white to-indigo-50/50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-800">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Quick Autofill from Resume (Optional)
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    Upload your PDF or DOCX resume to auto-populate skills, education, experience, and projects. You can edit any field afterward.
+                  </p>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-violet-700 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-violet-800">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{uploadingResume ? 'Parsing resume…' : 'Upload Resume'}</span>
+                  <input
+                    type="file"
+                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    disabled={uploadingResume}
+                    aria-label="Upload resume to autofill profile"
+                    onChange={(e) => {
+                      void handleResumeAutofill(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
+              {resumeAutofillNote && (
+                <p role="status" className="mt-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                  {resumeAutofillNote}
+                </p>
+              )}
+            </div>
+
             <div>
               <h2 className="text-xl font-bold text-slate-900">What best describes your current journey?<RequiredMark /></h2>
               <p className="text-xs text-slate-500 mt-1">We personalize your preparation track and questions accordingly.</p>
@@ -285,32 +426,36 @@ export const OnboardingWizard: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Subcategory</label>
-              <select
-                value={subCategory}
-                onChange={(e) => setSubCategory(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-800"
-              >
-                {candidateType === 'working_professional' ? (
-                  <>
-                    <option value="experienced_professional">Experienced Professional</option>
-                    <option value="job_seeker">Active Job Seeker</option>
-                    <option value="career_switcher">Career Switcher</option>
-                    <option value="promotion_seeker">Promotion / Appraisal Seeker</option>
-                    <option value="career_returner">Returning to Work</option>
-                    <option value="independent_professional">Freelancer / Independent Professional</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="final_year_student">Final-Year Student</option>
-                    <option value="internship_seeker">Internship / Co-op Seeker</option>
-                    <option value="recent_graduate">Recent Graduate (0-1 yr)</option>
-                    <option value="undergraduate">Undergraduate Student</option>
-                    <option value="postgraduate">Postgraduate Student</option>
-                    <option value="diploma_holder">Diploma Holder</option>
-                  </>
-                )}
-              </select>
+              <label htmlFor="onboarding-subcategory" className="block text-xs font-semibold text-slate-700 mb-1.5">Subcategory</label>
+              <div className="relative inline-block max-w-full">
+                <select
+                  id="onboarding-subcategory"
+                  value={subCategory}
+                  onChange={(e) => setSubCategory(e.target.value)}
+                  className="appearance-none rounded-xl border border-slate-300 bg-slate-50/70 py-2.5 pl-3.5 pr-10 text-sm font-medium text-slate-800 outline-none transition hover:border-slate-400 focus:border-violet-600 focus:bg-white focus:ring-2 focus:ring-violet-500/20 cursor-pointer max-w-full"
+                >
+                  {candidateType === 'working_professional' ? (
+                    <>
+                      <option value="experienced_professional">Mid / Senior Professional (3+ yrs)</option>
+                      <option value="early_career">Early Career Professional (1–3 yrs)</option>
+                      <option value="career_switcher">Career Switcher</option>
+                      <option value="tech_lead_manager">Team Lead / Engineering Manager</option>
+                      <option value="career_returner">Returning to Work</option>
+                      <option value="independent_professional">Freelancer / Independent Consultant</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="final_year_student">Final-Year Student (Campus Placements)</option>
+                      <option value="recent_graduate">Recent Graduate (0–1 yr)</option>
+                      <option value="internship_seeker">Internship / Co-op Seeker</option>
+                      <option value="undergraduate">Pre-Final Undergraduate</option>
+                      <option value="postgraduate">Postgraduate / Master's Student</option>
+                      <option value="diploma_holder">Bootcamp / Diploma Graduate</option>
+                    </>
+                  )}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+              </div>
             </div>
           </div>
         )}

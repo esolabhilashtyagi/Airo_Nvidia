@@ -4,18 +4,22 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
-const { saveOnboardingStep, listIndustries, searchCompanies, refreshProfile, authProfile } = vi.hoisted(() => ({
+const { saveOnboardingStep, listIndustries, searchCompanies, refreshProfile, authProfile, uploadResume } = vi.hoisted(() => ({
   saveOnboardingStep: vi.fn(),
   listIndustries: vi.fn(),
   searchCompanies: vi.fn(),
   refreshProfile: vi.fn(),
   authProfile: { current: null as any },
+  uploadResume: vi.fn(),
 }));
 
 vi.mock('../../api/candidates', () => ({
   candidatesApi: { saveOnboardingStep },
   industriesApi: { listIndustries },
   companiesApi: { search: searchCompanies },
+}));
+vi.mock('../../api/resumes', () => ({
+  resumesApi: { uploadResume },
 }));
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({ profile: authProfile.current, refreshProfile }),
@@ -92,5 +96,41 @@ describe('OnboardingWizard', () => {
 
     expect((await screen.findByRole('alert')).textContent).toMatch(/Service unavailable/);
     expect(screen.queryByRole('button', { name: /Add “Google” as a new company/ })).toBeNull();
+  });
+
+  it('parses uploaded resume in Step 1 to autofill profile fields and formats Subcategory select cleanly', async () => {
+    listIndustries.mockResolvedValue([]);
+    saveOnboardingStep.mockResolvedValue({});
+    uploadResume.mockResolvedValue({
+      id: 'res-1',
+      parsing_status: 'extracted',
+      parsed_data: {
+        contact_info: { phone: '+91 9876543210', location: 'Bengaluru, India' },
+        skills: ['Python', 'FastAPI'],
+        education: [{ degree: 'B.Tech', field_of_study: 'CSE', institution: 'JIIT' }],
+        experience: [{ company: 'Acme AI', role: 'ML Engineer' }],
+        projects: [],
+        certifications: [],
+      },
+    });
+    const user = userEvent.setup();
+    render(<MemoryRouter><OnboardingWizard /></MemoryRouter>);
+
+    const subcat = await screen.findByLabelText('Subcategory') as HTMLSelectElement;
+    expect(subcat.className).toContain('appearance-none');
+    expect(subcat.className).toContain('pr-10');
+
+    const fileInput = screen.getByLabelText('Upload resume to autofill profile') as HTMLInputElement;
+    const file = new File(['%PDF-1.4'], 'resume.pdf', { type: 'application/pdf' });
+    await user.upload(fileInput, file);
+
+    expect(await screen.findByText(/prefilled 2 skills, 1 experience, 1 education entries/i)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /Save & Continue/ }));
+    expect(saveOnboardingStep).toHaveBeenCalledWith(expect.objectContaining({
+      key_skills: ['Python', 'FastAPI'],
+      phone: '+91 9876543210',
+      location: 'Bengaluru, India',
+    }));
   });
 });
