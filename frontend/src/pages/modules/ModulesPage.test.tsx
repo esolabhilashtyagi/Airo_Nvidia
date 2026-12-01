@@ -27,7 +27,7 @@ const modules = [
 ] as never;
 
 describe('ModulesPage behavior', () => {
-  it('does not auto-select a module on initial load and hides subtopic count dropdown', async () => {
+  it('hides pre-generated modules and does not auto-select until user searches or generates a topic', async () => {
     vi.mocked(modulesApi.listModules).mockResolvedValue(modules);
     render(
       <MemoryRouter initialEntries={['/modules']}>
@@ -35,11 +35,13 @@ describe('ModulesPage behavior', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('First module')).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'First module' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Second module' })).toBeNull();
+    expect(await screen.findByRole('heading', { name: 'Generate Your Custom Learning Module' })).toBeTruthy();
+    expect(screen.queryByText('First module')).toBeNull();
+    expect(screen.queryByText('Second module')).toBeNull();
     expect(screen.queryByLabelText('Subtopic count')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Generate Your Custom Learning Module' })).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Search modules'), { target: { value: 'First' } });
+    expect(await screen.findByText('First module')).toBeTruthy();
   });
 
   it('selects the module when its query parameter changes in the current session', async () => {
@@ -68,7 +70,7 @@ describe('ModulesPage behavior', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('First module')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Generate Your Custom Learning Module' })).toBeTruthy();
     expect(localStorage.getItem('aairo_explored_topics_v1')).toBeNull();
     expect(localStorage.getItem('aairo_dismissed_modules_v1')).toBeNull();
   });

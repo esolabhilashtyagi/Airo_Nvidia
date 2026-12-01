@@ -99,8 +99,9 @@ export function ModulesPage() {
   const filteredExploredTopics = exploredTopics.filter((t) =>
     t.broad_topic.toLowerCase().includes(debouncedSearch.toLowerCase())
   );
-  const filteredModules = modules.filter((m) => !dismissedModuleIds.includes(m.id));
-  const hasMoreModules = modules.length >= limit;
+  const showCatalogModules = Boolean(debouncedSearch || statusFilter || requestedModuleId);
+  const filteredModules = showCatalogModules ? modules.filter((m) => !dismissedModuleIds.includes(m.id)) : [];
+  const hasMoreModules = showCatalogModules && modules.length >= limit;
 
   useEffect(() => {
     try {
@@ -334,6 +335,11 @@ export function ModulesPage() {
               )}
             </div>
             <nav aria-label="Available learning modules" className="space-y-2 max-h-[640px] overflow-y-auto pr-1">
+              {filteredExploredTopics.length === 0 && filteredModules.length === 0 && (
+                <p className="rounded-xl border border-dashed border-slate-200 bg-white/70 p-4 text-center text-xs text-slate-500">
+                  No modules shown yet. Generate a topic above or search to browse.
+                </p>
+              )}
               {filteredExploredTopics.map((topic) => {
                 const isSelected = selectedTopic?.broad_topic === topic.broad_topic;
                 const isNew = newlyGeneratedId === `topic:${topic.broad_topic}`;
