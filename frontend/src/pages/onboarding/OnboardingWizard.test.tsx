@@ -98,7 +98,7 @@ describe('OnboardingWizard', () => {
     expect(screen.queryByRole('button', { name: /Add “Google” as a new company/ })).toBeNull();
   });
 
-  it('parses uploaded resume in Step 1, auto-saves complete profile, and formats Subcategory select cleanly', async () => {
+  it('parses uploaded resume in Step 1, prefills all sections for manual review/editing, and formats Subcategory select cleanly', async () => {
     listIndustries.mockResolvedValue([{ id: 'ind-1', name: 'Information Technology', job_roles: [], categories: [] }]);
     saveOnboardingStep.mockResolvedValue({});
     refreshProfile.mockResolvedValue(undefined);
@@ -125,9 +125,10 @@ describe('OnboardingWizard', () => {
     const file = new File(['%PDF-1.4'], 'resume.pdf', { type: 'application/pdf' });
     await user.upload(fileInput, file);
 
+    expect(await screen.findByText(/Review or edit any step below, then complete Step 7/i)).toBeTruthy();
     expect(saveOnboardingStep).toHaveBeenCalledWith(expect.objectContaining({
-      step: 7,
-      is_final_step: true,
+      step: 1,
+      is_final_step: false,
       industry_id: 'ind-1',
       target_role: 'ML Engineer',
       key_skills: ['Python', 'FastAPI'],

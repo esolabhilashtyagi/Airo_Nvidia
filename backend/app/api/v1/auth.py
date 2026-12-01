@@ -7,8 +7,8 @@ from app.core.database import get_async_db
 from app.models.candidate import CandidateProfile
 from app.models.user import User
 from app.schemas.auth import (
-    ChangePasswordRequest, ForgotPasswordRequest, GuestSessionRequest, RefreshTokenRequest,
-    ResetPasswordRequest, TokenResponse, UserLoginRequest, UserRegisterRequest, UserResponse
+    ChangePasswordRequest, ForgotPasswordRequest, RefreshTokenRequest, ResetPasswordRequest,
+    TokenResponse, UserLoginRequest, UserRegisterRequest, UserResponse
 )
 from app.schemas.common import APIResponse
 from app.services.auth_service import AuthService
@@ -41,18 +41,6 @@ async def login(
     client_ip = http_request.client.host if http_request.client else "unknown"
     tokens = await AuthService.login(db, request, client_ip)
     return APIResponse(data=tokens, message="Login successful")
-
-
-@router.post("/guest", response_model=APIResponse[TokenResponse], status_code=status.HTTP_201_CREATED)
-async def start_guest_session(
-    http_request: Request,
-    request: GuestSessionRequest | None = None,
-    db: AsyncSession = Depends(get_async_db),
-):
-    client_ip = http_request.client.host if http_request.client else "unknown"
-    full_name = request.full_name if request else "Candidate"
-    tokens = await AuthService.start_guest_session(db, full_name=full_name, client_ip=client_ip)
-    return APIResponse(data=tokens, message="Instant onboarding session created")
 
 
 @router.post("/refresh", response_model=APIResponse[TokenResponse])

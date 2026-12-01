@@ -472,22 +472,3 @@ async def test_utf8_password_boundary_is_enforced_by_auth_routes(async_client: A
     })
     assert reset.status_code == 422, reset.text
     assert (await async_client.get("/api/v1/auth/me", headers=headers)).status_code == 200
-
-
-@pytest.mark.asyncio
-async def test_guest_session_creates_isolated_candidate_without_login(async_client: AsyncClient):
-    r1 = await async_client.post("/api/v1/auth/guest", json={"full_name": "zz_test Guest One"})
-    r2 = await async_client.post("/api/v1/auth/guest")
-    assert r1.status_code == 201, r1.text
-    assert r2.status_code == 201, r2.text
-
-    t1 = r1.json()["data"]["access_token"]
-    t2 = r2.json()["data"]["access_token"]
-    me1 = await async_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {t1}"})
-    me2 = await async_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {t2}"})
-    assert me1.status_code == 200
-    assert me2.status_code == 200
-    assert me1.json()["data"]["id"] != me2.json()["data"]["id"]
-    assert me1.json()["data"]["full_name"] == "zz_test Guest One"
-    assert me1.json()["data"]["candidate_profile_id"] is not None
-    assert me2.json()["data"]["full_name"] == "Candidate"

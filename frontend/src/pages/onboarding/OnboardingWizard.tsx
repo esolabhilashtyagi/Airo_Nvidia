@@ -337,8 +337,8 @@ export const OnboardingWizard: React.FC = () => {
         : professionalSummary.trim();
 
       await candidatesApi.saveOnboardingStep({
-        step: 7,
-        is_final_step: true,
+        step: currentStep,
+        is_final_step: false,
         candidate_type: nextCandidateType,
         avatar_gender: avatarGender,
         sub_category: nextSubCategory,
@@ -363,12 +363,8 @@ export const OnboardingWizard: React.FC = () => {
       });
       await refreshProfile();
       setResumeAutofillNote(
-        `Parsed "${file.name}" and saved your profile (${parsedSkills.length} skills, ${parsedExp.length} experience, ${parsedEdu.length} education).`
+        `Parsed "${file.name}" and prefilled all sections (${parsedSkills.length} skills, ${parsedExp.length} experience, ${parsedEdu.length} education). Review or edit any step below, then complete Step 7 to view My Profile.`
       );
-      setIsEditing(false);
-      if (location.pathname !== '/profile') {
-        navigate('/profile', { replace: true });
-      }
     } catch (err: any) {
       setError(err?.message || 'Could not parse resume. You can still fill your profile manually.');
     } finally {

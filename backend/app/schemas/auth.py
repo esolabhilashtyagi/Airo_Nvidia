@@ -47,10 +47,6 @@ class UserLoginRequest(BaseModel):
         return validate_password_length(value)
 
 
-class GuestSessionRequest(BaseModel):
-    full_name: str = Field(default="Candidate", min_length=1, max_length=120)
-
-
 class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str

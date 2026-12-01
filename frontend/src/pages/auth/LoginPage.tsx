@@ -5,7 +5,7 @@ import { Lock, Mail, ArrowRight } from 'lucide-react';
 import { RequiredLabel } from '../../components/common/RequiredMark';
 
 export const LoginPage: React.FC = () => {
-  const { login, startGuest } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const registrationState = location.state as { registered?: boolean; email?: string } | null;
@@ -98,34 +98,7 @@ export const LoginPage: React.FC = () => {
         </button>
       </form>
 
-      <div className="relative flex items-center py-1">
-        <div className="flex-grow border-t border-slate-200" />
-        <span className="mx-3 shrink-0 text-[11px] font-medium uppercase tracking-wider text-slate-400">or</span>
-        <div className="flex-grow border-t border-slate-200" />
-      </div>
-
-      <button
-        type="button"
-        disabled={isSubmitting}
-        onClick={async () => {
-          setError(null);
-          setIsSubmitting(true);
-          try {
-            await startGuest();
-            navigate('/profile');
-          } catch (err: any) {
-            setError(err?.message || 'Instant onboarding could not be started.');
-          } finally {
-            setIsSubmitting(false);
-          }
-        }}
-        className="w-full flex items-center justify-center gap-2 py-2.5 px-4 border border-violet-300 rounded-lg text-sm font-semibold text-violet-800 bg-violet-50/70 hover:bg-violet-100 transition-colors disabled:opacity-50"
-      >
-        Continue without login (Instant Onboarding)
-        <ArrowRight className="w-4 h-4" />
-      </button>
-
-      <div className="pt-1 text-center text-xs text-slate-500">
+      <div className="pt-2 text-center text-xs text-slate-500">
         Don't have an account?{' '}
         <Link to="/register" className="font-semibold text-violet-600 hover:text-violet-700">
           Create free account

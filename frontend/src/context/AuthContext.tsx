@@ -9,7 +9,6 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, pass: string) => Promise<void>;
-  startGuest: (fullName?: string) => Promise<void>;
   register: (email: string, pass: string, name: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -104,27 +103,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const startGuest = async (fullName?: string) => {
-    setIsLoading(true);
-    setUser(null);
-    setProfile(null);
-    localStorage.removeItem('aairo_access_token');
-    localStorage.removeItem('aairo_refresh_token');
-    try {
-      const tokens = await authApi.startGuest(fullName);
-      localStorage.setItem('aairo_access_token', tokens.access_token);
-      localStorage.setItem('aairo_refresh_token', tokens.refresh_token);
-      await fetchCurrentUser();
-    } catch (err) {
-      localStorage.removeItem('aairo_access_token');
-      localStorage.removeItem('aairo_refresh_token');
-      setUser(null);
-      setProfile(null);
-      setIsLoading(false);
-      throw err;
-    }
-  };
-
   const register = async (email: string, pass: string, name: string) => {
     await authApi.register({ email, password: pass, full_name: name });
   };
@@ -173,7 +151,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         isAuthenticated: !!user,
         login,
-        startGuest,
         register,
         logout,
         refreshProfile,

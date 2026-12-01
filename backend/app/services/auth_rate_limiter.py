@@ -40,7 +40,7 @@ class AuthRateLimiter:
     def _limit(endpoint: str) -> int:
         if endpoint == "login":
             return settings.AUTH_LOGIN_MAX_FAILURES
-        if endpoint == "register" or endpoint == "guest":
+        if endpoint == "register":
             return settings.AUTH_REGISTER_MAX_ATTEMPTS
         if endpoint == "password_reset":
             return settings.AUTH_PASSWORD_RESET_MAX_ATTEMPTS

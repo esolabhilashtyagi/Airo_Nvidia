@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
 import { AuthLayout } from './layouts/AuthLayout';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { LoginPage } from './pages/auth/LoginPage';
@@ -27,7 +27,6 @@ const QuestionTaxonomyPage = lazy(() => import('./pages/admin/QuestionTaxonomyPa
 
 const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/login$/, 'Sign In — AAIRO'],
-  [/^\/start$/, 'Starting Onboarding — AAIRO'],
   [/^\/register$/, 'Create Account — AAIRO'],
   [/^\/forgot-password$/, 'Forgot Password — AAIRO'],
   [/^\/reset-password$/, 'Reset Password — AAIRO'],
@@ -72,34 +71,6 @@ function UnavailablePage() {
   );
 }
 
-function InstantOnboardingEntry() {
-  const { startGuest } = useAuth();
-  const navigate = useNavigate();
-  const [error, setError] = useState<string | null>(null);
-  const startedRef = useRef(false);
-
-  useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
-    void startGuest()
-      .then(() => navigate('/profile', { replace: true }))
-      .catch((err) => setError(err instanceof Error ? err.message : 'Could not start instant onboarding.'));
-  }, [startGuest, navigate]);
-
-  if (error) {
-    return (
-      <section className="mx-auto my-12 max-w-md rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-sm">
-        <h1 className="text-lg font-bold text-slate-900">Could not start workspace</h1>
-        <p className="mt-2 text-sm text-rose-700">{error}</p>
-        <Link to="/login" className="mt-5 inline-flex rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white">
-          Go to sign in
-        </Link>
-      </section>
-    );
-  }
-  return <div className="flex min-h-screen items-center justify-center"><LoadingSpinner size="lg" message="Preparing your AAIRO onboarding workspace..." /></div>;
-}
-
 export default function App() {
   return (
     <BrowserRouter>
@@ -114,7 +85,6 @@ export default function App() {
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
               </Route>
-              <Route path="/start" element={<InstantOnboardingEntry />} />
               <Route element={<DashboardLayout />}>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<DashboardPage />} />

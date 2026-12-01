@@ -16,13 +16,6 @@ export const authApi = {
     });
   },
 
-  startGuest: async (fullName?: string) => {
-    return apiClient<LoginResponse>('/auth/guest', {
-      method: 'POST',
-      body: JSON.stringify(fullName?.trim() ? { full_name: fullName.trim() } : {}),
-    });
-  },
-
   register: async (data: { email: string; password: string; full_name: string }) => {
     return apiClient<User>('/auth/register', {
       method: 'POST',
