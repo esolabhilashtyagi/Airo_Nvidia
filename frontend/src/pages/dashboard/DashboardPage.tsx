@@ -254,7 +254,7 @@ export const DashboardPage: React.FC = () => {
               (m.difficulty || '').toLowerCase().includes(q)
           )
           : learningModules;
-        const pageSize = 3;
+        const pageSize = 6;
         const maxStart = Math.max(0, filteredModules.length - pageSize);
         const safeStart = Math.min(modulePageStart, maxStart);
         const visibleModules = filteredModules.slice(safeStart, safeStart + pageSize);
@@ -341,13 +341,21 @@ export const DashboardPage: React.FC = () => {
                               isSelected ? 'scale-125' : 'group-hover:scale-125'
                             }`}
                           />
-                          <div className="relative z-10 flex h-full w-[56%] flex-col justify-center gap-1 p-3.5 text-white">
-                            <span className="text-[10px] font-medium leading-tight text-slate-200/90">
-                              Best Reasons to Learn
-                            </span>
-                            <p className="line-clamp-3 text-sm font-extrabold leading-tight text-white">
-                              {mod.title}
-                            </p>
+                          <div className="relative z-10 flex h-full w-[58%] flex-col justify-between p-3.5 text-white">
+                            <div className="flex items-center gap-1.5 text-[9px] font-bold tracking-wider text-emerald-400">
+                              <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
+                              <span className="text-white">AAIRO</span>
+                              <span className="text-slate-500">|</span>
+                              <span className="text-violet-300">EDU</span>
+                            </div>
+                            <div>
+                              <span className="block text-[10px] font-medium leading-tight text-slate-200/90">
+                                Best Reasons to Learn
+                              </span>
+                              <p className="mt-0.5 line-clamp-2 text-[13px] font-extrabold leading-snug text-white">
+                                {mod.title}
+                              </p>
+                            </div>
                           </div>
                         </div>
 
@@ -385,7 +393,7 @@ export const DashboardPage: React.FC = () => {
                         }`}
                       >
                         <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />
-                        <span>{pct > 0 ? 'Continue' : 'Start Module'}</span>
+                        <span>Continue</span>
                       </Link>
                     </article>
                   );
