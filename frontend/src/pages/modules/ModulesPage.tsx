@@ -304,7 +304,7 @@ export function ModulesPage() {
         <div className={showSidebar && hasSelection ? 'grid gap-5 lg:grid-cols-[290px_minmax(0,780px)] items-start' : ''}>
           {showSidebar && (
             <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
-            <div className="space-y-2.5 mb-3">
+            <div className="space-y-2.5 mb-4">
               {hasSelection && (
                 <button
                   type="button"
@@ -314,48 +314,50 @@ export function ModulesPage() {
                   <span>← All modules</span>
                 </button>
               )}
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={moduleSearch}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setModuleSearch(val);
-                    const next = new URLSearchParams(searchParams);
-                    if (val.trim()) next.set('q', val.trim());
-                    else next.delete('q');
-                    setSearchParams(next, { replace: true });
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      setModuleSearch('');
+              <div className={hasSelection ? 'space-y-2.5' : 'flex flex-col gap-2.5 sm:flex-row sm:items-center'}>
+                <div className={hasSelection ? 'relative' : 'relative flex-1'}>
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={moduleSearch}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setModuleSearch(val);
                       const next = new URLSearchParams(searchParams);
-                      next.delete('q');
+                      if (val.trim()) next.set('q', val.trim());
+                      else next.delete('q');
                       setSearchParams(next, { replace: true });
-                    }
-                  }}
-                  placeholder="Search modules..."
-                  aria-label="Search modules"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 transition focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-violet-500"
-                />
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="relative inline-block">
-                  <select
-                    aria-label="Filter module status"
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className="appearance-none rounded-lg border border-slate-200 bg-slate-50/70 py-1.5 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none transition hover:border-slate-300 focus:border-violet-500 focus:bg-white focus:ring-1 focus:ring-violet-500 cursor-pointer"
-                  >
-                    <option value="">All statuses</option>
-                    <option value="not_started">Not started</option>
-                    <option value="in_progress">In progress</option>
-                    <option value="completed">Completed</option>
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape') {
+                        setModuleSearch('');
+                        const next = new URLSearchParams(searchParams);
+                        next.delete('q');
+                        setSearchParams(next, { replace: true });
+                      }
+                    }}
+                    placeholder="Search modules..."
+                    aria-label="Search modules"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 transition focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-violet-500"
+                  />
                 </div>
-                <span className="text-[11px] font-medium text-slate-500">{filteredModules.length + filteredExploredTopics.length} shown</span>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="relative inline-block">
+                    <select
+                      aria-label="Filter module status"
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                      className="appearance-none rounded-lg border border-slate-200 bg-slate-50/70 py-1.5 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none transition hover:border-slate-300 focus:border-violet-500 focus:bg-white focus:ring-1 focus:ring-violet-500 cursor-pointer"
+                    >
+                      <option value="">All statuses</option>
+                      <option value="not_started">Not started</option>
+                      <option value="in_progress">In progress</option>
+                      <option value="completed">Completed</option>
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  </div>
+                  <span className="text-[11px] font-medium text-slate-500 whitespace-nowrap">{filteredModules.length + filteredExploredTopics.length} shown</span>
+                </div>
               </div>
               {debouncedSearch.length >= 2 && (
                 <button
@@ -409,7 +411,7 @@ export function ModulesPage() {
                         }`}
                       />
                       <div className="relative z-10">
-                        <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-24' : 'h-32'}`}>
+                        <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-28' : 'h-40'}`}>
                           <img
                             src={getModuleThumbnail(topic.broad_topic)}
                             alt={topic.broad_topic}
@@ -417,8 +419,8 @@ export function ModulesPage() {
                               e.currentTarget.onerror = null;
                               e.currentTarget.src = '/module-banner.png';
                             }}
-                            className={`absolute inset-0 h-full w-full origin-center object-cover object-center transition-transform duration-500 ease-out ${
-                              isSelected ? 'scale-125' : 'group-hover:scale-125'
+                            className={`absolute inset-0 h-full w-full origin-center object-contain object-center transition-transform duration-500 ease-out ${
+                              isSelected ? 'scale-110' : 'group-hover:scale-110'
                             }`}
                           />
                           {isNew && (
@@ -487,7 +489,7 @@ export function ModulesPage() {
                         }`}
                       />
                       <div className="relative z-10">
-                        <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-24' : 'h-32'}`}>
+                        <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-28' : 'h-40'}`}>
                           <img
                             src={getModuleThumbnail(module.title)}
                             alt={module.title}
@@ -495,8 +497,8 @@ export function ModulesPage() {
                               e.currentTarget.onerror = null;
                               e.currentTarget.src = '/module-banner.png';
                             }}
-                            className={`absolute inset-0 h-full w-full origin-center object-cover object-center transition-transform duration-500 ease-out ${
-                              isSelected ? 'scale-125' : 'group-hover:scale-125'
+                            className={`absolute inset-0 h-full w-full origin-center object-contain object-center transition-transform duration-500 ease-out ${
+                              isSelected ? 'scale-110' : 'group-hover:scale-110'
                             }`}
                           />
                           {isDone && (
@@ -542,7 +544,7 @@ export function ModulesPage() {
 
                 const gridClass = hasSelection
                   ? 'space-y-3'
-                  : 'grid grid-cols-1 gap-5 md:grid-cols-2';
+                  : 'grid grid-cols-1 gap-5 md:grid-cols-2 max-w-4xl';
 
                 return (
                   <>

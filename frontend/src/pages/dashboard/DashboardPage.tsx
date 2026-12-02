@@ -405,7 +405,7 @@ export const DashboardPage: React.FC = () => {
 
                       <div className="relative z-10">
                         {/* Visual Banner */}
-                        <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
+                        <div className="relative h-36 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
                           <img
                             src={getModuleThumbnail(mod.title)}
                             alt={mod.title}
@@ -413,8 +413,8 @@ export const DashboardPage: React.FC = () => {
                               e.currentTarget.onerror = null;
                               e.currentTarget.src = '/module-banner.png';
                             }}
-                            className={`absolute inset-0 h-full w-full origin-center object-cover object-center transition-transform duration-500 ease-out ${
-                              isSelected ? 'scale-125' : 'group-hover:scale-125'
+                            className={`absolute inset-0 h-full w-full origin-center object-contain object-center transition-transform duration-500 ease-out ${
+                              isSelected ? 'scale-110' : 'group-hover:scale-110'
                             }`}
                           />
                         </div>
