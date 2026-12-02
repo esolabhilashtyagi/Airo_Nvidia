@@ -251,6 +251,7 @@ export const DashboardPage: React.FC = () => {
         const userKey = user?.id || 'anon';
         let storedTopics: Array<{ broad_topic: string; overview?: string; ai_generated?: boolean; subtopics?: unknown[] }> = [];
         let dismissedIds: string[] = [];
+        let completedSubtopicsMap: Record<string, number[]> = {};
         try {
           const rawTopics = localStorage.getItem(`aairo_explored_topics_v2_${userKey}`);
           if (rawTopics) {
@@ -261,6 +262,11 @@ export const DashboardPage: React.FC = () => {
           if (rawDismissed) {
             const parsed = JSON.parse(rawDismissed);
             if (Array.isArray(parsed)) dismissedIds = parsed;
+          }
+          const rawCompleted = localStorage.getItem(`aairo_completed_subtopics_v2_${userKey}`);
+          if (rawCompleted) {
+            const parsed = JSON.parse(rawCompleted);
+            if (parsed && typeof parsed === 'object') completedSubtopicsMap = parsed;
           }
         } catch {
           // ignore localStorage read errors
@@ -280,13 +286,15 @@ export const DashboardPage: React.FC = () => {
           .filter((t) => Boolean(t?.broad_topic))
           .map((t) => {
             const subCount = Array.isArray(t.subtopics) ? t.subtopics.length : 0;
+            const doneCount = Array.isArray(completedSubtopicsMap[t.broad_topic]) ? completedSubtopicsMap[t.broad_topic].length : 0;
+            const topicPct = subCount > 0 ? Math.min(100, Math.round((doneCount / subCount) * 100)) : 0;
             return {
               id: `topic:${t.broad_topic}`,
               title: t.broad_topic,
               description: t.overview || '',
               difficulty: t.ai_generated ? 'AI Topic' : 'Topic',
               subtitle: `${t.ai_generated ? 'AI Topic' : 'Topic'}: ${subCount} ${subCount === 1 ? 'subtopic' : 'subtopics'}`,
-              completionPercentage: 0,
+              completionPercentage: topicPct,
               href: `/modules?q=${encodeURIComponent(t.broad_topic)}`,
             };
           });
@@ -306,7 +314,11 @@ export const DashboardPage: React.FC = () => {
             };
           });
 
-        const combinedModules: LearningCardItem[] = [...topicItems, ...publishedItems];
+        const allCombined: LearningCardItem[] = [...topicItems, ...publishedItems];
+        const combinedModules: LearningCardItem[] = [
+          ...allCombined.filter((m) => m.completionPercentage < 100),
+          ...allCombined.filter((m) => m.completionPercentage >= 100),
+        ];
         const q = moduleSearch.trim().toLowerCase();
         const filteredModules = q
           ? combinedModules.filter(

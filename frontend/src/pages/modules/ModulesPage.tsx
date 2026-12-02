@@ -53,7 +53,15 @@ export function ModulesPage() {
     }
   });
   const [profileTopics, setProfileTopics] = useState<string[]>([]);
-  const [completedSubtopics, setCompletedSubtopics] = useState<Record<string, number[]>>({});
+  const COMPLETED_KEY = `aairo_completed_subtopics_v2_${userKey}`;
+  const [completedSubtopics, setCompletedSubtopics] = useState<Record<string, number[]>>(() => {
+    try {
+      const saved = localStorage.getItem(COMPLETED_KEY);
+      return saved ? (JSON.parse(saved) as Record<string, number[]>) : {};
+    } catch {
+      return {};
+    }
+  });
   const [activeResTab, setActiveResTab] = useState<Record<string, 'videos' | 'blogs' | 'courses'>>({});
   const requestedModuleId = searchParams.get('moduleId');
   const isFetchingRef = useRef(false);
@@ -211,7 +219,13 @@ export function ModulesPage() {
       const next = current.includes(orderIndex)
         ? current.filter((i) => i !== orderIndex)
         : [...current, orderIndex];
-      return { ...prev, [topicName]: next };
+      const updated = { ...prev, [topicName]: next };
+      try {
+        localStorage.setItem(COMPLETED_KEY, JSON.stringify(updated));
+      } catch {
+        // ignore storage quota errors
+      }
+      return updated;
     });
   }
 
@@ -356,153 +370,213 @@ export function ModulesPage() {
             </div>
             <nav
               aria-label="Available learning modules"
-              className={
-                hasSelection
-                  ? 'space-y-3 max-h-[680px] overflow-y-auto p-1'
-                  : 'grid grid-cols-1 gap-5 md:grid-cols-2 p-1'
-              }
+              className={hasSelection ? 'space-y-5 max-h-[680px] overflow-y-auto p-1' : 'space-y-6 p-1'}
             >
-              {filteredExploredTopics.map((topic) => {
-                const isSelected = selectedTopic?.broad_topic === topic.broad_topic;
-                const isNew = newlyGeneratedId === `topic:${topic.broad_topic}`;
-                const doneCount = (completedSubtopics[topic.broad_topic] ?? []).length;
-                const pct = topic.subtopics.length ? Math.round((doneCount / topic.subtopics.length) * 100) : 0;
-                return (
-                  <div
-                    key={`topic:${topic.broad_topic}`}
-                    onClick={() => setSelectedId(`topic:${topic.broad_topic}`)}
-                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-purple-200/90 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
-                      isNew
-                        ? 'animate-pulse border-[#8A36A7] bg-[#FAF5FF] ring-2 ring-[#8A36A7] shadow-[0_0_24px_rgba(138,54,167,0.35)]'
-                        : isSelected
-                        ? 'border-purple-200/90 bg-white shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
-                        : 'border-slate-200/70 bg-[#F3F4F6] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
-                    }`}
-                  >
+              {(() => {
+                const getTopicPct = (topic: TopicExploration) => {
+                  const doneCount = (completedSubtopics[topic.broad_topic] ?? []).length;
+                  return topic.subtopics.length ? Math.round((doneCount / topic.subtopics.length) * 100) : 0;
+                };
+                const notDoneTopics = filteredExploredTopics.filter((t) => getTopicPct(t) < 100);
+                const doneTopics = filteredExploredTopics.filter((t) => getTopicPct(t) >= 100);
+                const notDoneModules = filteredModules.filter(
+                  (m) => Math.round(m.completion_percentage) < 100 && m.progress_status !== 'completed'
+                );
+                const doneModules = filteredModules.filter(
+                  (m) => Math.round(m.completion_percentage) >= 100 || m.progress_status === 'completed'
+                );
+
+                const renderTopicCard = (topic: TopicExploration) => {
+                  const isSelected = selectedTopic?.broad_topic === topic.broad_topic;
+                  const isNew = newlyGeneratedId === `topic:${topic.broad_topic}`;
+                  const pct = getTopicPct(topic);
+                  const isDone = pct >= 100;
+                  return (
                     <div
-                      className={`pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(232,121,249,0.22),_rgba(167,139,250,0.12)_50%,_#fdfaff_100%)] transition-opacity duration-300 ease-out ${
-                        isSelected || isNew ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      key={`topic:${topic.broad_topic}`}
+                      onClick={() => setSelectedId(`topic:${topic.broad_topic}`)}
+                      className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-purple-200/90 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
+                        isNew
+                          ? 'animate-pulse border-[#8A36A7] bg-[#FAF5FF] ring-2 ring-[#8A36A7] shadow-[0_0_24px_rgba(138,54,167,0.35)]'
+                          : isSelected
+                          ? 'border-purple-200/90 bg-white shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
+                          : 'border-slate-200/70 bg-[#F3F4F6] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
                       }`}
-                    />
-                    <div className="relative z-10">
-                      <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-24' : 'h-32'}`}>
-                        <img
-                          src={getModuleThumbnail(topic.broad_topic)}
-                          alt={topic.broad_topic}
-                          onError={(e) => {
-                            e.currentTarget.onerror = null;
-                            e.currentTarget.src = '/module-banner.png';
-                          }}
-                          className={`absolute inset-0 h-full w-full origin-center object-cover object-center transition-transform duration-500 ease-out ${
-                            isSelected ? 'scale-125' : 'group-hover:scale-125'
-                          }`}
-                        />
-                        {isNew && (
-                          <span className="absolute left-2.5 top-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-[#8A36A7] px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md animate-bounce">
-                            <Sparkles className="h-3 w-3" /> Just Created
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            deleteTopic(topic.broad_topic);
-                          }}
-                          className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
-                          title="Delete module"
-                          aria-label={`Delete ${topic.broad_topic}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-
-                      <span className="mt-3 block font-bold leading-snug text-slate-900">{topic.broad_topic}</span>
-                      <span className="mt-0.5 block text-xs text-slate-500">{topic.ai_generated ? 'AI Topic' : 'Topic'} · {topic.subtopics.length} subtopics</span>
-                      <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-slate-200/90 transition-colors duration-300 group-hover:bg-violet-200/70">
-                        <span className="block h-full rounded-full bg-[#6F2DBD] transition-all duration-300" style={{ width: `${pct}%` }} />
-                      </span>
-                      <span className="mt-1 block text-[11px] font-medium text-slate-600">{pct}% complete</span>
-
+                    >
                       <div
-                        className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-out ${
-                          isSelected
-                            ? 'bg-[#8A36A7] text-white shadow-md shadow-purple-500/25'
-                            : 'bg-transparent text-[#8A36A7] group-hover:bg-[#8A36A7] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
+                        className={`pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(232,121,249,0.22),_rgba(167,139,250,0.12)_50%,_#fdfaff_100%)] transition-opacity duration-300 ease-out ${
+                          isSelected || isNew ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                         }`}
-                      >
-                        <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />
-                        <span>{pct > 0 ? 'Continue' : 'Start Module'}</span>
+                      />
+                      <div className="relative z-10">
+                        <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-24' : 'h-32'}`}>
+                          <img
+                            src={getModuleThumbnail(topic.broad_topic)}
+                            alt={topic.broad_topic}
+                            onError={(e) => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.src = '/module-banner.png';
+                            }}
+                            className={`absolute inset-0 h-full w-full origin-center object-cover object-center transition-transform duration-500 ease-out ${
+                              isSelected ? 'scale-125' : 'group-hover:scale-125'
+                            }`}
+                          />
+                          {isNew && (
+                            <span className="absolute left-2.5 top-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-[#8A36A7] px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md animate-bounce">
+                              <Sparkles className="h-3 w-3" /> Just Created
+                            </span>
+                          )}
+                          {!isNew && isDone && (
+                            <span className="absolute left-2.5 top-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-emerald-600/95 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
+                              <CheckCircle2 className="h-3 w-3" /> Completed
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteTopic(topic.broad_topic);
+                            }}
+                            className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
+                            title="Delete module"
+                            aria-label={`Delete ${topic.broad_topic}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        <span className="mt-3 block font-bold leading-snug text-slate-900">{topic.broad_topic}</span>
+                        <span className="mt-0.5 block text-xs text-slate-500">{topic.ai_generated ? 'AI Topic' : 'Topic'} · {topic.subtopics.length} subtopics</span>
+                        <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-slate-200/90 transition-colors duration-300 group-hover:bg-violet-200/70">
+                          <span className="block h-full rounded-full bg-[#6F2DBD] transition-all duration-300" style={{ width: `${pct}%` }} />
+                        </span>
+                        <span className="mt-1 block text-[11px] font-medium text-slate-600">{pct}% complete</span>
+
+                        <div
+                          className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-out ${
+                            isSelected
+                              ? 'bg-[#8A36A7] text-white shadow-md shadow-purple-500/25'
+                              : 'bg-transparent text-[#8A36A7] group-hover:bg-[#8A36A7] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
+                          }`}
+                        >
+                          <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />
+                          <span>{isDone ? 'Review Module' : pct > 0 ? 'Continue' : 'Start Module'}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-              {filteredModules.map((module) => {
-                const isSelected = selected?.id === module.id;
-                const pct = Math.round(module.completion_percentage);
-                return (
-                  <div
-                    key={module.id}
-                    onClick={() => setSelectedId(module.id)}
-                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-purple-200/90 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
-                      isSelected
-                        ? 'border-purple-200/90 bg-white shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
-                        : 'border-slate-200/70 bg-[#F3F4F6] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
-                    }`}
-                  >
+                  );
+                };
+
+                const renderModuleCard = (module: Module) => {
+                  const isSelected = selected?.id === module.id;
+                  const pct = Math.round(module.completion_percentage);
+                  const isDone = pct >= 100 || module.progress_status === 'completed';
+                  return (
                     <div
-                      className={`pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(232,121,249,0.22),_rgba(167,139,250,0.12)_50%,_#fdfaff_100%)] transition-opacity duration-300 ease-out ${
-                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      key={module.id}
+                      onClick={() => setSelectedId(module.id)}
+                      className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-purple-200/90 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
+                        isSelected
+                          ? 'border-purple-200/90 bg-white shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
+                          : 'border-slate-200/70 bg-[#F3F4F6] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
                       }`}
-                    />
-                    <div className="relative z-10">
-                      <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-24' : 'h-32'}`}>
-                        <img
-                          src={getModuleThumbnail(module.title)}
-                          alt={module.title}
-                          onError={(e) => {
-                            e.currentTarget.onerror = null;
-                            e.currentTarget.src = '/module-banner.png';
-                          }}
-                          className={`absolute inset-0 h-full w-full origin-center object-cover object-center transition-transform duration-500 ease-out ${
-                            isSelected ? 'scale-125' : 'group-hover:scale-125'
-                          }`}
-                        />
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            deleteModule(module.id);
-                          }}
-                          className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
-                          title="Delete module"
-                          aria-label={`Delete ${module.title}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-
-                      <span className="mt-3 block font-bold leading-snug text-slate-900">{module.title}</span>
-                      <span className="mt-0.5 block text-xs text-slate-500">{module.difficulty} · {module.lessons.length} lessons</span>
-                      <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-slate-200/90 transition-colors duration-300 group-hover:bg-violet-200/70">
-                        <span className="block h-full rounded-full bg-[#6F2DBD] transition-all duration-300" style={{ width: `${pct}%` }} />
-                      </span>
-                      <span className="mt-1 block text-[11px] font-medium text-slate-600">{pct}% complete</span>
-
+                    >
                       <div
-                        className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-out ${
-                          isSelected
-                            ? 'bg-[#8A36A7] text-white shadow-md shadow-purple-500/25'
-                            : 'bg-transparent text-[#8A36A7] group-hover:bg-[#8A36A7] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
+                        className={`pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(232,121,249,0.22),_rgba(167,139,250,0.12)_50%,_#fdfaff_100%)] transition-opacity duration-300 ease-out ${
+                          isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                         }`}
-                      >
-                        <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />
-                        <span>{pct > 0 ? 'Continue' : 'Start Module'}</span>
+                      />
+                      <div className="relative z-10">
+                        <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-24' : 'h-32'}`}>
+                          <img
+                            src={getModuleThumbnail(module.title)}
+                            alt={module.title}
+                            onError={(e) => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.src = '/module-banner.png';
+                            }}
+                            className={`absolute inset-0 h-full w-full origin-center object-cover object-center transition-transform duration-500 ease-out ${
+                              isSelected ? 'scale-125' : 'group-hover:scale-125'
+                            }`}
+                          />
+                          {isDone && (
+                            <span className="absolute left-2.5 top-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-emerald-600/95 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
+                              <CheckCircle2 className="h-3 w-3" /> Completed
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteModule(module.id);
+                            }}
+                            className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
+                            title="Delete module"
+                            aria-label={`Delete ${module.title}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        <span className="mt-3 block font-bold leading-snug text-slate-900">{module.title}</span>
+                        <span className="mt-0.5 block text-xs text-slate-500">{module.difficulty} · {module.lessons.length} lessons</span>
+                        <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-slate-200/90 transition-colors duration-300 group-hover:bg-violet-200/70">
+                          <span className="block h-full rounded-full bg-[#6F2DBD] transition-all duration-300" style={{ width: `${pct}%` }} />
+                        </span>
+                        <span className="mt-1 block text-[11px] font-medium text-slate-600">{pct}% complete</span>
+
+                        <div
+                          className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-out ${
+                            isSelected
+                              ? 'bg-[#8A36A7] text-white shadow-md shadow-purple-500/25'
+                              : 'bg-transparent text-[#8A36A7] group-hover:bg-[#8A36A7] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
+                          }`}
+                        >
+                          <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />
+                          <span>{isDone ? 'Review Module' : pct > 0 ? 'Continue' : 'Start Module'}</span>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  );
+                };
+
+                const gridClass = hasSelection
+                  ? 'space-y-3'
+                  : 'grid grid-cols-1 gap-5 md:grid-cols-2';
+
+                return (
+                  <>
+                    {(notDoneTopics.length > 0 || notDoneModules.length > 0) && (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between px-0.5">
+                          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                            In Progress &amp; Not Done ({notDoneTopics.length + notDoneModules.length})
+                          </h2>
+                        </div>
+                        <div className={gridClass}>
+                          {notDoneTopics.map(renderTopicCard)}
+                          {notDoneModules.map(renderModuleCard)}
+                        </div>
+                      </div>
+                    )}
+
+                    {(doneTopics.length > 0 || doneModules.length > 0) && (
+                      <div className="space-y-3 border-t border-slate-200/80 pt-5">
+                        <div className="flex items-center gap-1.5 px-0.5">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                          <h2 className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                            Completed ({doneTopics.length + doneModules.length})
+                          </h2>
+                        </div>
+                        <div className={gridClass}>
+                          {doneTopics.map(renderTopicCard)}
+                          {doneModules.map(renderModuleCard)}
+                        </div>
+                      </div>
+                    )}
+                  </>
                 );
-              })}
+              })()}
               {filteredExploredTopics.length === 0 && filteredModules.length === 0 && (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center text-xs leading-5 text-slate-500">
                   {debouncedSearch || statusFilter
