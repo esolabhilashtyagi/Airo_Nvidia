@@ -1,7 +1,7 @@
 import { RequiredLabel } from '../../components/common/RequiredMark';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Bookmark, Search, ArrowRight, AlertCircle, Sparkles, Download, CheckCircle, Copy, Check, X, ChevronDown } from 'lucide-react';
+import { Bookmark, Search, ArrowRight, AlertCircle, Sparkles, Download, CheckCircle, Copy, Check, ChevronDown } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { questionsApi, companyIntelApi } from '../../api/services';
 import type {
@@ -113,7 +113,7 @@ export function QuestionBankPage() {
   const [generatingNemotron, setGeneratingNemotron] = useState(false);
   const [scrapingLive, setScrapingLive] = useState(false);
   const [scrapeSuccessMsg, setScrapeSuccessMsg] = useState('');
-  const [targetYoE, setTargetYoE] = useState<number>(3.5);
+  const [targetYoE, setTargetYoE] = useState<number | null>(null);
   const [targetSkills, setTargetSkills] = useState<string>('');
   const [targetRole, setTargetRole] = useState<string>('');
   const [customRoleInput, setCustomRoleInput] = useState<string>('');
@@ -134,20 +134,27 @@ export function QuestionBankPage() {
       questionsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [companyQuestions.length, synthesizedRoundQs.length, companyLoading]);
+  const [companyDropdownOpen, setCompanyDropdownOpen] = useState(false);
+  const [industryDropdownOpen, setIndustryDropdownOpen] = useState(false);
+  const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
+  const [roleSearchInput, setRoleSearchInput] = useState('');
+  const [dynamicRounds, setDynamicRounds] = useState<{ id: string; label: string }[]>(CANONICAL_ROUNDS);
 
   const effectiveRole = targetRole === 'custom' ? customRoleInput.trim() || 'Software Engineer' : targetRole;
   const isStartupOrUnindexed =
     entityMode === 'startup' ||
     selectedCompany.toLowerCase() === 'startup' ||
     (companies.length > 0 && !companies.some((c) => c.name.toLowerCase() === selectedCompany.toLowerCase()));
-  const filteredCompanies = customCompanyInput.trim()
+  const isCompanyExactMatch = customCompanyInput.trim().toLowerCase() === selectedCompany.toLowerCase();
+  const filteredCompanies = customCompanyInput.trim() && !isCompanyExactMatch
     ? companies.filter((c) => c.name.toLowerCase().includes(customCompanyInput.trim().toLowerCase()))
     : companies;
-  const filteredIndustries = industrySearchInput.trim()
+  const isIndustryExactMatch = industrySearchInput.trim().toLowerCase() === selectedIndustry.toLowerCase();
+  const filteredIndustries = industrySearchInput.trim() && !isIndustryExactMatch
     ? availableIndustries.filter((ind) => ind.toLowerCase().includes(industrySearchInput.trim().toLowerCase()))
     : availableIndustries;
 
-  const [scrapeLimit, setScrapeLimit] = useState<number>(100);
+  const [scrapeLimit] = useState<number>(150);
   const [scrapePlatforms, setScrapePlatforms] = useState<string[]>([
     'LeetCode',
     'GeeksforGeeks',
@@ -200,13 +207,13 @@ export function QuestionBankPage() {
         companyIntelApi.generateDorks({
           company: selectedCompany,
           role: effectiveRole,
-          yoe: targetYoE,
+          yoe: targetYoE ?? 3.5,
           skills: skillsArr,
         }),
         companyIntelApi.synthesizeRoundQuestions({
           company: selectedCompany,
           role: effectiveRole,
-          yoe: targetYoE,
+          yoe: targetYoE ?? 3.5,
           skills: skillsArr,
           round_number: selectedRound && selectedRound !== 'all' ? parseInt(selectedRound, 10) : undefined,
         }),
@@ -230,14 +237,14 @@ export function QuestionBankPage() {
         company: selectedCompany,
         industry: isStartupOrUnindexed && selectedIndustry ? selectedIndustry : undefined,
         role: effectiveRole,
-        yoe: targetYoE,
+        yoe: targetYoE ?? 3.5,
         skills: skillsArr,
         round_number: selectedRound && selectedRound !== 'all' ? parseInt(selectedRound, 10) : undefined,
         difficulty: companyDifficulty || undefined,
         platforms: scrapePlatforms,
         keyword: companySearchInput || '',
         limit: scrapeLimit,
-        max_pages: 3,
+        max_pages: scrapeLimit >= 100 ? 6 : 3,
       });
       const countStored = res.stored_in_database ?? 0;
       const countExtracted = res.extracted_questions_count ?? 0;
@@ -308,7 +315,7 @@ export function QuestionBankPage() {
 
   // Load Company Questions
   const loadCompanyQuestions = useCallback(async () => {
-    if (!selectedCompany) {
+    if (!selectedCompany.trim()) {
       setCompanyQuestions([]);
       setCompanyLoading(false);
       return;
@@ -323,7 +330,7 @@ export function QuestionBankPage() {
         difficulty: companyDifficulty || undefined,
         search: companySearch || undefined,
         page: companyPage,
-        limit: companyLimit,
+        limit: Math.max(100, scrapeLimit),
       };
       const response = await companyIntelApi.listQuestions(params);
       setCompanyQuestions(response ?? []);
@@ -332,7 +339,7 @@ export function QuestionBankPage() {
     } finally {
       setCompanyLoading(false);
     }
-  }, [selectedCompany, effectiveRole, selectedRound, companyCategory, companyDifficulty, companySearch, companyPage, companyLimit]);
+  }, [selectedCompany, effectiveRole, selectedRound, companyCategory, companyDifficulty, companySearch, companyPage, scrapeLimit]);
 
   // Initial Dynamic Metadata Directory (Companies, Roles, Categories)
   useEffect(() => {
@@ -363,6 +370,7 @@ export function QuestionBankPage() {
 
   // Update roles and categories when selectedCompany changes
   useEffect(() => {
+    if (!selectedCompany.trim()) return;
     let mounted = true;
     if (!selectedCompany) {
       return;
@@ -376,9 +384,6 @@ export function QuestionBankPage() {
         if (mounted) {
           if (roles?.length) {
             setAvailableRoles(roles);
-            if (targetRole !== 'custom' && !roles.includes(targetRole)) {
-              handleRoleChange(roles[0]);
-            }
           }
           if (cats?.length) setAvailableCategories(cats);
         }
@@ -391,6 +396,32 @@ export function QuestionBankPage() {
       mounted = false;
     };
   }, [selectedCompany]);
+
+  // Dynamically update Rounds dropdown when Company, Role, or YoE changes
+  useEffect(() => {
+    if (!selectedCompany.trim()) return;
+    let mounted = true;
+    async function refreshDynamicRounds() {
+      try {
+        const bp = await companyIntelApi.getBlueprint(selectedCompany, effectiveRole, targetYoE ?? 3.5);
+        if (mounted && bp?.rounds?.length) {
+          setDynamicRounds([
+            { id: '', label: 'All Rounds' },
+            ...bp.rounds.map((r: any) => ({
+              id: String(r.number),
+              label: r.name?.startsWith('Round ') ? r.name : `Round ${r.number}: ${r.name}`,
+            })),
+          ]);
+        }
+      } catch {
+        if (mounted) setDynamicRounds(CANONICAL_ROUNDS);
+      }
+    }
+    void refreshDynamicRounds();
+    return () => {
+      mounted = false;
+    };
+  }, [selectedCompany, effectiveRole, targetYoE]);
 
   useEffect(() => {
     if (activeTab === 'standard') {
@@ -524,8 +555,8 @@ export function QuestionBankPage() {
           type="button"
           onClick={() => setActiveTab('company')}
           className={`relative border-b-2 px-6 py-3 text-sm font-semibold transition ${activeTab === 'company'
-              ? 'border-violet-700 text-violet-800'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+            ? 'border-violet-700 text-violet-800'
+            : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
         >
           🏢 Authentic Company Interview Intel (FAANG & Tech)
@@ -535,8 +566,8 @@ export function QuestionBankPage() {
           type="button"
           onClick={() => setActiveTab('standard')}
           className={`relative border-b-2 px-6 py-3 text-sm font-semibold transition ${activeTab === 'standard'
-              ? 'border-violet-700 text-violet-800'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+            ? 'border-violet-700 text-violet-800'
+            : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
         >
           🎓 Standard Curriculum Practice Bank
@@ -587,37 +618,62 @@ export function QuestionBankPage() {
           <div className="rounded-2xl border border-violet-200/90 bg-white p-5 sm:p-6 shadow-sm space-y-5">
             {/* Stepper Status Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 tracking-tight">Interactive Question Preparation Flow</h3>
-                <p className="text-xs text-slate-500">Progressive targeted interview generation</p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { step: 1 as const, label: entityMode === 'startup' ? 'Startup & Industry' : 'Company' },
+                  { step: 2 as const, label: 'Role' },
+                  { step: 3 as const, label: 'YoE' },
+                  { step: 4 as const, label: 'Skills' },
+                  { step: 5 as const, label: 'Questions' },
+                ].map((item, idx) => {
+                  const isActive = flowStep === item.step;
+                  const isDone = flowStep > item.step;
+                  return (
+                    <div key={item.step} className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setFlowStep(item.step)}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition ${isActive
+                          ? 'bg-violet-700 text-white shadow-xs'
+                          : isDone
+                            ? 'bg-violet-100 text-violet-800 hover:bg-violet-200'
+                            : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                          }`}
+                      >
+                        <span
+                          className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold ${isActive
+                            ? 'bg-white text-violet-700'
+                            : isDone
+                              ? 'bg-violet-700 text-white'
+                              : 'bg-slate-300 text-slate-700'
+                            }`}
+                        >
+                          {isDone ? '✓' : item.step}
+                        </span>
+                        <span>{item.label}</span>
+                      </button>
+                      {idx < 4 && <span className="text-slate-300 text-xs">→</span>}
+                    </div>
+                  );
+                })}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                {selectedCompany && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-50 px-3 py-1 font-semibold text-violet-800 border border-violet-200 shadow-2xs">
-                    <span>{entityMode === 'startup' ? `Startup${selectedIndustry ? ` · ${selectedIndustry}` : ''}` : selectedCompany}</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedCompany('');
-                        setCustomCompanyInput('');
-                        setCompanyQuestions([]);
-                      }}
-                      className="flex h-3.5 w-3.5 items-center justify-center rounded-full hover:bg-violet-200 text-violet-600 transition cursor-pointer"
-                      title="Clear company"
-                    >
-                      <X className="h-2.5 w-2.5 stroke-[2.5]" />
-                    </button>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                {(entityMode === 'startup' || selectedCompany) && (
+                  <span className="rounded-md bg-violet-50 px-2 py-0.5 font-semibold text-violet-800 border border-violet-200">
+                    {entityMode === 'startup'
+                      ? `Startup${selectedIndustry ? ` · ${selectedIndustry}` : ''}`
+                      : selectedCompany}
                   </span>
                 )}
                 {flowStep >= 2 && effectiveRole && (
-                  <span className="rounded-md bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-800 border border-indigo-200">
+                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-800 border border-indigo-200">
                     {effectiveRole}
                   </span>
                 )}
-                {flowStep >= 3 && (
-                  <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold text-slate-700 border border-slate-200">
-                    {targetYoE}y exp
+                {flowStep >= 3 && targetYoE !== null && (
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-700 border border-slate-200">
+                    {targetYoE}y
                   </span>
                 )}
 
@@ -735,7 +791,7 @@ export function QuestionBankPage() {
                 </div>
 
                 {entityMode === 'company' ? (
-                  <div className="space-y-2.5 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                  <div className="relative space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();
@@ -744,37 +800,84 @@ export function QuestionBankPage() {
                           setSelectedIndustry('');
                           setCompanyPage(1);
                         }
+                        setCompanyDropdownOpen(false);
                         setFlowStep(2);
                       }}
                       className="flex flex-wrap items-center gap-2"
                     >
-                      <div className="relative flex-1 min-w-[200px]">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                      <div className="relative flex-1">
+                        <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                         <input
                           value={customCompanyInput}
-                          onChange={(e) => setCustomCompanyInput(e.target.value)}
-                          placeholder="Type company name for suggestions (e.g. Google, Stripe, Adobe)..."
-                          className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-600"
+                          onFocus={() => setCompanyDropdownOpen(true)}
+                          onBlur={() => setTimeout(() => setCompanyDropdownOpen(false), 150)}
+                          onChange={(e) => {
+                            setCustomCompanyInput(e.target.value);
+                            setCompanyDropdownOpen(true);
+                          }}
+                          placeholder="Type or click to pick company..."
+                          className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-600"
                         />
+
+                        {companyDropdownOpen && (
+                          <div className="absolute left-0 right-0 z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                            {filteredCompanies.map((c) => (
+                              <button
+                                key={c.name}
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  setSelectedCompany(c.name);
+                                  setSelectedIndustry('');
+                                  setCustomCompanyInput(c.name);
+                                  setCompanyPage(1);
+                                  setCompanyDropdownOpen(false);
+                                }}
+                                className={`flex w-full items-center px-3 py-2 text-left text-xs transition ${selectedCompany.toLowerCase() === c.name.toLowerCase()
+                                  ? 'bg-violet-50 font-semibold text-violet-800'
+                                  : 'text-slate-700 hover:bg-slate-50'
+                                  }`}
+                              >
+                                <span>{c.name}</span>
+                              </button>
+                            ))}
+
+                            {customCompanyInput.trim() && filteredCompanies.length === 0 && (
+                              <div className="p-1.5 space-y-1">
+                                <button
+                                  type="button"
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    setSelectedCompany(customCompanyInput.trim());
+                                    setSelectedIndustry('');
+                                    setCustomCompanyInput('');
+                                    setCompanyPage(1);
+                                    setCompanyDropdownOpen(false);
+                                  }}
+                                  className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                                >
+                                  <span>Use "{customCompanyInput.trim()}"</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    setEntityMode('startup');
+                                    setSelectedCompany('Startup');
+                                    setCompanyPage(1);
+                                    setCompanyDropdownOpen(false);
+                                    setIndustryDropdownOpen(true);
+                                  }}
+                                  className="flex w-full items-center justify-between rounded-md bg-emerald-50 px-2.5 py-2 text-left text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                                >
+                                  <span>"{customCompanyInput.trim()}" not indexed — Switch to Startup & pick Industry</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      {selectedCompany && (
-                        <div className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-violet-100/90 px-3 py-1.5 text-xs font-semibold text-violet-800 shadow-2xs shrink-0">
-                          <span>{selectedCompany}</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedCompany('');
-                              setCustomCompanyInput('');
-                              setCompanyQuestions([]);
-                            }}
-                            className="flex h-4 w-4 items-center justify-center rounded-full hover:bg-violet-200 text-violet-700 transition"
-                            title="Remove company"
-                          >
-                            <X className="h-3 w-3 stroke-[2.5]" />
-                          </button>
-                        </div>
-                      )}
-                      {customCompanyInput.trim() && customCompanyInput.trim().toLowerCase() !== selectedCompany.toLowerCase() && (
+                      {customCompanyInput.trim() && (
                         <button
                           type="submit"
                           className="inline-flex items-center gap-1.5 rounded-full bg-violet-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-violet-800 shadow-2xs transition shrink-0"
@@ -783,76 +886,50 @@ export function QuestionBankPage() {
                         </button>
                       )}
                     </form>
-
-                    <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
-                      {filteredCompanies.map((c) => (
-                        <button
-                          key={c.name}
-                          type="button"
-                          onClick={() => {
-                            setSelectedCompany(c.name);
-                            setSelectedIndustry('');
-                            setCompanyPage(1);
-                          }}
-                          className={`inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                            selectedCompany.toLowerCase() === c.name.toLowerCase()
-                              ? 'bg-violet-700 text-white shadow-xs ring-1 ring-violet-700'
-                              : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                          }`}
-                        >
-                          <span>{c.name}</span>
-                        </button>
-                      ))}
-                      {customCompanyInput.trim() && filteredCompanies.length === 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEntityMode('startup');
-                            setSelectedCompany('Startup');
-                            setCompanyPage(1);
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
-                        >
-                          <span>"{customCompanyInput.trim()}" not indexed — Switch to Startup & pick Industry</span>
-                        </button>
-                      )}
-                    </div>
                   </div>
                 ) : (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 space-y-2.5">
+                  <div className="relative rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 space-y-2">
                     <span className="block text-xs font-bold text-emerald-900">
-                      Startup Industry Suggestions {selectedIndustry ? `· Selected: ${selectedIndustry}` : '(Type or pick an industry)'}
+                      Startup Industry {selectedIndustry ? `· Selected: ${selectedIndustry}` : '(Click or type to see suggestions)'}
                     </span>
-                    <input
-                      value={industrySearchInput}
-                      onChange={(e) => {
-                        setIndustrySearchInput(e.target.value);
-                        if (e.target.value.trim()) setSelectedIndustry(e.target.value.trim());
-                      }}
-                      placeholder="Search or type industry (e.g. Fintech, AI/GenAI, SaaS, Healthcare, E-Commerce)..."
-                      className="w-full rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs text-slate-800 focus:border-emerald-600 focus:outline-none"
-                    />
-                    {filteredIndustries.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {filteredIndustries.map((ind) => (
-                          <button
-                            key={ind}
-                            type="button"
-                            onClick={() => {
-                              setSelectedIndustry(ind);
-                              setIndustrySearchInput(ind);
-                            }}
-                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                              selectedIndustry.toLowerCase() === ind.toLowerCase()
-                                ? 'bg-emerald-700 text-white'
-                                : 'border border-emerald-200 bg-white text-emerald-800 hover:bg-emerald-100'
-                            }`}
-                          >
-                            {ind}
-                          </button>
-                        ))}
-                      </div>
-                    )}
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-emerald-500" />
+                      <input
+                        value={industrySearchInput}
+                        onFocus={() => setIndustryDropdownOpen(true)}
+                        onBlur={() => setTimeout(() => setIndustryDropdownOpen(false), 150)}
+                        onChange={(e) => {
+                          setIndustrySearchInput(e.target.value);
+                          setIndustryDropdownOpen(true);
+                          if (e.target.value.trim()) setSelectedIndustry(e.target.value.trim());
+                        }}
+                        placeholder="Search or pick industry (e.g. Fintech, AI/GenAI, SaaS, Healthcare)..."
+                        className="w-full rounded-lg border border-emerald-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 focus:border-emerald-600 focus:outline-none"
+                      />
+
+                      {industryDropdownOpen && filteredIndustries.length > 0 && (
+                        <div className="absolute left-0 right-0 z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-emerald-200 bg-white py-1 shadow-lg">
+                          {filteredIndustries.map((ind) => (
+                            <button
+                              key={ind}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                setSelectedIndustry(ind);
+                                setIndustrySearchInput(ind);
+                                setIndustryDropdownOpen(false);
+                              }}
+                              className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition ${selectedIndustry.toLowerCase() === ind.toLowerCase()
+                                ? 'bg-emerald-50 font-semibold text-emerald-800'
+                                : 'text-slate-700 hover:bg-emerald-50/60'
+                                }`}
+                            >
+                              <span>{ind}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -863,8 +940,10 @@ export function QuestionBankPage() {
                       if (entityMode === 'company' && customCompanyInput.trim()) {
                         setSelectedCompany(customCompanyInput.trim());
                         setSelectedIndustry('');
-                        setCustomCompanyInput('');
                         setCompanyPage(1);
+                      }
+                      if (!roleSearchInput.trim() && effectiveRole) {
+                        setRoleSearchInput(effectiveRole);
                       }
                       setFlowStep(2);
                     }}
@@ -881,50 +960,74 @@ export function QuestionBankPage() {
               <div className="space-y-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Step 2: Select Target Role</h3>
-                  <p className="text-xs text-slate-500">Pick a suggested role or enter a custom role.</p>
+                  <p className="text-xs text-slate-500">Click or type to pick a role from the dropdown, or type any custom role.</p>
                 </div>
 
-                {availableRoles.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {availableRoles.map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => handleRoleChange(r)}
-                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                          targetRole === r
-                            ? 'bg-violet-700 text-white shadow-xs'
-                            : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                        }`}
-                      >
-                        {r}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() => handleRoleChange('custom')}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                        targetRole === 'custom'
-                          ? 'bg-indigo-700 text-white shadow-xs'
-                          : 'border border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
-                      }`}
-                    >
-                      + Custom Role
-                    </button>
-                  </div>
-                )}
+                <div className="relative rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                    <input
+                      value={roleSearchInput}
+                      onFocus={() => setRoleDropdownOpen(true)}
+                      onBlur={() => setTimeout(() => setRoleDropdownOpen(false), 150)}
+                      onChange={(e) => {
+                        setRoleSearchInput(e.target.value);
+                        setRoleDropdownOpen(true);
+                      }}
+                      placeholder="Click or type to pick role..."
+                      className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                    />
 
-                {(targetRole === 'custom' || availableRoles.length === 0) && (
-                  <input
-                    value={customRoleInput}
-                    onChange={(e) => {
-                      setCustomRoleInput(e.target.value);
-                      handleRoleChange('custom');
-                    }}
-                    placeholder="e.g. Senior Financial Analyst, Backend Engineer, Product Manager..."
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:ring-2 focus:ring-violet-500/20 focus:border-violet-600 focus:outline-none"
-                  />
-                )}
+                    {roleDropdownOpen && (
+                      <div className="absolute left-0 right-0 z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                        {availableRoles
+                          .filter(
+                            (r) =>
+                              !roleSearchInput.trim() ||
+                              roleSearchInput.trim().toLowerCase() === effectiveRole.toLowerCase() ||
+                              r.toLowerCase().includes(roleSearchInput.trim().toLowerCase())
+                          )
+                          .map((r) => (
+                            <button
+                              key={r}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                handleRoleChange(r);
+                                setRoleSearchInput(r);
+                                setRoleDropdownOpen(false);
+                              }}
+                              className={`flex w-full items-center px-3 py-2 text-left text-xs transition ${targetRole === r
+                                ? 'bg-violet-50 font-semibold text-violet-800'
+                                : 'text-slate-700 hover:bg-slate-50'
+                                }`}
+                            >
+                              <span>{r}</span>
+                            </button>
+                          ))}
+
+                        {roleSearchInput.trim() &&
+                          !availableRoles.some((r) => r.toLowerCase() === roleSearchInput.trim().toLowerCase()) && (
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              const typed = roleSearchInput.trim();
+                              setCustomRoleInput(typed);
+                              setTargetRole('custom');
+                              handleRoleChange('custom');
+                              setRoleSearchInput(typed);
+                              setRoleDropdownOpen(false);
+                            }}
+                            className="flex w-full items-center px-3 py-2 text-left text-xs font-semibold text-indigo-800 bg-indigo-50/70 hover:bg-indigo-100"
+                          >
+                            <span>Use custom role: "{roleSearchInput.trim()}"</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
 
                 <div className="flex items-center justify-between pt-1">
                   <button
@@ -953,38 +1056,38 @@ export function QuestionBankPage() {
                   <p className="text-xs text-slate-500">Choose your experience level or enter exact years.</p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {[
-                    { label: 'Intern (0y)', val: 0.0 },
-                    { label: 'Entry (1.5y)', val: 1.5 },
-                    { label: 'Mid (3.5y)', val: 3.5 },
-                    { label: 'Senior (6y)', val: 6.0 },
-                    { label: 'Staff (9y+)', val: 9.0 },
-                  ].map((tier) => (
-                    <button
-                      key={tier.label}
-                      type="button"
-                      onClick={() => setTargetYoE(tier.val)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                        targetYoE === tier.val
-                          ? 'bg-violet-700 text-white shadow-xs'
-                          : 'bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      {tier.label}
-                    </button>
-                  ))}
-                  <div className="flex items-center gap-1.5 ml-1">
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                  <select
+                    value={targetYoE === null ? '' : ([0, 1.5, 3.5, 6, 9].includes(targetYoE) ? String(targetYoE) : 'custom')}
+                    onChange={(e) => {
+                      if (e.target.value === '') {
+                        setTargetYoE(null);
+                      } else if (e.target.value !== 'custom') {
+                        setTargetYoE(parseFloat(e.target.value));
+                      }
+                    }}
+                    className="flex-1 min-w-[220px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                  >
+                    <option value="">Select experience level...</option>
+                    <option value="0">Intern (0 years)</option>
+                    <option value="1.5">Entry Level (1.5 years)</option>
+                    <option value="3.5">Mid Level (3.5 years)</option>
+                    <option value="6">Senior (6 years)</option>
+                    <option value="9">Staff / Principal (9+ years)</option>
+                    <option value="custom">Custom Years</option>
+                  </select>
+                  <div className="flex items-center gap-1.5">
                     <input
                       type="number"
                       step="0.5"
                       min="0"
                       max="30"
-                      value={targetYoE}
-                      onChange={(e) => setTargetYoE(parseFloat(e.target.value) || 0)}
-                      className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 text-center"
+                      value={targetYoE ?? ''}
+                      placeholder="0"
+                      onChange={(e) => setTargetYoE(e.target.value === '' ? null : (parseFloat(e.target.value) || 0))}
+                      className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 text-center focus:border-violet-600 focus:outline-none"
                     />
-                    <span className="text-slate-500 text-xs">yrs</span>
+                    <span className="text-slate-500 text-xs font-medium">yrs</span>
                   </div>
                 </div>
 
@@ -1021,42 +1124,6 @@ export function QuestionBankPage() {
                   placeholder="e.g. Financial Modeling, DCF, Variance Analysis or Python, Distributed Systems, RAG"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:ring-2 focus:ring-violet-500/20 focus:border-violet-600 focus:outline-none"
                 />
-
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
-                    <span className="font-semibold text-slate-700">Max Questions:</span>
-                    <select
-                      value={scrapeLimit}
-                      onChange={(e) => setScrapeLimit(parseInt(e.target.value, 10))}
-                      className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium focus:ring-1 focus:ring-violet-500 focus:outline-none"
-                    >
-                      <option value={30}>30 questions</option>
-                      <option value={50}>50 questions</option>
-                      <option value={100}>100 questions (Max)</option>
-                      <option value={150}>150 questions (Exhaustive)</option>
-                    </select>
-                  </label>
-
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-700">
-                    {['LeetCode', 'GeeksforGeeks', 'Reddit', 'Open Web'].map((plat) => {
-                      const isSelected = scrapePlatforms.includes(plat);
-                      return (
-                        <button
-                          key={plat}
-                          type="button"
-                          onClick={() => togglePlatform(plat)}
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition ${
-                            isSelected
-                              ? 'bg-violet-600 text-white shadow-xs'
-                              : 'bg-white border border-slate-300 text-slate-500 hover:bg-slate-50'
-                          }`}
-                        >
-                          {plat}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
 
                 <div className="flex items-center justify-between pt-1">
                   <button
@@ -1098,13 +1165,6 @@ export function QuestionBankPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setFlowStep(1)}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      Edit Flow
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => void handleLiveScrape()}
                       disabled={scrapingLive}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-violet-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-violet-800 disabled:opacity-80"
@@ -1114,12 +1174,10 @@ export function QuestionBankPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => void handleGenerateNemotron()}
-                      disabled={generatingNemotron}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-violet-300 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-800 hover:bg-violet-100 disabled:opacity-50"
+                      onClick={() => setFlowStep(1)}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>{generatingNemotron ? 'Synthesizing...' : 'Nemotron Dorks'}</span>
+                      Edit Flow
                     </button>
                     <button
                       type="button"
@@ -1165,7 +1223,7 @@ export function QuestionBankPage() {
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
               <span className="mr-2 text-xs font-bold uppercase tracking-wider text-slate-500">Rounds:</span>
               <div className="flex flex-wrap items-center gap-2">
-                {CANONICAL_ROUNDS.map((r) => (
+                {dynamicRounds.map((r) => (
                   <button
                     key={r.id}
                     type="button"
@@ -1689,7 +1747,7 @@ export function QuestionBankPage() {
                 Load more questions
               </button>
             )}
-            <aside className="h-fit rounded-xl border border-slate-200 bg-white p-5 lg:sticky lg:top-6">
+            <aside className="h-fit rounded-xl border border-slate-200 bg-white p-5 lg:sticky lg:top-6 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto">
               {selected ? (
                 <>
                   <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">

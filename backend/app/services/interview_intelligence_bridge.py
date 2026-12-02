@@ -130,7 +130,37 @@ class InterviewIntelligenceBridge:
     ) -> Tuple[List[CompanyInterviewQuestionDTO], int]:
         """Fetch verified company questions with multi-facet filters and pagination."""
         offset = (page - 1) * limit
-        clauses = ["verification_status = 'VERIFIED'"]
+        clauses = [
+            "verification_status = 'VERIFIED'",
+            "LENGTH(question_text) >= 50",
+            "question_text NOT LIKE '%in Data Structures, Algorithms, System Design%'",
+            "question_text NOT LIKE '%calibrated for %'",
+            "question_text NOT LIKE '- % - %'",
+            "question_text NOT LIKE '%: - %'",
+            "LOWER(question_text) NOT LIKE '%textbook%'",
+            "LOWER(question_text) NOT LIKE '%colab%'",
+            "LOWER(question_text) NOT LIKE '%how much of %'",
+            "LOWER(question_text) NOT LIKE '%when to use what%'",
+            "LOWER(question_text) NOT LIKE '%the post compares%'",
+            "LOWER(question_text) NOT LIKE '%minimal working example%'",
+            "LOWER(question_text) NOT LIKE '%arbitrary number of inputs%'",
+            "LOWER(question_text) NOT LIKE '%open source anomaly detection%'",
+            "LOWER(question_text) NOT LIKE '%issue at training%'",
+            "LOWER(question_text) NOT LIKE '%loss is decreasing%'",
+            "LOWER(question_text) NOT LIKE '%how to load %'",
+            "LOWER(question_text) NOT LIKE '%install cuda%'",
+            "LOWER(question_text) NOT LIKE '%windows 10%'",
+            "LOWER(question_text) NOT LIKE '%on windows%'",
+            "LOWER(question_text) NOT LIKE '%not able to identify%'",
+            "LOWER(question_text) NOT LIKE '%my tensorflow%'",
+            "LOWER(question_text) NOT LIKE '%pregnancy%'",
+            "LOWER(question_text) NOT LIKE '%the price is that%'",
+            "LOWER(question_text) NOT LIKE '%sigterm signal handling in pytorch%'",
+            "LOWER(question_text) NOT LIKE '%weighted average cost of capital%'",
+            "LOWER(question_text) NOT LIKE '%monolithic kernel%'",
+            "LOWER(question_text) NOT LIKE '%process and program and thread%'",
+            "LOWER(question_text) NOT LIKE '%in pytorch, cuda, transformers%'",
+        ]
         params: List[Any] = []
 
         if company:
@@ -140,6 +170,10 @@ class InterviewIntelligenceBridge:
         if role:
             clauses.append("job_role LIKE ?")
             params.append(f"%{role.strip()}%")
+            r_low = role.strip().lower()
+            if not any(k in r_low for k in ["product", "pm", "marketing", "sales", "growth"]):
+                clauses.append("question_text NOT LIKE 'Sense: %'")
+                clauses.append("question_text NOT LIKE 'CAC: %'")
 
         if category:
             clauses.append("question_category = ?")
@@ -172,7 +206,7 @@ class InterviewIntelligenceBridge:
                        original_url, confidence_score, verification_status, skills_tested
                 FROM interview_questions
                 WHERE {where_sql}
-                ORDER BY round_number ASC, confidence_score DESC, id ASC
+                ORDER BY round_number ASC, id DESC
                 LIMIT ? OFFSET ?
             """
             cur.execute(data_query, params + [limit, offset])

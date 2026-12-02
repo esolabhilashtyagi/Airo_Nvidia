@@ -179,8 +179,63 @@ class LiveWebScraper:
             "gambling", "wire transfer", "intermediary bank", "pronounce", "procounce",
             "additional income", "full-time job", "new car vs used", "compare value",
             "index funds vs", "improve a person's finance knowledge", "help my non-retired",
+            "textbook", "book recommendation", "which course", "best resource", "study guide",
+            "my code", "my model", "my dataset", "my training", "colab", "jupyter",
+            "minimal working example", "issue at ", "error when", "doesn't work", "not improving",
+            "how to load ", "how can i load", "in my script", "from local/",
+            "install cuda", "visual studio", "windows 10", "windows 11", "on windows",
+            "on my gpu", "not able to", "my tensorflow", "my pytorch", "pregnancy",
+            "aws g4dn", "the price is that", "weighted average cost of capital", "discounted cash flow",
+            "* - *", "how much of ", "when to use what", "is it worth", "should i learn",
+            "the post compares", "in this article", "in this post", "in this blog",
         ]
         return any(term in t_low for term in noise_terms)
+
+    def _is_relevant_to_request(
+        self, text: str, role_attrs: Dict[str, Any], skills_target: List[str]
+    ) -> bool:
+        """Ensure scraped open-source questions actually match the requested role and skills."""
+        t_low = (text or "").lower()
+        if len(t_low.split()) < 7 or len(t_low) < 40:
+            return False
+
+        # Always reject off-topic PM/Marketing chatter in engineering/AI/finance roles
+        pm_mkt_terms = ["subscription monetization", "customer lifetime value", "cac:", "ltv", "paid acquisition", "google maps enterprise fleets"]
+        if role_attrs.get("role_family") not in ["PRODUCT", "MARKETING", "SALES"]:
+            if any(term in t_low for term in pm_mkt_terms):
+                return False
+
+        skill_hits = any(s.lower() in t_low for s in (skills_target or []) if len(s.strip()) >= 2)
+        if skill_hits:
+            return True
+
+        if role_attrs.get("is_ai_ml"):
+            ai_terms = [
+                "pytorch", "tensorflow", "transformer", "attention", "rag", "llm", "model",
+                "training", "inference", "embedding", "vector", "neural", "gradient", "loss",
+                "quantization", "fine-tun", "cuda", "gpu", "machine learning", "deep learning",
+                "lstm", "cnn", "nlp", "token", "classification", "regression", "anomaly",
+                "clustering", "feature", "dataset", "backprop", "overfitting", "rag", "langchain",
+            ]
+            return any(term in t_low for term in ai_terms)
+
+        if role_attrs.get("role_family") == "FINANCE":
+            fin_terms = [
+                "finance", "financial", "dcf", "wacc", "ebitda", "fp&a", "variance", "budget",
+                "forecast", "accounting", "gaap", "ifrs", "balance sheet", "cash flow", "valuation",
+                "revenue", "margin", "depreciation", "audit", "treasury", "credit", "excel",
+            ]
+            return any(term in t_low for term in fin_terms)
+
+        if role_attrs.get("is_design"):
+            design_terms = ["ux", "ui", "design", "wireframe", "prototype", "figma", "accessibility", "usability", "user research"]
+            return any(term in t_low for term in design_terms)
+
+        if role_attrs.get("is_product"):
+            pm_terms = ["product", "metric", "north star", "roadmap", "experiment", "a/b", "retention", "funnel", "user", "pricing"]
+            return any(term in t_low for term in pm_terms)
+
+        return True
 
     def _extract_question_skills(
         self, q_text: str, role_attrs: Dict[str, Any], fallback_skills: List[str]
@@ -280,6 +335,10 @@ class LiveWebScraper:
         if len(words) < 8 or len(t) < 35 or len(t) > 700:
             return False
 
+        # Reject multi-bullet syllabus/topic dumps (e.g. "- Firewalls - Different type - 3 way handshaking ... ?")
+        if t.count(" - ") >= 2 or ": -" in t or t.startswith("- "):
+            return False
+
         t_low = t.lower()
         for pat in GARBAGE_PATTERNS:
             if re.search(pat, t_low):
@@ -298,7 +357,10 @@ class LiveWebScraper:
             "array", "tree", "graph", "cache", "string", "query", "sql", "thread", "lock",
             "concurrency", "database", "latency", "system", "service", "algorithm", "dp",
             "heap", "queue", "stack", "list", "memory", "server", "metric", "network", "socket",
-            "sharding", "kafka", "redis", "transaction", "index", "raft", "paxos"
+            "sharding", "kafka", "redis", "transaction", "index", "raft", "paxos",
+            "pytorch", "tensorflow", "transformer", "attention", "rag", "embedding", "llm",
+            "model", "training", "inference", "gradient", "loss", "quantization", "fine-tun",
+            "token", "gpu", "cuda", "neural", "vector", "classification", "regression",
         ]
         has_tech = any(w in t_low for w in tech_words)
 
@@ -361,6 +423,7 @@ class LiveWebScraper:
         diff_target = difficulty.strip() if difficulty and difficulty.strip().lower() not in ["all", "all difficulties", "any", ""] else None
         platforms_target = platforms if platforms else ["LeetCode", "GeeksforGeeks", "Reddit", "Open Web"]
         limit_target = limit or 30
+        scrape_scale = max(1, (limit_target + 29) // 30)
 
         cursor_page = workflow_state.get_cursor_page(comp_target, role_target)
         logger.info(
@@ -382,7 +445,7 @@ class LiveWebScraper:
                     company=comp_target,
                     role=role_target,
                     page=cursor_page,
-                    max_articles=4,
+                    max_articles=min(15, 4 * scrape_scale),
                     yoe=yoe_target,
                     skills=skills_target,
                     round_number=round_target,
@@ -412,10 +475,12 @@ class LiveWebScraper:
             nonlocal scraped_sources_count
             try:
                 lc = LeetCodeCollector()
-                lc_items = await lc.collect(limit=6)
+                lc_items = await lc.collect(limit=min(30, 6 * scrape_scale))
                 scraped_sources_count += min(len(lc_items), 3)
                 for item in lc_items:
                     for eq in self._extract_questions_from_text(item.get("raw_text", ""), default_company=comp_target):
+                        if not self._is_relevant_to_request(eq["question_text"], role_attrs, skills_target):
+                            continue
                         q_hash = get_dedup_hash(eq["question_text"])
                         if q_hash not in seen_hashes:
                             seen_hashes.add(q_hash)
@@ -441,10 +506,12 @@ class LiveWebScraper:
             nonlocal scraped_sources_count
             try:
                 gfg = GFGCollector()
-                gfg_items = await gfg.collect(limit=6)
+                gfg_items = await gfg.collect(limit=min(30, 6 * scrape_scale))
                 scraped_sources_count += min(len(gfg_items), 3)
                 for item in gfg_items:
                     for eq in self._extract_questions_from_text(item.get("raw_text", ""), default_company=comp_target):
+                        if not self._is_relevant_to_request(eq["question_text"], role_attrs, skills_target):
+                            continue
                         q_hash = get_dedup_hash(eq["question_text"])
                         if q_hash not in seen_hashes:
                             seen_hashes.add(q_hash)
@@ -470,10 +537,12 @@ class LiveWebScraper:
             nonlocal scraped_sources_count
             try:
                 rc = RedditCollector()
-                rc_items = await rc.collect(limit=6)
+                rc_items = await rc.collect(limit=min(30, 6 * scrape_scale))
                 scraped_sources_count += min(len(rc_items), 3)
                 for item in rc_items:
                     for eq in self._extract_questions_from_text(item.get("raw_text", ""), default_company=comp_target):
+                        if not self._is_relevant_to_request(eq["question_text"], role_attrs, skills_target):
+                            continue
                         q_hash = get_dedup_hash(eq["question_text"])
                         if q_hash not in seen_hashes:
                             seen_hashes.add(q_hash)
@@ -498,67 +567,69 @@ class LiveWebScraper:
         async def fetch_stackexchange():
             nonlocal scraped_sources_count
             try:
-                site = "softwareengineering"
+                sites = ["softwareengineering"]
                 if role_attrs.get("is_design"):
-                    site = "ux"
-                elif role_attrs.get("is_finance"):
-                    site = "money"
-                elif role_attrs.get("is_ai_ml") or role_attrs.get("is_data"):
-                    site = "datascience"
+                    sites = ["ux"]
+                elif role_attrs.get("role_family") == "FINANCE":
+                    sites = ["money"]
+                elif role_attrs.get("is_ai_ml"):
+                    sites = ["datascience", "ai"]
+                elif role_attrs.get("is_data"):
+                    sites = ["datascience", "stats"]
 
-                q_terms = []
-                if skills_target:
-                    q_terms.append(skills_target[0])
-                elif role_attrs.get("is_tech"):
-                    q_terms.append("system design")
-                else:
-                    q_terms.append(role_target.split()[0])
-                query_str = " ".join(q_terms)
+                queries_to_run = [s for s in (skills_target or [])[:2] if s.strip()]
+                if not queries_to_run:
+                    queries_to_run = ["system design" if role_attrs.get("is_tech") and not role_attrs.get("is_ai_ml") else role_target]
 
-                async with httpx.AsyncClient(timeout=6.0, headers={"User-Agent": "AAIRO-Intel/1.0"}) as client:
-                    resp = await client.get(
-                        "https://api.stackexchange.com/2.3/search/advanced",
-                        params={
-                            "order": "desc",
-                            "sort": "votes",
-                            "q": query_str,
-                            "site": site,
-                            "pagesize": 15,
-                            "filter": "withbody",
-                        },
-                    )
-                    if resp.status_code == 200:
-                        items = resp.json().get("items", [])
-                        if items:
-                            scraped_sources_count += 1
-                        for it in items:
-                            title = html.unescape(str(it.get("title") or "").strip())
-                            if not title or len(title) < 15:
+                async with httpx.AsyncClient(timeout=8.0, headers={"User-Agent": "AAIRO-Intel/1.0"}) as client:
+                    for site in sites:
+                        for query_str in queries_to_run:
+                            resp = await client.get(
+                                "https://api.stackexchange.com/2.3/search/advanced",
+                                params={
+                                    "order": "desc",
+                                    "sort": "votes",
+                                    "q": query_str,
+                                    "site": site,
+                                    "pagesize": min(50, 15 * scrape_scale),
+                                    "filter": "withbody",
+                                },
+                            )
+                            if resp.status_code != 200:
                                 continue
-                            if not title.endswith("?"):
-                                title = f"{title}?"
-                            if self._is_non_interview_noise(title):
-                                continue
-                            q_text = strip_question_wrappers(title)
-                            q_hash = get_dedup_hash(q_text)
-                            if q_hash not in seen_hashes:
-                                seen_hashes.add(q_hash)
-                                r_num, r_name = self._infer_round(q_text, role_attrs=role_attrs)
-                                candidate_questions.append({
-                                    "company_name": comp_target,
-                                    "job_role": role_target,
-                                    "question_text": q_text,
-                                    "question_category": self.nlp.classify_question(q_text, round_number=round_target or r_num, interview_round=r_name, role_family=role_attrs.get("role_family"))["category"],
-                                    "difficulty": diff_target or self._infer_difficulty(q_text),
-                                    "round_number": round_target or r_num,
-                                    "interview_round": r_name,
-                                    "skills_tested": self._extract_question_skills(q_text, role_attrs, skills_target),
-                                    "source_platform": f"StackExchange ({site})",
-                                    "original_url": it.get("link", f"https://{site}.stackexchange.com"),
-                                    "confidence_score": 0.90,
-                                    "verification_status": "COMMUNITY_DISCUSSION",
-                                    "years_of_experience": yoe_target,
-                                })
+                            items = resp.json().get("items", [])
+                            if items:
+                                scraped_sources_count += 1
+                            for it in items:
+                                title = html.unescape(str(it.get("title") or "").strip())
+                                if not title or len(title) < 20:
+                                    continue
+                                if not title.endswith("?"):
+                                    title = f"{title}?"
+                                if self._is_non_interview_noise(title):
+                                    continue
+                                q_text = strip_question_wrappers(title)
+                                if not self._is_relevant_to_request(q_text, role_attrs, skills_target):
+                                    continue
+                                q_hash = get_dedup_hash(q_text)
+                                if q_hash not in seen_hashes:
+                                    seen_hashes.add(q_hash)
+                                    r_num, r_name = self._infer_round(q_text, role_attrs=role_attrs)
+                                    candidate_questions.append({
+                                        "company_name": comp_target,
+                                        "job_role": role_target,
+                                        "question_text": q_text,
+                                        "question_category": self.nlp.classify_question(q_text, round_number=round_target or r_num, interview_round=r_name, role_family=role_attrs.get("role_family"))["category"],
+                                        "difficulty": diff_target or self._infer_difficulty(q_text),
+                                        "round_number": round_target or r_num,
+                                        "interview_round": r_name,
+                                        "skills_tested": self._extract_question_skills(q_text, role_attrs, skills_target),
+                                        "source_platform": f"StackExchange ({site})",
+                                        "original_url": it.get("link", f"https://{site}.stackexchange.com"),
+                                        "confidence_score": 0.90,
+                                        "verification_status": "COMMUNITY_DISCUSSION",
+                                        "years_of_experience": yoe_target,
+                                    })
             except Exception as e:
                 logger.debug(f"StackExchange fetch notice: {e}")
 
@@ -573,17 +644,17 @@ class LiveWebScraper:
                 async with httpx.AsyncClient(timeout=6.0, headers=self.headers) as client:
                     resp = await client.get(
                         "https://dev.to/api/articles",
-                        params={"tag": "interview", "per_page": 6, "top": 60},
+                        params={"tag": "interview", "per_page": min(20, 6 * scrape_scale), "top": 60},
                     )
                     articles_meta = resp.json() if resp.status_code == 200 else []
                     if tag != "interview":
                         resp2 = await client.get(
                             "https://dev.to/api/articles",
-                            params={"tag": tag, "per_page": 4, "top": 60},
+                            params={"tag": tag, "per_page": min(12, 4 * scrape_scale), "top": 60},
                         )
                         if resp2.status_code == 200:
                             articles_meta = (articles_meta or []) + (resp2.json() or [])
-                    for art_meta in (articles_meta or [])[:4]:
+                    for art_meta in (articles_meta or [])[:min(12, 4 * scrape_scale)]:
                         art_id = art_meta.get("id")
                         art_url = art_meta.get("url", "https://dev.to")
                         if not art_id:
@@ -595,7 +666,9 @@ class LiveWebScraper:
                         if body_md:
                             scraped_sources_count += 1
                             extracted = self._extract_questions_from_text(body_md, default_company=comp_target)
-                            for eq in extracted[:8]:
+                            for eq in extracted[:min(25, 8 * scrape_scale)]:
+                                if not self._is_relevant_to_request(eq["question_text"], role_attrs, skills_target):
+                                    continue
                                 q_hash = get_dedup_hash(eq["question_text"])
                                 if q_hash not in seen_hashes:
                                     seen_hashes.add(q_hash)
@@ -620,16 +693,17 @@ class LiveWebScraper:
         async def fetch_github_dynamic():
             nonlocal scraped_sources_count
             try:
-                search_q = f"{skills_target[0] if skills_target else role_target} interview questions"
+                role_q = "machine learning llm pytorch" if "ai" in role_target.lower() or "ml" in role_target.lower() else role_target
+                search_q = f"{' '.join(skills_target[:2]) if skills_target else role_q} interview questions"
                 async with httpx.AsyncClient(timeout=6.0, headers={"User-Agent": "AAIRO-Intel/1.0"}) as client:
                     resp = await client.get(
                         "https://api.github.com/search/repositories",
-                        params={"q": search_q, "sort": "stars", "per_page": 3},
+                        params={"q": search_q, "sort": "stars", "per_page": min(8, 3 * scrape_scale)},
                     )
                     if resp.status_code != 200:
                         return
                     repos = resp.json().get("items", [])
-                    for repo in repos[:2]:
+                    for repo in repos[:min(6, 2 * scrape_scale)]:
                         full_name = repo.get("full_name")
                         branch = repo.get("default_branch", "main")
                         html_url = repo.get("html_url", "https://github.com")
@@ -640,8 +714,10 @@ class LiveWebScraper:
                         if raw_resp.status_code != 200:
                             continue
                         scraped_sources_count += 1
-                        extracted = self._extract_questions_from_text(raw_resp.text[:60000], default_company=comp_target)
-                        for eq in extracted[:15]:
+                        extracted = self._extract_questions_from_text(raw_resp.text[:120000], default_company=comp_target)
+                        for eq in extracted[:min(45, 15 * scrape_scale)]:
+                            if not self._is_relevant_to_request(eq["question_text"], role_attrs, skills_target):
+                                continue
                             q_hash = get_dedup_hash(eq["question_text"])
                             if q_hash not in seen_hashes:
                                 seen_hashes.add(q_hash)
@@ -684,7 +760,10 @@ class LiveWebScraper:
 
         if net_tasks:
             try:
-                await asyncio.wait_for(asyncio.gather(*net_tasks, return_exceptions=True), timeout=8.0)
+                await asyncio.wait_for(
+                    asyncio.gather(*net_tasks, return_exceptions=True),
+                    timeout=14.0 if limit_target >= 100 else 8.0,
+                )
             except Exception:
                 pass
 
@@ -824,6 +903,14 @@ class LiveWebScraper:
         if industry_target:
             for q in clean_candidates:
                 q["industry"] = industry_target
+
+        # Enforce accurate Machine Learning category for AI/ML questions (prevents "neural network" -> "Computer Networks")
+        for q in clean_candidates:
+            qt_low = q.get("question_text", "").lower()
+            if role_attrs.get("is_ai_ml") or any(
+                k in qt_low for k in ["pytorch", "tensorflow", "transformer", "neural", "llm", "bert", "vit", "cuda", "attention", "diffusion", "gan", "rag"]
+            ):
+                q["question_category"] = "Machine Learning"
 
         # Bulk insert into database with deduplication
         stored_count = 0
