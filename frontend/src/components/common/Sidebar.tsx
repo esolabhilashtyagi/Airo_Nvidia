@@ -41,9 +41,9 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onNavigate?: () => void }
           <CandidateAvatar gender={profile?.avatar_gender} size={44} label={`${user?.full_name || 'Candidate'} avatar`} />
           <div className="min-w-0">
             <img
-              src="/aairo-edu-logo.svg"
+              src="/aairo-edu-logo.png"
               alt="AAIRO edu"
-              className="h-7 w-auto max-w-[140px] object-contain object-left"
+              className="h-9 w-auto max-w-[165px] object-contain object-left"
             />
             <p className="text-[11px] text-slate-500 mt-0.5">Career Learning Platform</p>
           </div>
