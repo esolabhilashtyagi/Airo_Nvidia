@@ -363,7 +363,7 @@ export function ModulesPage() {
                           src="/module-banner.png"
                           alt=""
                           aria-hidden="true"
-                          className="absolute inset-0 h-full w-full object-cover object-right transition-transform duration-300 ease-out group-hover:scale-105"
+                          className="absolute inset-0 h-full w-full object-cover object-right transition-all duration-300 ease-out"
                         />
                         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
                         <div className="relative z-10 flex h-full w-[68%] flex-col justify-between p-2.5 text-white">
@@ -416,24 +416,19 @@ export function ModulesPage() {
                   <div
                     key={module.id}
                     onClick={() => setSelectedId(module.id)}
-                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-violet-300/70 hover:shadow-[0_14px_34px_-10px_rgba(124,58,237,0.22)] ${
+                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-purple-300 hover:bg-[#FAF5FF]/70 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
                       isSelected
-                        ? 'border-violet-300/90 bg-white shadow-[0_12px_28px_-10px_rgba(124,58,237,0.2)]'
+                        ? 'border-purple-300 bg-[#FAF5FF]/70 shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
                         : 'border-slate-200/80 bg-white shadow-2xs'
                     }`}
                   >
-                    <div
-                      className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f3e8ff]/90 via-[#faf5ff]/60 to-white transition-opacity duration-300 ease-out ${
-                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                      }`}
-                    />
-                    <div className="relative z-10">
+                    <div>
                       <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#070312]">
                         <img
                           src="/module-banner.png"
                           alt=""
                           aria-hidden="true"
-                          className="absolute inset-0 h-full w-full object-cover object-right transition-all duration-500 ease-out group-hover:scale-110 group-hover:brightness-110"
+                          className="absolute inset-0 h-full w-full object-cover object-right transition-all duration-300 ease-out"
                         />
                         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
                         <div className="relative z-10 flex h-full w-[68%] flex-col justify-between p-2.5 text-white">

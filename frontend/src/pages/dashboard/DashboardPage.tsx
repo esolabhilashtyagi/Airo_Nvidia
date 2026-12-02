@@ -323,7 +323,7 @@ export const DashboardPage: React.FC = () => {
                             src="/module-banner.png"
                             alt=""
                             aria-hidden="true"
-                            className="absolute inset-0 h-full w-full object-cover object-right transition-transform duration-300 ease-out group-hover:scale-105"
+                            className="absolute inset-0 h-full w-full object-cover object-right transition-all duration-300 ease-out"
                           />
                           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
                           <div className="relative z-10 flex h-full w-[64%] flex-col justify-between p-3.5 text-white">
