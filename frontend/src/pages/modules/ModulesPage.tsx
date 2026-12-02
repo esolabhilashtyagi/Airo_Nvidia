@@ -372,7 +372,7 @@ export function ModulesPage() {
             </div>
             <nav
               aria-label="Available learning modules"
-              className={hasSelection ? 'space-y-5 max-h-[680px] overflow-y-auto p-1' : 'space-y-6 p-1'}
+              className={hasSelection ? 'space-y-5 max-h-[680px] overflow-y-auto p-1' : 'mx-auto max-w-4xl space-y-6 p-1'}
             >
               {(() => {
                 const getTopicPct = (topic: TopicExploration) => {
@@ -544,7 +544,7 @@ export function ModulesPage() {
 
                 const gridClass = hasSelection
                   ? 'space-y-3'
-                  : 'grid grid-cols-1 gap-5 md:grid-cols-2 max-w-4xl';
+                  : 'mx-auto grid max-w-4xl grid-cols-1 gap-5 md:grid-cols-2';
 
                 return (
                   <>
