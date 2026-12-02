@@ -419,7 +419,7 @@ export const DashboardPage: React.FC = () => {
                             }`}
                           >
                             <div
-                              className="h-full rounded-full bg-[#8A36A7] transition-all duration-300 ease-out"
+                              className="h-full rounded-full bg-[#6F2DBD] transition-all duration-300 ease-out"
                               style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                             />
                           </div>

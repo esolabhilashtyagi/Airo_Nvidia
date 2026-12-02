@@ -393,7 +393,7 @@ export function ModulesPage() {
                       <span className="mt-3 block font-bold leading-snug text-slate-900">{topic.broad_topic}</span>
                       <span className="mt-0.5 block text-xs text-slate-500">{topic.ai_generated ? 'AI Topic' : 'Topic'} · {topic.subtopics.length} subtopics</span>
                       <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-slate-200/90 transition-colors duration-300 group-hover:bg-violet-200/70">
-                        <span className="block h-full rounded-full bg-violet-600 transition-all duration-300" style={{ width: `${pct}%` }} />
+                        <span className="block h-full rounded-full bg-[#6F2DBD] transition-all duration-300" style={{ width: `${pct}%` }} />
                       </span>
                       <span className="mt-1 block text-[11px] font-medium text-slate-600">{pct}% complete</span>
 
@@ -459,7 +459,7 @@ export function ModulesPage() {
                       <span className="mt-3 block font-bold leading-snug text-slate-900">{module.title}</span>
                       <span className="mt-0.5 block text-xs text-slate-500">{module.difficulty} · {module.lessons.length} lessons</span>
                       <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-slate-200/90 transition-colors duration-300 group-hover:bg-violet-200/70">
-                        <span className="block h-full rounded-full bg-violet-600 transition-all duration-300" style={{ width: `${pct}%` }} />
+                        <span className="block h-full rounded-full bg-[#6F2DBD] transition-all duration-300" style={{ width: `${pct}%` }} />
                       </span>
                       <span className="mt-1 block text-[11px] font-medium text-slate-600">{pct}% complete</span>
 
