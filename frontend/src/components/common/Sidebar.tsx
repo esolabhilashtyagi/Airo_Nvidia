@@ -38,7 +38,6 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onNavigate?: () => void }
       <aside className={`${mobileOpen ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-50 h-screen w-72 shrink-0 flex-col border-r border-violet-100 bg-white text-slate-700 select-none md:sticky md:top-0 md:z-auto md:flex`}>
         {/* Brand Header */}
         <div className="h-[5.5rem] flex items-center px-6 border-b border-violet-100 gap-3">
-          <CandidateAvatar gender={profile?.avatar_gender} size={44} label={`${user?.full_name || 'Candidate'} avatar`} />
           <div className="min-w-0">
             <img
               src="/aairo-edu-logo.png"
