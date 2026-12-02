@@ -368,11 +368,11 @@ export function ModulesPage() {
                           src="/module-banner.png"
                           alt=""
                           aria-hidden="true"
-                          className={`absolute inset-0 h-full w-full object-cover object-right transition-transform duration-500 ease-out ${
-                            isSelected ? 'scale-[1.18]' : 'group-hover:scale-[1.18]'
+                          className={`absolute inset-0 h-full w-full object-cover object-right brightness-125 contrast-110 transition-all duration-500 ease-out ${
+                            isSelected ? 'scale-125 brightness-135' : 'group-hover:scale-125 group-hover:brightness-135'
                           }`}
                         />
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#090418] via-[#0c0620]/85 via-48% to-transparent" />
                         <div className="relative z-10 flex h-full w-[68%] flex-col justify-between p-2.5 text-white">
                           <span className="inline-flex w-fit items-center rounded-full bg-violet-500/20 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-violet-200 ring-1 ring-inset ring-violet-400/30">
                             {topic.ai_generated ? 'AI Topic' : 'Topic'}
@@ -440,11 +440,11 @@ export function ModulesPage() {
                           src="/module-banner.png"
                           alt=""
                           aria-hidden="true"
-                          className={`absolute inset-0 h-full w-full object-cover object-right transition-transform duration-500 ease-out ${
-                            isSelected ? 'scale-[1.18]' : 'group-hover:scale-[1.18]'
+                          className={`absolute inset-0 h-full w-full object-cover object-right brightness-125 contrast-110 transition-all duration-500 ease-out ${
+                            isSelected ? 'scale-125 brightness-135' : 'group-hover:scale-125 group-hover:brightness-135'
                           }`}
                         />
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#090418] via-[#0c0620]/85 via-48% to-transparent" />
                         <div className="relative z-10 flex h-full w-[68%] flex-col justify-between p-2.5 text-white">
                           <span className="inline-flex w-fit items-center rounded-full bg-violet-500/20 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-violet-200 ring-1 ring-inset ring-violet-400/30">
                             {module.difficulty || 'Module'}
