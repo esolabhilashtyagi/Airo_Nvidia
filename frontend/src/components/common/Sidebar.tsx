@@ -39,14 +39,13 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onNavigate?: () => void }
         {/* Brand Header */}
         <div className="h-[5.5rem] flex items-center px-6 border-b border-violet-100 gap-3">
           <CandidateAvatar gender={profile?.avatar_gender} size={44} label={`${user?.full_name || 'Candidate'} avatar`} />
-          <div>
-            <span className="font-bold text-xl text-violet-700 tracking-tight flex items-center gap-1.5">
-              AAIRO
-              {/* <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-100">
-                Pro
-              </span> */}
-            </span>
-            <p className="text-[11px] text-slate-500">Career Learning Platform</p>
+          <div className="min-w-0">
+            <img
+              src="/aairo-edu-logo.svg"
+              alt="AAIRO edu"
+              className="h-7 w-auto max-w-[140px] object-contain object-left"
+            />
+            <p className="text-[11px] text-slate-500 mt-0.5">Career Learning Platform</p>
           </div>
           <button type="button" aria-label="Close navigation menu" onClick={onNavigate} className="ml-auto rounded-lg p-2 text-slate-500 hover:bg-violet-50 hover:text-violet-700 md:hidden">
             <X className="h-4 w-4" />
