@@ -339,7 +339,7 @@ export function ModulesPage() {
                 </button>
               )}
             </div>
-            <nav aria-label="Available learning modules" className="space-y-2 max-h-[600px] overflow-y-auto pr-0.5">
+            <nav aria-label="Available learning modules" className="space-y-3 max-h-[680px] overflow-y-auto p-1">
               {filteredExploredTopics.map((topic) => {
                 const isSelected = selectedTopic?.broad_topic === topic.broad_topic;
                 const isNew = newlyGeneratedId === `topic:${topic.broad_topic}`;
@@ -349,63 +349,148 @@ export function ModulesPage() {
                   <div
                     key={`topic:${topic.broad_topic}`}
                     onClick={() => setSelectedId(`topic:${topic.broad_topic}`)}
-                    className={`group relative w-full cursor-pointer rounded-xl border p-4 text-left transition-all duration-300 ${
+                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-violet-300/70 hover:shadow-[0_14px_34px_-10px_rgba(124,58,237,0.22)] ${
                       isNew
                         ? 'animate-bulb-glow border-violet-500 bg-violet-50/90 ring-2 ring-violet-400'
                         : isSelected
-                        ? 'border-violet-500 bg-violet-50 shadow-xs'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
+                        ? 'border-violet-300/90 bg-white shadow-[0_12px_28px_-10px_rgba(124,58,237,0.2)]'
+                        : 'border-slate-200/80 bg-white shadow-2xs'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-1.5">
-                      <span className="block font-semibold leading-snug text-slate-900">{topic.broad_topic}</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteTopic(topic.broad_topic);
-                        }}
-                        className="rounded-md p-1 text-slate-400 opacity-60 transition hover:bg-rose-50 hover:text-rose-600 hover:opacity-100 group-hover:opacity-100 shrink-0"
-                        title="Delete module"
-                        aria-label={`Delete ${topic.broad_topic}`}
+                    <div
+                      className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f3e8ff]/90 via-[#faf5ff]/60 to-white transition-opacity duration-300 ease-out ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    />
+                    <div className="relative z-10">
+                      <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#070312]">
+                        <img
+                          src="/module-banner.png"
+                          alt=""
+                          aria-hidden="true"
+                          className="absolute inset-0 h-full w-full object-cover object-right transition-all duration-500 ease-out group-hover:scale-110 group-hover:brightness-110"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
+                        <div className="relative z-10 flex h-full w-[68%] flex-col justify-between p-2.5 text-white">
+                          <span className="inline-flex w-fit items-center rounded-full bg-violet-500/20 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-violet-200 ring-1 ring-inset ring-violet-400/30">
+                            {topic.ai_generated ? 'AI Topic' : 'Topic'}
+                          </span>
+                          <p className="line-clamp-2 text-xs font-bold leading-snug text-white drop-shadow-xs">
+                            {topic.broad_topic}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteTopic(topic.broad_topic);
+                          }}
+                          className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
+                          title="Delete module"
+                          aria-label={`Delete ${topic.broad_topic}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <span className="mt-3 block font-bold leading-snug text-slate-900">{topic.broad_topic}</span>
+                      <span className="mt-0.5 block text-xs text-slate-500">{topic.ai_generated ? 'AI Topic' : 'Topic'} · {topic.subtopics.length} subtopics</span>
+                      <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-slate-200/90 transition-colors duration-300 group-hover:bg-violet-200/70">
+                        <span className="block h-full rounded-full bg-violet-600 transition-all duration-300" style={{ width: `${pct}%` }} />
+                      </span>
+                      <span className="mt-1 block text-[11px] font-medium text-slate-600">{pct}% complete</span>
+
+                      <div
+                        className={`relative mt-3 inline-flex w-full items-center justify-center gap-1.5 overflow-hidden rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors duration-300 ${
+                          isSelected
+                            ? 'text-white shadow-md shadow-violet-500/25'
+                            : 'text-violet-600 group-hover:text-white group-hover:shadow-md group-hover:shadow-violet-500/25'
+                        }`}
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                        <span
+                          className={`pointer-events-none absolute inset-0 bg-gradient-to-r from-[#6d28d9] to-[#8b5cf6] transition-opacity duration-300 ease-out ${
+                            isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                          }`}
+                        />
+                        <Sparkles className="relative z-10 h-3.5 w-3.5 transition-transform duration-300 group-hover:scale-110" />
+                        <span className="relative z-10">{pct > 0 ? 'Continue' : 'Start Module'}</span>
+                      </div>
                     </div>
-                    <span className="mt-1 block text-xs text-slate-600">{topic.ai_generated ? 'AI Topic' : 'Topic'} · {topic.subtopics.length} subtopics</span>
-                    <span className="mt-3 block h-1.5 overflow-hidden rounded bg-slate-200"><span className="block h-full rounded bg-violet-600" style={{ width: `${pct}%` }} /></span>
-                    <span className="mt-1 block text-xs text-slate-600">{pct}% complete</span>
                   </div>
                 );
               })}
               {filteredModules.map((module) => {
                 const isSelected = selected?.id === module.id;
+                const pct = Math.round(module.completion_percentage);
                 return (
                   <div
                     key={module.id}
                     onClick={() => setSelectedId(module.id)}
-                    className={`group relative w-full cursor-pointer rounded-xl border p-4 text-left transition-all duration-200 ${
-                      isSelected ? 'border-violet-500 bg-violet-50 shadow-xs' : 'border-slate-200 bg-white hover:border-slate-300'
+                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-violet-300/70 hover:shadow-[0_14px_34px_-10px_rgba(124,58,237,0.22)] ${
+                      isSelected
+                        ? 'border-violet-300/90 bg-white shadow-[0_12px_28px_-10px_rgba(124,58,237,0.2)]'
+                        : 'border-slate-200/80 bg-white shadow-2xs'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-1.5">
-                      <span className="block font-semibold leading-snug text-slate-900">{module.title}</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteModule(module.id);
-                        }}
-                        className="rounded-md p-1 text-slate-400 opacity-60 transition hover:bg-rose-50 hover:text-rose-600 hover:opacity-100 group-hover:opacity-100 shrink-0"
-                        title="Delete module"
-                        aria-label={`Delete ${module.title}`}
+                    <div
+                      className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f3e8ff]/90 via-[#faf5ff]/60 to-white transition-opacity duration-300 ease-out ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    />
+                    <div className="relative z-10">
+                      <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#070312]">
+                        <img
+                          src="/module-banner.png"
+                          alt=""
+                          aria-hidden="true"
+                          className="absolute inset-0 h-full w-full object-cover object-right transition-all duration-500 ease-out group-hover:scale-110 group-hover:brightness-110"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
+                        <div className="relative z-10 flex h-full w-[68%] flex-col justify-between p-2.5 text-white">
+                          <span className="inline-flex w-fit items-center rounded-full bg-violet-500/20 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-violet-200 ring-1 ring-inset ring-violet-400/30">
+                            {module.difficulty || 'Module'}
+                          </span>
+                          <p className="line-clamp-2 text-xs font-bold leading-snug text-white drop-shadow-xs">
+                            {module.title}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteModule(module.id);
+                          }}
+                          className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
+                          title="Delete module"
+                          aria-label={`Delete ${module.title}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <span className="mt-3 block font-bold leading-snug text-slate-900">{module.title}</span>
+                      <span className="mt-0.5 block text-xs text-slate-500">{module.difficulty} · {module.lessons.length} lessons</span>
+                      <span className="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-slate-200/90 transition-colors duration-300 group-hover:bg-violet-200/70">
+                        <span className="block h-full rounded-full bg-violet-600 transition-all duration-300" style={{ width: `${pct}%` }} />
+                      </span>
+                      <span className="mt-1 block text-[11px] font-medium text-slate-600">{pct}% complete</span>
+
+                      <div
+                        className={`relative mt-3 inline-flex w-full items-center justify-center gap-1.5 overflow-hidden rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors duration-300 ${
+                          isSelected
+                            ? 'text-white shadow-md shadow-violet-500/25'
+                            : 'text-violet-600 group-hover:text-white group-hover:shadow-md group-hover:shadow-violet-500/25'
+                        }`}
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                        <span
+                          className={`pointer-events-none absolute inset-0 bg-gradient-to-r from-[#6d28d9] to-[#8b5cf6] transition-opacity duration-300 ease-out ${
+                            isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                          }`}
+                        />
+                        <Sparkles className="relative z-10 h-3.5 w-3.5 transition-transform duration-300 group-hover:scale-110" />
+                        <span className="relative z-10">{pct > 0 ? 'Continue' : 'Start Module'}</span>
+                      </div>
                     </div>
-                    <span className="mt-1 block text-xs text-slate-600">{module.difficulty} · {module.lessons.length} lessons</span>
-                    <span className="mt-3 block h-1.5 overflow-hidden rounded bg-slate-200"><span className="block h-full rounded bg-violet-600" style={{ width: `${Math.round(module.completion_percentage)}%` }} /></span>
-                    <span className="mt-1 block text-xs text-slate-600">{Math.round(module.completion_percentage)}% complete</span>
                   </div>
                 );
               })}
