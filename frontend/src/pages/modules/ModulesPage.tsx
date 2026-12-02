@@ -349,16 +349,16 @@ export function ModulesPage() {
                   <div
                     key={`topic:${topic.broad_topic}`}
                     onClick={() => setSelectedId(`topic:${topic.broad_topic}`)}
-                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-violet-200/80 hover:shadow-[0_10px_26px_-8px_rgba(139,92,246,0.16)] ${
+                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-fuchsia-200/70 hover:shadow-[0_12px_30px_-8px_rgba(168,85,247,0.18)] ${
                       isNew
                         ? 'animate-bulb-glow border-violet-500 bg-violet-50/90 ring-2 ring-violet-400'
                         : isSelected
-                        ? 'border-violet-200/90 bg-white shadow-[0_10px_24px_-8px_rgba(139,92,246,0.16)]'
-                        : 'border-slate-200/80 bg-white shadow-2xs'
+                        ? 'border-fuchsia-200/80 bg-white shadow-[0_12px_28px_-8px_rgba(168,85,247,0.18)]'
+                        : 'border-slate-200/70 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.03)]'
                     }`}
                   >
                     <div
-                      className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f7f2ff]/65 via-[#fcfaff]/35 to-white transition-opacity duration-300 ease-out ${
+                      className={`pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(232,121,249,0.22),_rgba(167,139,250,0.11)_48%,_transparent_76%)] transition-opacity duration-300 ease-out ${
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     />

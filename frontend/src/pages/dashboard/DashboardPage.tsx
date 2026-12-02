@@ -314,10 +314,10 @@ export const DashboardPage: React.FC = () => {
                   return (
                     <article
                       key={mod.id}
-                      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-all duration-300 ease-out hover:-translate-y-0.5 hover:scale-[1.01] hover:border-violet-200/80 hover:shadow-[0_10px_26px_-8px_rgba(139,92,246,0.16)] focus-within:border-violet-200/80 focus-within:shadow-[0_10px_26px_-8px_rgba(139,92,246,0.16)]"
+                      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_2px_10px_rgba(15,23,42,0.03)] transition-all duration-300 ease-out hover:border-fuchsia-200/70 hover:shadow-[0_12px_30px_-8px_rgba(168,85,247,0.18)] focus-within:border-fuchsia-200/70 focus-within:shadow-[0_12px_30px_-8px_rgba(168,85,247,0.18)]"
                     >
-                      {/* Smooth subtle lavender tint overlay on hover */}
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f7f2ff]/65 via-[#fcfaff]/35 to-white opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100 group-focus-within:opacity-100" />
+                      {/* Smooth radial pink-lavender top glow on hover */}
+                      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(232,121,249,0.22),_rgba(167,139,250,0.11)_48%,_transparent_76%)] opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100 group-focus-within:opacity-100" />
 
                       <div className="relative z-10">
                         {/* Visual Banner */}
