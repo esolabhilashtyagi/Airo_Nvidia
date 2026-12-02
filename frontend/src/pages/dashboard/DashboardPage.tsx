@@ -199,7 +199,7 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* 4 Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {overview?.metrics?.map((metric, i) => {
           const isReadiness = metric.title.toLowerCase().includes('interview readiness');
           const isLearning = metric.title.toLowerCase().includes('learning') || isReadiness;
@@ -230,16 +230,19 @@ export const DashboardPage: React.FC = () => {
           };
 
           return (
-            <MetricCard
-              key={i}
-              title={title}
-              value={value}
-              changeText={changeText}
-              changeType={metric.change_type}
-              iconName={iconName}
-              infoText={getInfoText(title)}
-              href={getMetricHref(title)}
-            />
+            <div key={i} className={i === 3 ? 'sm:col-span-2 lg:col-span-3' : ''}>
+              <MetricCard
+                title={title}
+                value={value}
+                changeText={changeText}
+                changeType={metric.change_type}
+                iconName={iconName}
+                infoText={getInfoText(title)}
+                href={getMetricHref(title)}
+                variant="compact"
+                accent={i === 0}
+              />
+            </div>
           );
         })}
       </div>

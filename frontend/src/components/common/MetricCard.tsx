@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, Award, BookOpen, CheckCircle2, FileText, Info, Video, ArrowUpRight, type LucideIcon } from 'lucide-react';
+import { Activity, Award, BookOpen, CheckCircle2, FileText, Info, Video, ArrowUpRight, ExternalLink, type LucideIcon } from 'lucide-react';
 
 const metricIcons: Record<string, LucideIcon> = {
   Activity,
@@ -20,6 +20,8 @@ export interface MetricCardProps {
   infoText?: string;
   href?: string;
   onClick?: () => void;
+  variant?: 'default' | 'compact';
+  accent?: boolean;
 }
 
 export const MetricCard: React.FC<MetricCardProps> = ({
@@ -31,6 +33,8 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   infoText,
   href,
   onClick,
+  variant = 'default',
+  accent = false,
 }) => {
   const IconComponent = metricIcons[iconName] ?? Activity;
 
@@ -40,7 +44,31 @@ export const MetricCard: React.FC<MetricCardProps> = ({
     neutral: 'text-slate-600 bg-slate-50',
   };
 
-  const cardBody = (
+  const cardBody = variant === 'compact' ? (
+    <div
+      title={infoText}
+      className={`relative flex h-full items-center gap-4 rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition-all duration-200 ${
+        href || onClick ? 'cursor-pointer hover:border-purple-200 hover:shadow-md group' : ''
+      }`}
+    >
+      <div
+        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors ${
+          accent
+            ? 'bg-[#F3E8FF] text-[#8A36A7]'
+            : 'bg-[#F4F5F8] text-slate-500 group-hover:bg-[#F3E8FF] group-hover:text-[#8A36A7]'
+        }`}
+      >
+        <IconComponent className="h-5 w-5" />
+      </div>
+      <div className="min-w-0 pr-6">
+        <div className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-tight">{value}</div>
+        <div className="mt-0.5 text-xs sm:text-sm font-medium text-slate-500 truncate">{title}</div>
+      </div>
+      {href && (
+        <ExternalLink className="absolute right-4 top-4 h-4 w-4 text-[#8A36A7] opacity-85 transition-opacity group-hover:opacity-100" />
+      )}
+    </div>
+  ) : (
     <div className={`bg-white rounded-xl border border-slate-200/80 p-5 shadow-2xs transition-all duration-200 h-full flex flex-col justify-between ${
       href || onClick ? 'cursor-pointer hover:border-violet-300 hover:shadow-md hover:-translate-y-0.5 group' : ''
     }`}>
