@@ -59,6 +59,7 @@ export const DashboardPage: React.FC = () => {
   const [learningModules, setLearningModules] = useState<Module[]>([]);
   const [moduleSearch, setModuleSearch] = useState('');
   const [modulePageStart, setModulePageStart] = useState(0);
+  const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
   const targetRole = profile?.target_role || overview?.target_role;
 
   useEffect(() => {
@@ -307,24 +308,38 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             {visibleModules.length > 0 ? (
-              <div className="rounded-3xl bg-[#F6F7F9] p-3 sm:p-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {visibleModules.map((mod) => {
-                    const lessonCount = mod.lessons?.length ?? 0;
-                    const pct = Math.round(mod.completion_percentage ?? 0);
-                    return (
-                      <article
-                        key={mod.id}
-                        className="group flex flex-col justify-between rounded-2xl border border-slate-100 bg-white p-4 shadow-[0_4px_18px_rgba(15,23,42,0.04)] transition-all duration-300 ease-out hover:border-purple-300 hover:bg-[#FAF5FF]/70 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] focus-within:border-purple-300 focus-within:bg-[#FAF5FF]/70 focus-within:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]"
-                      >
-                      <div>
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleModules.map((mod) => {
+                  const lessonCount = mod.lessons?.length ?? 0;
+                  const pct = Math.round(mod.completion_percentage ?? 0);
+                  const isSelected = selectedModuleId === mod.id;
+                  return (
+                    <article
+                      key={mod.id}
+                      onClick={() => setSelectedModuleId(mod.id)}
+                      className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-all duration-300 ease-out hover:border-purple-200/90 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] focus-within:border-purple-200/90 focus-within:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
+                        isSelected
+                          ? 'border-purple-200/90 bg-white shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
+                          : 'border-slate-100 bg-[#FAFAFB] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
+                      }`}
+                    >
+                      {/* Smooth pinkish-lavender radial top glow on click/select or hover */}
+                      <div
+                        className={`pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(232,121,249,0.22),_rgba(167,139,250,0.12)_50%,_#fdfaff_100%)] transition-opacity duration-300 ease-out ${
+                          isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'
+                        }`}
+                      />
+
+                      <div className="relative z-10">
                         {/* Visual Banner */}
                         <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#070312]">
                           <img
                             src="/module-banner.png"
                             alt=""
                             aria-hidden="true"
-                            className="absolute inset-0 h-full w-full object-cover object-right transition-transform duration-500 ease-out group-hover:scale-[1.18]"
+                            className={`absolute inset-0 h-full w-full object-cover object-right transition-transform duration-500 ease-out ${
+                              isSelected ? 'scale-[1.18]' : 'group-hover:scale-[1.18]'
+                            }`}
                           />
                           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
                           <div className="relative z-10 flex h-full w-[64%] flex-col justify-between p-3.5 text-white">
@@ -345,7 +360,11 @@ export const DashboardPage: React.FC = () => {
                         </p>
 
                         <div className="mt-3.5">
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 transition-all duration-300 ease-out group-hover:bg-purple-200/70">
+                          <div
+                            className={`h-1.5 w-full overflow-hidden rounded-full transition-all duration-300 ease-out ${
+                              isSelected ? 'bg-slate-400/70' : 'bg-slate-200 group-hover:bg-slate-400/70'
+                            }`}
+                          >
                             <div
                               className="h-full rounded-full bg-[#7E22CE] transition-all duration-300 ease-out"
                               style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
@@ -359,7 +378,12 @@ export const DashboardPage: React.FC = () => {
 
                       <Link
                         to="/modules"
-                        className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-transparent px-4 py-2 text-xs font-semibold text-[#7E22CE] transition-all duration-300 ease-out group-hover:bg-[#7E22CE] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25 focus-visible:bg-[#7E22CE] focus-visible:text-white"
+                        onClick={(e) => e.stopPropagation()}
+                        className={`relative z-10 mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-300 ease-out ${
+                          isSelected
+                            ? 'bg-[#7E22CE] text-white shadow-md shadow-purple-500/25'
+                            : 'bg-transparent text-[#7E22CE] group-hover:bg-[#7E22CE] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25 focus-visible:bg-[#7E22CE] focus-visible:text-white'
+                        }`}
                       >
                         <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />
                         <span>{pct > 0 ? 'Continue' : 'Start Module'}</span>
@@ -367,7 +391,6 @@ export const DashboardPage: React.FC = () => {
                     </article>
                   );
                 })}
-                </div>
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">

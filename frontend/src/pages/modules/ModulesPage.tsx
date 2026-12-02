@@ -339,7 +339,7 @@ export function ModulesPage() {
                 </button>
               )}
             </div>
-            <nav aria-label="Available learning modules" className="space-y-3 max-h-[680px] overflow-y-auto rounded-2xl bg-[#F6F7F9] p-2.5">
+            <nav aria-label="Available learning modules" className="space-y-3 max-h-[680px] overflow-y-auto p-1">
               {filteredExploredTopics.map((topic) => {
                 const isSelected = selectedTopic?.broad_topic === topic.broad_topic;
                 const isNew = newlyGeneratedId === `topic:${topic.broad_topic}`;
@@ -349,21 +349,28 @@ export function ModulesPage() {
                   <div
                     key={`topic:${topic.broad_topic}`}
                     onClick={() => setSelectedId(`topic:${topic.broad_topic}`)}
-                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-purple-300 hover:bg-[#FAF5FF]/70 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
+                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-purple-200/90 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
                       isNew
                         ? 'animate-bulb-glow border-violet-500 bg-violet-50/90 ring-2 ring-violet-400'
                         : isSelected
-                        ? 'border-purple-300 bg-[#FAF5FF]/70 shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
-                        : 'border-slate-200/80 bg-white shadow-2xs'
+                        ? 'border-purple-200/90 bg-white shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
+                        : 'border-slate-100 bg-[#FAFAFB] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
                     }`}
                   >
-                    <div>
+                    <div
+                      className={`pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(232,121,249,0.22),_rgba(167,139,250,0.12)_50%,_#fdfaff_100%)] transition-opacity duration-300 ease-out ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    />
+                    <div className="relative z-10">
                       <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#070312]">
                         <img
                           src="/module-banner.png"
                           alt=""
                           aria-hidden="true"
-                          className="absolute inset-0 h-full w-full object-cover object-right transition-transform duration-500 ease-out group-hover:scale-[1.18]"
+                          className={`absolute inset-0 h-full w-full object-cover object-right transition-transform duration-500 ease-out ${
+                            isSelected ? 'scale-[1.18]' : 'group-hover:scale-[1.18]'
+                          }`}
                         />
                         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
                         <div className="relative z-10 flex h-full w-[68%] flex-col justify-between p-2.5 text-white">
@@ -416,19 +423,26 @@ export function ModulesPage() {
                   <div
                     key={module.id}
                     onClick={() => setSelectedId(module.id)}
-                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-purple-300 hover:bg-[#FAF5FF]/70 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
+                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-purple-200/90 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
                       isSelected
-                        ? 'border-purple-300 bg-[#FAF5FF]/70 shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
-                        : 'border-slate-200/80 bg-white shadow-2xs'
+                        ? 'border-purple-200/90 bg-white shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
+                        : 'border-slate-100 bg-[#FAFAFB] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
                     }`}
                   >
-                    <div>
+                    <div
+                      className={`pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(232,121,249,0.22),_rgba(167,139,250,0.12)_50%,_#fdfaff_100%)] transition-opacity duration-300 ease-out ${
+                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                      }`}
+                    />
+                    <div className="relative z-10">
                       <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#070312]">
                         <img
                           src="/module-banner.png"
                           alt=""
                           aria-hidden="true"
-                          className="absolute inset-0 h-full w-full object-cover object-right transition-transform duration-500 ease-out group-hover:scale-[1.18]"
+                          className={`absolute inset-0 h-full w-full object-cover object-right transition-transform duration-500 ease-out ${
+                            isSelected ? 'scale-[1.18]' : 'group-hover:scale-[1.18]'
+                          }`}
                         />
                         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
                         <div className="relative z-10 flex h-full w-[68%] flex-col justify-between p-2.5 text-white">
