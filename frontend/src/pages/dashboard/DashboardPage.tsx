@@ -323,21 +323,12 @@ export const DashboardPage: React.FC = () => {
                     >
                       <div>
                         {/* Visual Banner */}
-                        <div className="relative flex h-28 items-end overflow-hidden rounded-xl bg-gradient-to-br from-slate-900 via-violet-950 to-indigo-900 p-3.5 text-white">
-                          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-violet-500/25 blur-xl" />
-                          <div className="relative z-10 flex w-full items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-violet-200 backdrop-blur-xs">
-                                <BookOpen className="h-4 w-4" />
-                              </span>
-                              <span className="text-[11px] font-semibold uppercase tracking-wider text-violet-200">
-                                {mod.difficulty || 'Core'}
-                              </span>
-                            </div>
-                            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-white">
-                              {mod.duration_minutes ? `${mod.duration_minutes} min` : `${lessonCount} lessons`}
-                            </span>
-                          </div>
+                        <div className="relative h-32 w-full overflow-hidden rounded-xl bg-slate-950">
+                          <img
+                            src="/module-banner.png"
+                            alt={mod.title}
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                          />
                         </div>
 
                         <h3 className="mt-3.5 line-clamp-2 text-base font-bold leading-snug text-slate-900">
