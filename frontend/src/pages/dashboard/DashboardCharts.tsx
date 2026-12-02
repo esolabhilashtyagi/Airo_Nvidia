@@ -1,9 +1,10 @@
 import { useState, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
   XAxis, YAxis, Tooltip, ResponsiveContainer,
   BarChart, Bar, CartesianGrid, LineChart, Line, Legend,
 } from 'recharts';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, BarChart3, TrendingUp } from 'lucide-react';
 
 interface DashboardChartsProps {
   weeklyActivity: Array<{ day: string; questions: number }>;
@@ -122,37 +123,39 @@ export function DashboardCharts({ weeklyActivity, activity14d, monthlyActivity, 
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      <div className="bg-white rounded-xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs flex flex-col justify-between">
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-[0_2px_16px_rgba(15,23,42,0.035)] flex flex-col justify-between min-h-[340px]">
+        <div className="flex flex-col flex-1">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Preparation Velocity</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="text-base font-bold text-slate-900">Weekly Preparation Velocity</h3>
+              <p className="text-xs text-slate-500 mt-0.5">
                 {viewMode === 'datewise_7'
-                  ? 'Practice questions answered (Last 7 Days)'
+                  ? 'Track your practice activity throughout the week.'
                   : viewMode === 'datewise_14'
                   ? 'Practice questions answered (Last 14 Days)'
                   : 'Monthly practice activity breakdown'}
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              {/* Dropdown filter */}
-              <div className="relative">
-                <select
-                  aria-label="Filter velocity view"
-                  value={viewMode}
-                  onChange={(e) => setViewMode(e.target.value as ViewMode)}
-                  className="appearance-none rounded-lg border border-slate-200 bg-white py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-700 shadow-2xs hover:border-violet-300 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 cursor-pointer"
-                >
-                  <option value="datewise_7">Date-wise (7 Days)</option>
-                  <option value="datewise_14">Date-wise (14 Days)</option>
-                  <option value="monthwise">Month-wise (Monthly)</option>
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <div className="flex items-center gap-3">
+              {displayedCount > 0 && (
+                <div className="relative">
+                  <select
+                    aria-label="Filter velocity view"
+                    value={viewMode}
+                    onChange={(e) => setViewMode(e.target.value as ViewMode)}
+                    className="appearance-none rounded-lg border border-slate-200 bg-white py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-700 shadow-2xs hover:border-violet-300 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 cursor-pointer"
+                  >
+                    <option value="datewise_7">Date-wise (7 Days)</option>
+                    <option value="datewise_14">Date-wise (14 Days)</option>
+                    <option value="monthwise">Month-wise (Monthly)</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                </div>
+              )}
+              <div className="text-right">
+                <div className="text-2xl font-bold leading-none text-slate-900">{displayedCount}</div>
+                <div className="text-[11px] font-medium text-slate-500 mt-1">Questions Answered</div>
               </div>
-              <span className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-violet-50 text-violet-700 border border-violet-100 hidden sm:inline-block">
-                {displayedCount} attempts
-              </span>
             </div>
           </div>
           {displayedCount > 0 && chartData.length ? (
@@ -201,31 +204,47 @@ export function DashboardCharts({ weeklyActivity, activity14d, monthlyActivity, 
               </ResponsiveContainer>
             </div>
           ) : (
-            <p className="py-16 text-center text-sm text-slate-500">Practice activity will appear here as you complete questions.</p>
+            <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F3E8FF] text-[#7E22CE]">
+                <BarChart3 className="h-5 w-5" />
+              </div>
+              <h4 className="mt-4 text-sm font-bold text-slate-900">No practice activity this week</h4>
+              <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-500">
+                Answer practice questions to see your daily activity here.
+              </p>
+              <Link
+                to="/question-bank"
+                className="mt-5 inline-flex items-center justify-center rounded-lg bg-[#7E22CE] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#6B21A8]"
+              >
+                Browse Questions
+              </Link>
+            </div>
           )}
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-[0_2px_16px_rgba(15,23,42,0.035)] flex flex-col min-h-[340px]">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Completed performance history</h3>
-            <p className="text-xs text-slate-500">Assessment and interview scores are shown separately</p>
+            <h3 className="text-base font-bold text-slate-900">Performance History</h3>
+            <p className="text-xs text-slate-500 mt-0.5">Track your assessment and mock interview performance.</p>
           </div>
-          <div className="relative">
-            <select
-              aria-label="Filter performance history"
-              value={historyViewMode}
-              onChange={(e) => setHistoryViewMode(e.target.value as HistoryViewMode)}
-              className="appearance-none rounded-lg border border-slate-200 bg-white py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-700 shadow-2xs hover:border-violet-300 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 cursor-pointer"
-            >
-              <option value="all">All time</option>
-              <option value="datewise_7">Date-wise (7 Days)</option>
-              <option value="datewise_14">Date-wise (14 Days)</option>
-              <option value="monthwise">Month-wise (6 Months)</option>
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-          </div>
+          {filteredScoreHistory.length > 0 && (
+            <div className="relative">
+              <select
+                aria-label="Filter performance history"
+                value={historyViewMode}
+                onChange={(e) => setHistoryViewMode(e.target.value as HistoryViewMode)}
+                className="appearance-none rounded-lg border border-slate-200 bg-white py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-700 shadow-2xs hover:border-violet-300 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 cursor-pointer"
+              >
+                <option value="all">All time</option>
+                <option value="datewise_7">Date-wise (7 Days)</option>
+                <option value="datewise_14">Date-wise (14 Days)</option>
+                <option value="monthwise">Month-wise (6 Months)</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            </div>
+          )}
         </div>
         {filteredScoreHistory.length === 1 && (
           <p className="mb-2 text-xs text-slate-500">1 completed session recorded — complete another to see your trend.</p>
@@ -274,7 +293,21 @@ export function DashboardCharts({ weeklyActivity, activity14d, monthlyActivity, 
             </ResponsiveContainer>
           </div>
         ) : (
-          <p className="py-16 text-center text-sm text-slate-500">Scores appear here after you complete an assessment or mock interview.</p>
+          <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+              <TrendingUp className="h-5 w-5" />
+            </div>
+            <h4 className="mt-4 text-sm font-bold text-slate-900">No Performance Data Yet</h4>
+            <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-slate-500">
+              Complete your first assessment to start tracking your performance trends.
+            </p>
+            <Link
+              to="/testing"
+              className="mt-5 inline-flex items-center justify-center rounded-lg bg-[#7E22CE] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#6B21A8]"
+            >
+              Start Assessment
+            </Link>
+          </div>
         )}
       </div>
     </div>
