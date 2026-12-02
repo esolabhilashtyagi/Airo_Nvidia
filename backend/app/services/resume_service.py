@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
 import aiofiles
-import pytesseract
 from docx import Document
 from docx.text.paragraph import Paragraph
 from starlette.concurrency import run_in_threadpool
@@ -278,6 +277,7 @@ class ResumeService:
         if shutil.which("tesseract") is None:
             raise ExtractionUnavailable("OCR is unavailable because the Tesseract executable is not installed on the server.")
         try:
+            import pytesseract
             return pytesseract.image_to_string(image, timeout=30).strip()
         except Exception as exc:
             logger.warning("Image OCR failed (%s)", type(exc).__name__)
