@@ -1,11 +1,12 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { dashboardApi } from '../../api/services';
-import type { DashboardOverview } from '../../types';
+import { dashboardApi, modulesApi } from '../../api/services';
+import type { DashboardOverview, Module } from '../../types';
 import { MetricCard } from '../../components/common/MetricCard';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import {
-  ArrowRight, FileText, Award, Video, HelpCircle, UserRound, Target, X
+  ArrowRight, FileText, Award, Video, HelpCircle, UserRound, Target, X,
+  BookOpen, ChevronLeft, ChevronRight, Search, Sparkles, CheckCircle2, Clock3
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -55,6 +56,9 @@ export const DashboardPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showReadinessFlashcard, setShowReadinessFlashcard] = useState(false);
+  const [learningModules, setLearningModules] = useState<Module[]>([]);
+  const [moduleSearch, setModuleSearch] = useState('');
+  const [modulePageStart, setModulePageStart] = useState(0);
   const targetRole = profile?.target_role || overview?.target_role;
 
   useEffect(() => {
@@ -62,14 +66,16 @@ export const DashboardPage: React.FC = () => {
     let active = true;
     const loadDashboard = async () => {
       try {
-        const [ovData, anData] = await Promise.all([
+        const [ovData, anData, modsData] = await Promise.all([
           dashboardApi.getOverview(),
           dashboardApi.getAnalytics(),
+          modulesApi?.listModules ? modulesApi.listModules().catch(() => []) : Promise.resolve([]),
         ]);
         if (active) {
           setError(null);
           setOverview(ovData);
           setAnalytics(anData);
+          setLearningModules(Array.isArray(modsData) ? modsData : []);
         }
       } catch (err: any) {
         if (active) setError(err.message || 'Failed to load dashboard overview');
@@ -236,6 +242,163 @@ export const DashboardPage: React.FC = () => {
         })}
       </div>
 
+      {/* Continue My Learning (Dynamic Modules Showcase & Search) */}
+      {(() => {
+        const q = moduleSearch.trim().toLowerCase();
+        const filteredModules = q
+          ? learningModules.filter(
+              (m) =>
+                m.title.toLowerCase().includes(q) ||
+                (m.description || '').toLowerCase().includes(q) ||
+                (m.difficulty || '').toLowerCase().includes(q)
+            )
+          : learningModules;
+        const pageSize = 3;
+        const maxStart = Math.max(0, filteredModules.length - pageSize);
+        const safeStart = Math.min(modulePageStart, maxStart);
+        const visibleModules = filteredModules.slice(safeStart, safeStart + pageSize);
+
+        return (
+          <section className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+                  Continue My Learning
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500">
+                  Continue published modules and track progress lesson by lesson.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="relative flex-1 sm:w-64 sm:flex-none">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                  <input
+                    type="text"
+                    value={moduleSearch}
+                    onChange={(e) => {
+                      setModuleSearch(e.target.value);
+                      setModulePageStart(0);
+                    }}
+                    placeholder="Search modules (e.g. DSA)..."
+                    className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                  />
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Previous modules"
+                    disabled={safeStart <= 0}
+                    onClick={() => setModulePageStart((prev) => Math.max(0, prev - 1))}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Next modules"
+                    disabled={safeStart >= maxStart}
+                    onClick={() => setModulePageStart((prev) => Math.min(maxStart, prev + 1))}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-violet-200 bg-white text-violet-700 transition hover:bg-violet-50 disabled:opacity-40"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {visibleModules.length > 0 ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleModules.map((mod, idx) => {
+                  const lessonCount = mod.lessons?.length ?? 0;
+                  const pct = Math.round(mod.completion_percentage ?? 0);
+                  const isFeatured = idx === 0 || mod.progress_status === 'in_progress';
+                  return (
+                    <article
+                      key={mod.id}
+                      className={`group flex flex-col justify-between rounded-2xl border p-4 transition hover:shadow-md ${
+                        isFeatured
+                          ? 'border-violet-200 bg-gradient-to-b from-violet-50/40 via-white to-white shadow-sm'
+                          : 'border-slate-200 bg-white shadow-2xs'
+                      }`}
+                    >
+                      <div>
+                        {/* Visual Banner */}
+                        <div className="relative flex h-28 items-end overflow-hidden rounded-xl bg-gradient-to-br from-slate-900 via-violet-950 to-indigo-900 p-3.5 text-white">
+                          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-violet-500/25 blur-xl" />
+                          <div className="relative z-10 flex w-full items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-violet-200 backdrop-blur-xs">
+                                <BookOpen className="h-4 w-4" />
+                              </span>
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-violet-200">
+                                {mod.difficulty || 'Core'}
+                              </span>
+                            </div>
+                            <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                              {mod.duration_minutes ? `${mod.duration_minutes} min` : `${lessonCount} lessons`}
+                            </span>
+                          </div>
+                        </div>
+
+                        <h3 className="mt-3.5 line-clamp-2 text-base font-bold leading-snug text-slate-900">
+                          {mod.title}
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {mod.difficulty || 'Intermediate'}: {lessonCount} {lessonCount === 1 ? 'lesson' : 'lessons'}
+                        </p>
+
+                        <div className="mt-3.5">
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                            <div
+                              className="h-full rounded-full bg-violet-600 transition-all"
+                              style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
+                            />
+                          </div>
+                          <p className="mt-1.5 text-[11px] font-medium text-slate-600">
+                            {pct}% Complete
+                          </p>
+                        </div>
+                      </div>
+
+                      <Link
+                        to="/modules"
+                        className={`mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+                          isFeatured
+                            ? 'bg-violet-700 text-white shadow-xs hover:bg-violet-800'
+                            : 'border border-violet-200 bg-violet-50/50 text-violet-700 hover:bg-violet-700 hover:text-white'
+                        }`}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>{pct > 0 ? 'Continue' : 'Start Module'}</span>
+                      </Link>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                <p className="text-sm font-semibold text-slate-800">
+                  {moduleSearch.trim()
+                    ? `No published module matched "${moduleSearch.trim()}".`
+                    : 'No published learning modules yet.'}
+                </p>
+                <Link
+                  to="/modules"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-violet-700 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-800 transition"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>
+                    {moduleSearch.trim()
+                      ? `Explore "${moduleSearch.trim()}" in Learning Modules`
+                      : 'Explore Topics in Learning Modules'}
+                  </span>
+                </Link>
+              </div>
+            )}
+          </section>
+        );
+      })()}
+
       <DeferredDashboardCharts
         weeklyActivity={analytics?.weekly_activity ?? []}
         activity14d={analytics?.activity_14d ?? []}
@@ -245,29 +408,58 @@ export const DashboardPage: React.FC = () => {
       />
 
       {/* Explainable Readiness Methodology Section */}
-      <div id="readiness-calculator" className="scroll-mt-6 bg-white rounded-xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs">
-        <div className="flex items-center gap-2 mb-2.5">
-          <Award className="w-5 h-5 text-violet-700" />
-          <h3 className="text-sm font-bold text-slate-900">How your readiness estimate is calculated</h3>
+      <div id="readiness-calculator" className="scroll-mt-6 bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div className="flex items-center gap-2">
+            <Award className="w-5 h-5 text-violet-700" />
+            <h3 className="text-sm sm:text-base font-bold text-slate-900">How your readiness estimate is calculated</h3>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 border border-emerald-200/70">
+            Weighted Average
+          </span>
         </div>
-        <p className="text-xs text-slate-500 mb-3.5">
+        <p className="text-xs text-slate-500 mb-4">
           Weighted average of available evidence. Missing assessments are excluded, not counted as zero. Current evidence coverage: {overview?.readiness_factors?.coverage_percent ?? 0}%.
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3.5">
-          {Object.entries(overview?.readiness_factors?.components ?? {}).map(([key, component]) => (
-            <div key={key} className="p-3 bg-slate-50/80 rounded-lg border border-slate-200/60">
-              <span className="text-[11px] font-semibold text-slate-500 uppercase">{component.label} ({component.weight_percent}% weight)</span>
-              <p className="text-sm font-bold text-slate-900 mt-1">{component.included ? `${component.score_percent}% · Included` : 'Not assessed · Excluded'}</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">{component.description}</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+          {Object.entries(overview?.readiness_factors?.components ?? {}).map(([key, component]) => {
+            const pct = component.included && component.score_percent !== null ? Math.round(component.score_percent) : 0;
+            return (
+              <div key={key} className="flex flex-col justify-between p-3.5 bg-slate-50/70 rounded-xl border border-slate-200/70">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-800 uppercase leading-tight">{component.label}</span>
+                    <span className="shrink-0 text-[10px] font-semibold text-slate-500">{component.weight_percent}% weight</span>
+                  </div>
+                  <div className="mt-2.5 flex items-center gap-2">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
+                      <div
+                        className={`h-full rounded-full ${component.included ? 'bg-emerald-500' : 'bg-slate-300'}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <span className={`text-[11px] font-bold ${component.included ? 'text-emerald-700' : 'text-slate-400'}`}>
+                      {component.included ? `${component.score_percent}%` : '—'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-2 leading-relaxed">{component.description}</p>
+                </div>
+                <p className={`mt-2.5 inline-flex items-center gap-1 text-[10px] font-semibold uppercase ${component.included ? 'text-emerald-700' : 'text-slate-500'}`}>
+                  {component.included ? <CheckCircle2 className="h-3 w-3" /> : <Clock3 className="h-3 w-3" />}
+                  <span>{component.included ? `${component.score_percent}% · Included` : 'Not assessed · Excluded'}</span>
+                </p>
+              </div>
+            );
+          })}
+          <div className="flex flex-col justify-between p-3.5 bg-violet-50/50 rounded-xl border border-violet-200/60">
+            <div>
+              <span className="text-[11px] font-bold text-violet-800 uppercase">Learning progress</span>
+              <p className="text-sm font-bold text-slate-900 mt-2">
+                {analytics?.module_completion_percentage != null ? `${Math.round(analytics.module_completion_percentage)}%` : '0%'}
+              </p>
+              <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">Tracked separately, not part of this estimate.</p>
             </div>
-          ))}
-          <div className="p-3 bg-violet-50/50 rounded-lg border border-violet-200/60">
-            <span className="text-[11px] font-semibold text-violet-800 uppercase">Learning progress</span>
-            <p className="text-sm font-bold text-slate-900 mt-1">
-              {analytics?.module_completion_percentage != null ? `${Math.round(analytics.module_completion_percentage)}%` : '0%'}
-            </p>
-            <p className="text-[11px] text-slate-600 mt-0.5">Tracked separately, not part of this estimate.</p>
           </div>
         </div>
       </div>
