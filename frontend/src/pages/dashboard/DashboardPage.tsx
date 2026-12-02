@@ -314,10 +314,10 @@ export const DashboardPage: React.FC = () => {
                   return (
                     <article
                       key={mod.id}
-                      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.015] hover:border-violet-300/70 hover:shadow-[0_14px_34px_-10px_rgba(124,58,237,0.22)] focus-within:border-violet-300/70 focus-within:shadow-[0_14px_34px_-10px_rgba(124,58,237,0.22)]"
+                      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-all duration-300 ease-out hover:-translate-y-0.5 hover:scale-[1.01] hover:border-violet-200/80 hover:shadow-[0_10px_26px_-8px_rgba(139,92,246,0.16)] focus-within:border-violet-200/80 focus-within:shadow-[0_10px_26px_-8px_rgba(139,92,246,0.16)]"
                     >
-                      {/* Smooth lavender glow overlay on hover */}
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f3e8ff]/90 via-[#faf5ff]/60 to-white opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100 group-focus-within:opacity-100" />
+                      {/* Smooth subtle lavender tint overlay on hover */}
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f7f2ff]/65 via-[#fcfaff]/35 to-white opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100 group-focus-within:opacity-100" />
 
                       <div className="relative z-10">
                         {/* Visual Banner */}
@@ -326,7 +326,7 @@ export const DashboardPage: React.FC = () => {
                             src="/module-banner.png"
                             alt=""
                             aria-hidden="true"
-                            className="absolute inset-0 h-full w-full object-cover object-right transition-all duration-500 ease-out group-hover:scale-110 group-hover:brightness-110"
+                            className="absolute inset-0 h-full w-full object-cover object-right transition-transform duration-500 ease-out group-hover:scale-105"
                           />
                           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
                           <div className="relative z-10 flex h-full w-[64%] flex-col justify-between p-3.5 text-white">

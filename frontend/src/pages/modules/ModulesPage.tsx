@@ -349,16 +349,16 @@ export function ModulesPage() {
                   <div
                     key={`topic:${topic.broad_topic}`}
                     onClick={() => setSelectedId(`topic:${topic.broad_topic}`)}
-                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-violet-300/70 hover:shadow-[0_14px_34px_-10px_rgba(124,58,237,0.22)] ${
+                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-violet-200/80 hover:shadow-[0_10px_26px_-8px_rgba(139,92,246,0.16)] ${
                       isNew
                         ? 'animate-bulb-glow border-violet-500 bg-violet-50/90 ring-2 ring-violet-400'
                         : isSelected
-                        ? 'border-violet-300/90 bg-white shadow-[0_12px_28px_-10px_rgba(124,58,237,0.2)]'
+                        ? 'border-violet-200/90 bg-white shadow-[0_10px_24px_-8px_rgba(139,92,246,0.16)]'
                         : 'border-slate-200/80 bg-white shadow-2xs'
                     }`}
                   >
                     <div
-                      className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f3e8ff]/90 via-[#faf5ff]/60 to-white transition-opacity duration-300 ease-out ${
+                      className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f7f2ff]/65 via-[#fcfaff]/35 to-white transition-opacity duration-300 ease-out ${
                         isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     />
@@ -368,7 +368,7 @@ export function ModulesPage() {
                           src="/module-banner.png"
                           alt=""
                           aria-hidden="true"
-                          className="absolute inset-0 h-full w-full object-cover object-right transition-all duration-500 ease-out group-hover:scale-110 group-hover:brightness-110"
+                          className="absolute inset-0 h-full w-full object-cover object-right transition-transform duration-500 ease-out group-hover:scale-105"
                         />
                         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
                         <div className="relative z-10 flex h-full w-[68%] flex-col justify-between p-2.5 text-white">
