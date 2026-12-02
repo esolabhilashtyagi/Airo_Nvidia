@@ -308,17 +308,13 @@ export const DashboardPage: React.FC = () => {
 
             {visibleModules.length > 0 ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {visibleModules.map((mod, idx) => {
+                {visibleModules.map((mod) => {
                   const lessonCount = mod.lessons?.length ?? 0;
                   const pct = Math.round(mod.completion_percentage ?? 0);
-                  const isFeatured = idx === 0 || mod.progress_status === 'in_progress';
                   return (
                     <article
                       key={mod.id}
-                      className={`group flex flex-col justify-between rounded-2xl border p-4 transition hover:shadow-md ${isFeatured
-                          ? 'border-violet-200 bg-gradient-to-b from-violet-50/40 via-white to-white shadow-sm'
-                          : 'border-slate-200 bg-white shadow-2xs'
-                        }`}
+                      className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-300/80 hover:bg-gradient-to-b hover:from-violet-100/70 hover:via-violet-50/40 hover:to-white hover:shadow-lg hover:shadow-violet-500/15 focus-within:border-violet-300 focus-within:bg-gradient-to-b focus-within:from-violet-100/70 focus-within:via-violet-50/40 focus-within:to-white focus-within:shadow-lg"
                     >
                       <div>
                         {/* Visual Banner */}
@@ -327,7 +323,7 @@ export const DashboardPage: React.FC = () => {
                             src="/module-banner.png"
                             alt=""
                             aria-hidden="true"
-                            className="absolute inset-0 h-full w-full object-cover object-right transition-transform duration-300 group-hover:scale-[1.02]"
+                            className="absolute inset-0 h-full w-full object-cover object-right transition-transform duration-300 group-hover:scale-[1.03]"
                           />
                           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
                           <div className="relative z-10 flex h-full w-[64%] flex-col justify-between p-3.5 text-white">
@@ -348,9 +344,9 @@ export const DashboardPage: React.FC = () => {
                         </p>
 
                         <div className="mt-3.5">
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/90 transition-colors duration-300 group-hover:bg-violet-200/70">
                             <div
-                              className="h-full rounded-full bg-violet-600 transition-all"
+                              className="h-full rounded-full bg-violet-600 transition-all duration-300"
                               style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                             />
                           </div>
@@ -362,12 +358,9 @@ export const DashboardPage: React.FC = () => {
 
                       <Link
                         to="/modules"
-                        className={`mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${isFeatured
-                            ? 'bg-violet-700 text-white shadow-xs hover:bg-violet-800'
-                            : 'border border-violet-200 bg-violet-50/50 text-violet-700 hover:bg-violet-700 hover:text-white'
-                          }`}
+                        className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-violet-50/70 px-4 py-2 text-xs font-semibold text-violet-600 transition-all duration-300 sm:bg-transparent group-hover:bg-gradient-to-r group-hover:from-[#6d28d9] group-hover:to-[#8b5cf6] group-hover:text-white group-hover:shadow-md group-hover:shadow-violet-500/25 focus-visible:bg-gradient-to-r focus-visible:from-[#6d28d9] focus-visible:to-[#8b5cf6] focus-visible:text-white"
                       >
-                        <Sparkles className="h-3.5 w-3.5" />
+                        <Sparkles className="h-3.5 w-3.5 transition-transform duration-300 group-hover:scale-110" />
                         <span>{pct > 0 ? 'Continue' : 'Start Module'}</span>
                       </Link>
                     </article>
