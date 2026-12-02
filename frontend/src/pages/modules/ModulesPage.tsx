@@ -339,7 +339,7 @@ export function ModulesPage() {
                 </button>
               )}
             </div>
-            <nav aria-label="Available learning modules" className="space-y-3 max-h-[680px] overflow-y-auto p-1">
+            <nav aria-label="Available learning modules" className="space-y-3 max-h-[680px] overflow-y-auto rounded-2xl bg-[#F6F7F9] p-2.5">
               {filteredExploredTopics.map((topic) => {
                 const isSelected = selectedTopic?.broad_topic === topic.broad_topic;
                 const isNew = newlyGeneratedId === `topic:${topic.broad_topic}`;
@@ -399,7 +399,7 @@ export function ModulesPage() {
                         className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-out ${
                           isSelected
                             ? 'bg-[#7E22CE] text-white shadow-md shadow-purple-500/25'
-                            : 'bg-[#F3E8FF] text-[#7E22CE] group-hover:bg-[#7E22CE] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
+                            : 'bg-transparent text-[#7E22CE] group-hover:bg-[#7E22CE] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
                         }`}
                       >
                         <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />
@@ -464,7 +464,7 @@ export function ModulesPage() {
                         className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-out ${
                           isSelected
                             ? 'bg-[#7E22CE] text-white shadow-md shadow-purple-500/25'
-                            : 'bg-[#F3E8FF] text-[#7E22CE] group-hover:bg-[#7E22CE] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
+                            : 'bg-transparent text-[#7E22CE] group-hover:bg-[#7E22CE] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
                         }`}
                       >
                         <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />

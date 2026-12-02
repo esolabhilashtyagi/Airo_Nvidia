@@ -307,15 +307,16 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             {visibleModules.length > 0 ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {visibleModules.map((mod) => {
-                  const lessonCount = mod.lessons?.length ?? 0;
-                  const pct = Math.round(mod.completion_percentage ?? 0);
-                  return (
-                    <article
-                      key={mod.id}
-                      className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-all duration-300 ease-out hover:border-purple-300 hover:bg-[#FAF5FF]/70 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] focus-within:border-purple-300 focus-within:bg-[#FAF5FF]/70 focus-within:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]"
-                    >
+              <div className="rounded-3xl bg-[#F6F7F9] p-3 sm:p-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {visibleModules.map((mod) => {
+                    const lessonCount = mod.lessons?.length ?? 0;
+                    const pct = Math.round(mod.completion_percentage ?? 0);
+                    return (
+                      <article
+                        key={mod.id}
+                        className="group flex flex-col justify-between rounded-2xl border border-slate-100 bg-white p-4 shadow-[0_4px_18px_rgba(15,23,42,0.04)] transition-all duration-300 ease-out hover:border-purple-300 hover:bg-[#FAF5FF]/70 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] focus-within:border-purple-300 focus-within:bg-[#FAF5FF]/70 focus-within:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]"
+                      >
                       <div>
                         {/* Visual Banner */}
                         <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#070312]">
@@ -358,7 +359,7 @@ export const DashboardPage: React.FC = () => {
 
                       <Link
                         to="/modules"
-                        className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#F3E8FF] px-4 py-2 text-xs font-semibold text-[#7E22CE] transition-all duration-300 ease-out group-hover:bg-[#7E22CE] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25 focus-visible:bg-[#7E22CE] focus-visible:text-white"
+                        className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-transparent px-4 py-2 text-xs font-semibold text-[#7E22CE] transition-all duration-300 ease-out group-hover:bg-[#7E22CE] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25 focus-visible:bg-[#7E22CE] focus-visible:text-white"
                       >
                         <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />
                         <span>{pct > 0 ? 'Continue' : 'Start Module'}</span>
@@ -366,6 +367,7 @@ export const DashboardPage: React.FC = () => {
                     </article>
                   );
                 })}
+                </div>
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
