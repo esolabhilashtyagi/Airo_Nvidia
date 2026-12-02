@@ -332,16 +332,15 @@ export const DashboardPage: React.FC = () => {
 
                       <div className="relative z-10">
                         {/* Visual Banner */}
-                        <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#07060b]">
+                        <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
                           <img
                             src="/module-banner.png"
                             alt=""
                             aria-hidden="true"
-                            className={`absolute inset-0 h-full w-full origin-[75%_50%] object-cover object-right brightness-115 saturate-125 transition-transform duration-500 ease-out ${
+                            className={`absolute inset-0 h-full w-full origin-[75%_50%] object-cover object-right transition-transform duration-500 ease-out ${
                               isSelected ? 'scale-125' : 'group-hover:scale-125'
                             }`}
                           />
-                          <div className="pointer-events-none absolute inset-y-0 left-0 w-[56%] bg-gradient-to-r from-[#07060b] via-[#07060b]/95 to-transparent" />
                           <div className="relative z-10 flex h-full w-[56%] flex-col justify-center gap-1 p-3.5 text-white">
                             <span className="text-[10px] font-medium leading-tight text-slate-200/90">
                               Best Reasons to Learn
