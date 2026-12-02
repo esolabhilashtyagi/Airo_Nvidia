@@ -419,7 +419,7 @@ export const DashboardPage: React.FC = () => {
                             }`}
                           >
                             <div
-                              className="h-full rounded-full bg-[#7E22CE] transition-all duration-300 ease-out"
+                              className="h-full rounded-full bg-[#8A36A7] transition-all duration-300 ease-out"
                               style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                             />
                           </div>
@@ -434,8 +434,8 @@ export const DashboardPage: React.FC = () => {
                         onClick={(e) => e.stopPropagation()}
                         className={`relative z-10 mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-300 ease-out ${
                           isSelected
-                            ? 'bg-[#7E22CE] text-white shadow-md shadow-purple-500/25'
-                            : 'bg-transparent text-[#7E22CE] group-hover:bg-[#7E22CE] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25 focus-visible:bg-[#7E22CE] focus-visible:text-white'
+                            ? 'bg-[#8A36A7] text-white shadow-md shadow-purple-500/25'
+                            : 'bg-transparent text-[#8A36A7] group-hover:bg-[#8A36A7] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25 focus-visible:bg-[#8A36A7] focus-visible:text-white'
                         }`}
                       >
                         <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />

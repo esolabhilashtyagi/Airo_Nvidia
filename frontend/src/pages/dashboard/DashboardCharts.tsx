@@ -205,7 +205,7 @@ export function DashboardCharts({ weeklyActivity, activity14d, monthlyActivity, 
             </div>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F3E8FF] text-[#7E22CE]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F4E9F8] text-[#8A36A7]">
                 <BarChart3 className="h-5 w-5" />
               </div>
               <h4 className="mt-4 text-sm font-bold text-slate-900">No practice activity this week</h4>
@@ -214,7 +214,7 @@ export function DashboardCharts({ weeklyActivity, activity14d, monthlyActivity, 
               </p>
               <Link
                 to="/question-bank"
-                className="mt-5 inline-flex items-center justify-center rounded-lg bg-[#7E22CE] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#6B21A8]"
+                className="mt-5 inline-flex items-center justify-center rounded-lg bg-[#8A36A7] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#752B8E]"
               >
                 Browse Questions
               </Link>
@@ -303,7 +303,7 @@ export function DashboardCharts({ weeklyActivity, activity14d, monthlyActivity, 
             </p>
             <Link
               to="/testing"
-              className="mt-5 inline-flex items-center justify-center rounded-lg bg-[#7E22CE] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#6B21A8]"
+              className="mt-5 inline-flex items-center justify-center rounded-lg bg-[#8A36A7] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#752B8E]"
             >
               Start Assessment
             </Link>

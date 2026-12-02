@@ -400,8 +400,8 @@ export function ModulesPage() {
                       <div
                         className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-out ${
                           isSelected
-                            ? 'bg-[#7E22CE] text-white shadow-md shadow-purple-500/25'
-                            : 'bg-transparent text-[#7E22CE] group-hover:bg-[#7E22CE] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
+                            ? 'bg-[#8A36A7] text-white shadow-md shadow-purple-500/25'
+                            : 'bg-transparent text-[#8A36A7] group-hover:bg-[#8A36A7] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
                         }`}
                       >
                         <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />
@@ -466,8 +466,8 @@ export function ModulesPage() {
                       <div
                         className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-out ${
                           isSelected
-                            ? 'bg-[#7E22CE] text-white shadow-md shadow-purple-500/25'
-                            : 'bg-transparent text-[#7E22CE] group-hover:bg-[#7E22CE] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
+                            ? 'bg-[#8A36A7] text-white shadow-md shadow-purple-500/25'
+                            : 'bg-transparent text-[#8A36A7] group-hover:bg-[#8A36A7] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
                         }`}
                       >
                         <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />
