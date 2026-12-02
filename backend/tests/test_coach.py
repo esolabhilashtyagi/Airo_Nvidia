@@ -93,6 +93,32 @@ async def test_coach_skill_gap_and_chat(async_client: AsyncClient, candidate_hea
         "How do I best structure my answers for system design interviews?"
     ]
 
+    # A retry should complete the saved turn instead of duplicating its user message.
+    monkeypatch.setattr(coach_service, "get_ai_provider", lambda: RecordingCoachProvider("Use a clear structure."))
+    retry = await async_client.post("/api/v1/coach/chat", headers=candidate_headers, json={
+        "conversation_id": chat_data["conversation_id"],
+        "message": "How do I best structure my answers for system design interviews?",
+    })
+    assert retry.status_code == 200
+    assert retry.json()["data"]["ai_status"] == "ai_generated"
+    completed_conversation = await async_client.get(
+        f"/api/v1/coach/conversations/{chat_data['conversation_id']}", headers=candidate_headers,
+    )
+    assert [message["sender"] for message in completed_conversation.json()["data"]["messages"]] == ["user", "assistant"]
+
+    # Removing a roadmap item must not delete the shared module itself.
+    item_id = roadmap["tasks"][0]["id"]
+    removed = await async_client.delete(f"/api/v1/modules/roadmap/tasks/{item_id}", headers=candidate_headers)
+    assert removed.status_code == 200
+    assert all(task["id"] != item_id for task in (await async_client.get(
+        "/api/v1/modules/roadmap/active", headers=candidate_headers,
+    )).json()["data"]["tasks"])
+    regenerated = await async_client.post("/api/v1/coach/roadmap/generate", headers=candidate_headers)
+    assert regenerated.status_code == 200
+    assert regenerated.json()["data"]["id"] == roadmap["id"]
+    assert all(task["id"] != item_id for task in regenerated.json()["data"]["tasks"])
+    assert (await async_client.get(f"/api/v1/modules/{module_id}", headers=candidate_headers)).status_code == 200
+
     registered = await async_client.post("/api/v1/auth/register", json={
         "email": f"coach-isolation-{uuid4()}@example.com",
         "password": "DifferentPass123!",

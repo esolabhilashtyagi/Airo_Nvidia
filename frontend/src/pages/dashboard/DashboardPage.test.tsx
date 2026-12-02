@@ -45,7 +45,7 @@ beforeEach(() => {
         interview_delivery: { label: 'Mock interview performance', weight_percent: 30, score_percent: 80, included: true, description: 'Completed interviews.' },
       },
     },
-    metrics: [],
+    metrics: [{ title: 'Resume Score', value: '81.2%', change_text: 'Completed resume analysis', icon: 'FileText' }],
   });
   getAnalytics.mockResolvedValue({ weekly_activity: [], score_history: [], total_practice_count: 0 });
 });
@@ -63,5 +63,7 @@ describe('DashboardPage overview', () => {
     expect(screen.getByText(/Tracked separately, not part of this estimate/)).toBeTruthy();
     expect(screen.getByText(/Biggest drag: Resume structure and analysis 70%/)).toBeTruthy();
     expect(screen.getByText(/Your preparation metrics are summarized below/)).toBeTruthy();
+    expect(screen.getByText('81.2%')).toBeTruthy();
+    expect(screen.queryByText('81.2/100')).toBeNull();
   });
 });

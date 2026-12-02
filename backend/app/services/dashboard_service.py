@@ -19,6 +19,10 @@ from app.services.candidate_service import CandidateService
 
 class DashboardService:
     @staticmethod
+    def format_percentage_score(score: float) -> str:
+        return f"{round(float(score), 1)}%"
+
+    @staticmethod
     async def get_overview(
         db: AsyncSession,
         candidate_profile: CandidateProfile,
@@ -113,7 +117,7 @@ class DashboardService:
             ),
             DashboardMetricCard(
                 title="Resume Score",
-                value=f"{round(latest_resume_score, 1)}%" if latest_resume_score_value is not None else "Pending",
+                value=DashboardService.format_percentage_score(latest_resume_score) if latest_resume_score_value is not None else "Pending",
                 change_text=resume_source_label,
                 change_type="positive" if latest_resume_score >= 75 else "neutral",
                 icon="FileText"

@@ -32,6 +32,7 @@ describe('CoachPage conversation flow', () => {
       { id: 'conversation-1', title: 'hi', updated_at: '2026-11-20T00:00:00Z' },
     ]);
     coachApi.chat.mockResolvedValue({ conversation_id: 'conversation-1', reply: 'Hello! What role are you working toward?', ai_status: 'ai_generated', suggested_actions: [] });
+    coachApi.generateRoadmap.mockResolvedValue(null);
     coachApi.getConversation.mockResolvedValue({ id: 'conversation-1', title: 'hi', messages: [
       { id: 'message-1', sender: 'user', message_text: 'hi', created_at: '2026-11-20T00:00:00Z' },
       { id: 'message-2', sender: 'assistant', message_text: 'Hello! **What role** are you working toward?\n1. **First step**\n2. Second step', created_at: '2026-11-20T00:00:01Z' },
@@ -52,6 +53,28 @@ describe('CoachPage conversation flow', () => {
     expect(screen.queryByText('Loading your coaching workspace…')).toBeNull();
     expect(coachApi.getSkillGap).toHaveBeenCalledTimes(1);
     expect(modulesApi.getActiveRoadmap).toHaveBeenCalledTimes(1);
+    expect(coachApi.generateRoadmap).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the saved message and offers a retry when the coach is unavailable', async () => {
+    coachApi.getSkillGap.mockResolvedValue({
+      coach_summary: 'Profile summary', self_reported_skills: [], learning_priorities: [],
+      strong_skills: [], weak_skills: [], missing_skills: [], technical_gaps: [], domain_gaps: [], skill_evidence: {}, evidence_sources: [],
+    });
+    modulesApi.getActiveRoadmap.mockResolvedValue(null);
+    coachApi.generateRoadmap.mockRejectedValue(new Error('temporarily unavailable'));
+    coachApi.listConversations.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'conversation-1', title: 'hi' }]);
+    coachApi.chat.mockResolvedValue({ conversation_id: 'conversation-1', reply: null, ai_status: 'unavailable', suggested_actions: [] });
+    coachApi.getConversation.mockResolvedValue({ id: 'conversation-1', title: 'hi', messages: [
+      { id: 'message-1', sender: 'user', message_text: 'hi', created_at: '2026-11-20T00:00:00Z' },
+    ] });
+    const user = userEvent.setup();
+    render(<MemoryRouter><CoachPage /></MemoryRouter>);
+    await user.type(await screen.findByRole('textbox', { name: 'Message the coach' }), 'hi');
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
+
+    expect(await screen.findByText(/Your message was saved/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retry response' })).toBeTruthy();
   });
 
   it('renders interactive roadmap stepper, optimistic toggle with undo, lazy resources, and Ask coach', async () => {

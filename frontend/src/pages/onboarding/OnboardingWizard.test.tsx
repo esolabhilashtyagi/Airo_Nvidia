@@ -137,4 +137,16 @@ describe('OnboardingWizard', () => {
     }));
     expect(refreshProfile).toHaveBeenCalled();
   });
+
+  it('offers only Man and Woman avatar appearance choices', async () => {
+    authProfile.current = { onboarding_step: 7, onboarding_completed: false, avatar_gender: 'non_binary' };
+    listIndustries.mockResolvedValue([]);
+    render(<MemoryRouter><OnboardingWizard /></MemoryRouter>);
+
+    const avatarSelect = await screen.findByLabelText(/Avatar appearance/);
+    expect(Array.from((avatarSelect as HTMLSelectElement).options).map((option) => option.textContent)).toEqual([
+      'Choose appearance', 'Woman', 'Man',
+    ]);
+    expect((avatarSelect as HTMLSelectElement).value).toBe('');
+  });
 });

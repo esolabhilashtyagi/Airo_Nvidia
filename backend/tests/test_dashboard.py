@@ -130,3 +130,8 @@ async def test_learning_progress_excludes_archived_and_unpublished_modules(
     assert learning_card["value"] == before_card["value"]
     assert learning_card["change_text"] == before_card["change_text"]
     assert analytics["module_completion_percentage"] == before_analytics["module_completion_percentage"]
+
+
+def test_resume_score_card_uses_percentage_format():
+    assert DashboardService.format_percentage_score(81.24) == "81.2%"
+    assert DashboardService.format_percentage_score(80) == "80.0%"

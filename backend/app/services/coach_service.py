@@ -580,10 +580,11 @@ class CoachService:
             .execution_options(populate_existing=True)
         )).all()
         existing = active_roadmaps[0] if active_roadmaps else None
+        # The fingerprint already covers the profile, module catalog, and
+        # generated-plan inputs. Do not infer staleness from task count: users
+        # may intentionally remove individual items from their personal plan.
         if (existing and marker in (existing.description or "") and
-                existing.title == f"Learning roadmap for {target_role}" and
-                [task.module_id for task in existing.tasks if task.module_id is not None] == [module.id for module in modules] and
-                sum(task.module_id is None for task in existing.tasks) == (0 if target_modules else 6)):
+                existing.title == f"Learning roadmap for {target_role}"):
             result = RoadmapResponse.model_validate(existing)
             for older in active_roadmaps[1:]:
                 older.status = "superseded"
@@ -752,16 +753,33 @@ class CoachService:
             db.add(conversation)
             await db.flush()
 
-        db.add(CoachMessage(
-            conversation_id=conversation.id,
-            sender=MessageSender.USER,
-            message_text=request.message.strip(),
-        ))
-        # Preserve the candidate's message even when the external provider is unavailable.
-        await db.commit()
+        # Retrying a saved message should request a response without creating a
+        # duplicate user entry. A repeated message after an assistant reply is
+        # still treated as a new turn.
+        last_message = await db.scalar(
+            select(CoachMessage)
+            .where(CoachMessage.conversation_id == conversation.id)
+            .order_by(CoachMessage.created_at.desc(), CoachMessage.id.desc())
+            .limit(1)
+        )
+        pending_retry = bool(
+            request.conversation_id
+            and last_message
+            and last_message.sender == MessageSender.USER
+            and last_message.message_text == request.message.strip()
+        )
+        if not pending_retry:
+            db.add(CoachMessage(
+                conversation_id=conversation.id,
+                sender=MessageSender.USER,
+                message_text=request.message.strip(),
+            ))
+            # Preserve the candidate's message even when the external provider is unavailable.
+            await db.commit()
 
         provider = get_ai_provider()
         if not provider.is_available():
+            logger.warning("Career coach reply unavailable: selected provider is not configured")
             return CoachChatResponse(conversation_id=conversation.id, ai_status="unavailable")
 
         messages = (await db.scalars(
@@ -835,6 +853,21 @@ class CoachService:
         try:
             response = await provider.generate_text(prompt=prompt, max_tokens=1200)
             if not response.is_success or not response.raw_text:
+                # Provider error text can include request details; keep logs free
+                # of secrets and candidate content while recording the failure.
+                error_text = response.error_message or ""
+                http_error = re.search(r"HTTP\s+(\d{3})\s+\(([A-Z_]+)\)", error_text)
+                if http_error:
+                    failure_reason = f"http_{http_error.group(1)}_{http_error.group(2).lower()}"
+                elif "timed out" in error_text.lower():
+                    failure_reason = "timeout"
+                else:
+                    failure_reason = "empty_response" if response.is_success else "provider_error"
+                logger.warning(
+                    "Career coach reply failed (provider=%s, reason=%s)",
+                    response.provider_name or "unknown",
+                    failure_reason,
+                )
                 return CoachChatResponse(conversation_id=conversation.id, ai_status="unavailable")
             reply = response.raw_text.strip()
             if not reply:
@@ -847,8 +880,9 @@ class CoachService:
             ))
             await db.commit()
             return CoachChatResponse(conversation_id=conversation.id, reply=reply, ai_status="ai_generated")
-        except Exception:
+        except Exception as exc:
             await db.rollback()
+            logger.warning("Career coach reply failed (error_type=%s)", type(exc).__name__)
             return CoachChatResponse(conversation_id=conversation.id, ai_status="unavailable")
 
     @staticmethod

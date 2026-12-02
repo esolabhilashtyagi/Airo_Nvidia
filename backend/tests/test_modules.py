@@ -1,4 +1,6 @@
 import pytest
+import uuid
+from unittest.mock import AsyncMock
 from httpx import AsyncClient
 from unittest.mock import AsyncMock
 
@@ -32,6 +34,24 @@ async def test_modules_and_lessons(async_client: AsyncClient, candidate_headers:
     assert lesson["id"] in updated_mod["completed_lesson_ids"]
     if len(detail["lessons"]) > 1:
         assert updated_mod["completion_percentage"] < 100
+
+
+@pytest.mark.asyncio
+async def test_active_roadmap_lookup_excludes_superseded_records():
+    class EmptyResult:
+        def scalars(self):
+            return self
+
+        def first(self):
+            return None
+
+    db = AsyncMock()
+    db.execute.return_value = EmptyResult()
+
+    assert await ModuleService.get_candidate_roadmap(db, uuid.uuid4()) is None
+    statement = db.execute.await_args.args[0]
+    assert "roadmaps.status =" in str(statement)
+    assert "active" in statement.compile().params.values()
 
 
 @pytest.mark.asyncio

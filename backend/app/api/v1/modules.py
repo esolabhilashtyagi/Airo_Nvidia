@@ -188,6 +188,16 @@ async def toggle_roadmap_task(
     return APIResponse(data=task, message="Roadmap task updated")
 
 
+@router.delete("/roadmap/tasks/{task_id}", response_model=APIResponse[dict])
+async def remove_roadmap_task(
+    task_id: uuid.UUID,
+    candidate_profile: CandidateProfile = Depends(get_current_candidate_profile),
+    db: AsyncSession = Depends(get_async_db),
+):
+    await ModuleService.remove_roadmap_task(db, task_id, candidate_profile.id)
+    return APIResponse(data={"id": task_id}, message="Learning item removed from your roadmap")
+
+
 @router.post("/explore-topic", response_model=APIResponse[TopicExploreResponse])
 async def explore_broad_topic(
     request: TopicExploreRequest,

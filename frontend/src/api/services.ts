@@ -200,6 +200,7 @@ export const modulesApi = {
       method: 'POST',
     });
   },
+  removeRoadmapTask: async (taskId: string) => apiClient<{ id: string }>(`/modules/roadmap/tasks/${taskId}`, { method: 'DELETE' }),
 
   exploreTopic: async (broad_topic: string, subtopic_count?: number) => {
     return apiClient<{

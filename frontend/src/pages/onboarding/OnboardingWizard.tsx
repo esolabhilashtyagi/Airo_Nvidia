@@ -30,7 +30,7 @@ export const OnboardingWizard: React.FC = () => {
 
   // Form State
   const [candidateType, setCandidateType] = useState<'working_professional' | 'student_fresher'>('working_professional');
-  const [avatarGender, setAvatarGender] = useState<'' | 'woman' | 'man' | 'non_binary' | 'prefer_not_to_say'>('');
+  const [avatarGender, setAvatarGender] = useState<'' | 'woman' | 'man'>('');
   const [subCategory, setSubCategory] = useState('experienced_professional');
   const [selectedIndustryId, setSelectedIndustryId] = useState<string>('');
   const [educationList, setEducationList] = useState<Education[]>([]);
@@ -85,7 +85,7 @@ export const OnboardingWizard: React.FC = () => {
           }
           profileInitialized.current = true;
           if (profile.candidate_type) setCandidateType(profile.candidate_type);
-          if (profile.avatar_gender) setAvatarGender(profile.avatar_gender);
+          if (profile.avatar_gender === 'woman' || profile.avatar_gender === 'man') setAvatarGender(profile.avatar_gender);
           if (profile.sub_category) setSubCategory(profile.sub_category);
           if (profile.industry_id) setSelectedIndustryId(profile.industry_id);
           if (profile.current_company) setCurrentCompany(profile.current_company);
@@ -879,9 +879,9 @@ export const OnboardingWizard: React.FC = () => {
             </div>
             <div className="max-w-xl border-t border-slate-200 pt-5">
               <label htmlFor="avatar-gender" className="block text-sm font-semibold text-slate-800">Avatar appearance <span className="font-normal text-slate-500">(optional)</span></label>
-              <p className="mt-1 text-xs leading-5 text-slate-500">Choose how your small profile avatar should look. This is only used to render the avatar; it is not used for recommendations or scoring. Leave blank for a neutral avatar.</p>
+              <p className="mt-1 text-xs leading-5 text-slate-500">Choose an avatar style for your profile. This preference does not affect recommendations or scores.</p>
               <select id="avatar-gender" value={avatarGender} onChange={(event) => setAvatarGender(event.target.value as typeof avatarGender)} className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm">
-                <option value="">Neutral avatar</option><option value="woman">Woman</option><option value="man">Man</option><option value="non_binary">Non-binary</option><option value="prefer_not_to_say">Prefer not to say</option>
+                <option value="">Choose appearance</option><option value="woman">Woman</option><option value="man">Man</option>
               </select>
             </div>
           </div>

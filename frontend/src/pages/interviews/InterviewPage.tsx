@@ -180,7 +180,7 @@ export function InterviewPage() {
         <p className="mt-2">Evaluation status: <strong>{report.evaluation_status}</strong> ({report.evaluation_provenance})</p>
         {report.overall_score == null
           ? <p className="mt-3 rounded-lg bg-purple-50 p-4 text-purple-900">The interview is complete. No score or refined responses are available because a validated AI evaluation was not returned. Your original answers are preserved below.</p>
-          : <p className="mt-3 text-3xl font-bold">{report.overall_score}/100</p>}
+          : <p className="mt-3 text-3xl font-bold">{report.overall_score}%</p>}
       </div>
       <section aria-labelledby="final-responses-title" className="space-y-3">
         <div><h3 id="final-responses-title" className="font-semibold text-slate-900">Final response review</h3><p className="mt-1 text-sm text-slate-500">Your answers and fact-preserving refinements are shown after the interview is complete.</p></div>

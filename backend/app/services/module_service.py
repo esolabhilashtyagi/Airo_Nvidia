@@ -259,7 +259,7 @@ class ModuleService:
     ) -> Optional[RoadmapResponse]:
         query = (
             select(Roadmap)
-            .where(Roadmap.candidate_profile_id == candidate_profile_id)
+            .where(Roadmap.candidate_profile_id == candidate_profile_id, Roadmap.status == "active")
             .options(selectinload(Roadmap.tasks))
             .order_by(Roadmap.created_at.desc())
         )
@@ -298,6 +298,29 @@ class ModuleService:
         await db.commit()
         await db.refresh(task)
         return RoadmapTaskResponse.model_validate(task)
+
+    @staticmethod
+    async def remove_roadmap_task(
+        db: AsyncSession,
+        task_id: uuid.UUID,
+        candidate_profile_id: uuid.UUID,
+    ) -> None:
+        task = await db.scalar(
+            select(RoadmapTask)
+            .join(Roadmap, RoadmapTask.roadmap_id == Roadmap.id)
+            .where(
+                RoadmapTask.id == task_id,
+                Roadmap.candidate_profile_id == candidate_profile_id,
+                Roadmap.status == "active",
+            )
+            .with_for_update()
+        )
+        if not task:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Roadmap task not found")
+        # Remove only this candidate's roadmap item; the published module and
+        # its learning/progress history remain intact.
+        await db.delete(task)
+        await db.commit()
 
     @staticmethod
     async def explore_broad_topic(
