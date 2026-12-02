@@ -368,16 +368,16 @@ export function ModulesPage() {
                           src="/module-banner.png"
                           alt=""
                           aria-hidden="true"
-                          className={`absolute inset-0 h-full w-full object-cover object-right brightness-125 contrast-110 transition-all duration-500 ease-out ${
-                            isSelected ? 'scale-125 brightness-135' : 'group-hover:scale-125 group-hover:brightness-135'
+                          className={`absolute inset-0 h-full w-full object-cover object-right transition-transform duration-500 ease-out ${
+                            isSelected ? 'scale-125' : 'group-hover:scale-125'
                           }`}
                         />
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#090418] via-[#0c0620]/85 via-48% to-transparent" />
-                        <div className="relative z-10 flex h-full w-[68%] flex-col justify-between p-2.5 text-white">
-                          <span className="inline-flex w-fit items-center rounded-full bg-violet-500/20 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-violet-200 ring-1 ring-inset ring-violet-400/30">
-                            {topic.ai_generated ? 'AI Topic' : 'Topic'}
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#06020d] from-42% via-[#06020d]/95 via-48% to-transparent to-56%" />
+                        <div className="relative z-10 flex h-full w-[58%] flex-col justify-center gap-0.5 p-2.5 text-white">
+                          <span className="text-[9px] font-medium leading-tight text-slate-200/90">
+                            Best Reasons to Learn
                           </span>
-                          <p className="line-clamp-2 text-xs font-bold leading-snug text-white drop-shadow-xs">
+                          <p className="line-clamp-2 text-xs font-extrabold leading-tight text-white">
                             {topic.broad_topic}
                           </p>
                         </div>
@@ -440,16 +440,16 @@ export function ModulesPage() {
                           src="/module-banner.png"
                           alt=""
                           aria-hidden="true"
-                          className={`absolute inset-0 h-full w-full object-cover object-right brightness-125 contrast-110 transition-all duration-500 ease-out ${
-                            isSelected ? 'scale-125 brightness-135' : 'group-hover:scale-125 group-hover:brightness-135'
+                          className={`absolute inset-0 h-full w-full object-cover object-right transition-transform duration-500 ease-out ${
+                            isSelected ? 'scale-125' : 'group-hover:scale-125'
                           }`}
                         />
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#090418] via-[#0c0620]/85 via-48% to-transparent" />
-                        <div className="relative z-10 flex h-full w-[68%] flex-col justify-between p-2.5 text-white">
-                          <span className="inline-flex w-fit items-center rounded-full bg-violet-500/20 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-violet-200 ring-1 ring-inset ring-violet-400/30">
-                            {module.difficulty || 'Module'}
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#06020d] from-42% via-[#06020d]/95 via-48% to-transparent to-56%" />
+                        <div className="relative z-10 flex h-full w-[58%] flex-col justify-center gap-0.5 p-2.5 text-white">
+                          <span className="text-[9px] font-medium leading-tight text-slate-200/90">
+                            Best Reasons to Learn
                           </span>
-                          <p className="line-clamp-2 text-xs font-bold leading-snug text-white drop-shadow-xs">
+                          <p className="line-clamp-2 text-xs font-extrabold leading-tight text-white">
                             {module.title}
                           </p>
                         </div>
