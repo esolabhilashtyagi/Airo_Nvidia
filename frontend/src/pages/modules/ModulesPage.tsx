@@ -190,9 +190,12 @@ export function ModulesPage() {
           ...prev.filter((t) => t.broad_topic.toLowerCase() !== data.broad_topic.toLowerCase()),
         ]);
         const genId = `topic:${data.broad_topic}`;
-        setSelectedId(genId);
+        const isRegeneratingOpen = Boolean(
+          selectedTopic && selectedTopic.broad_topic.toLowerCase() === data.broad_topic.toLowerCase()
+        );
+        setSelectedId(isRegeneratingOpen ? genId : '');
         setNewlyGeneratedId(genId);
-        setTimeout(() => setNewlyGeneratedId(null), 2000);
+        setTimeout(() => setNewlyGeneratedId(null), 4000);
         if (!topicOverride) setBroadTopic('');
       }
     } catch (err) {
@@ -281,11 +284,22 @@ export function ModulesPage() {
       {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
       {loading ? (
         <ModulesLoadingWorkspace />
-      ) : (
-        <div className={showSidebar ? 'grid gap-5 lg:grid-cols-[310px_minmax(0,1fr)] items-start' : ''}>
+      ) : (() => {
+        const hasSelection = Boolean(selectedTopic || selected);
+        return (
+        <div className={showSidebar && hasSelection ? 'grid gap-5 lg:grid-cols-[290px_minmax(0,780px)] items-start' : ''}>
           {showSidebar && (
             <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
             <div className="space-y-2.5 mb-3">
+              {hasSelection && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedId('')}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:border-purple-300 hover:bg-[#FAF5FF] hover:text-[#8A36A7]"
+                >
+                  <span>← All modules</span>
+                </button>
+              )}
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <input
@@ -340,7 +354,14 @@ export function ModulesPage() {
                 </button>
               )}
             </div>
-            <nav aria-label="Available learning modules" className="space-y-3 max-h-[680px] overflow-y-auto p-1">
+            <nav
+              aria-label="Available learning modules"
+              className={
+                hasSelection
+                  ? 'space-y-3 max-h-[680px] overflow-y-auto p-1'
+                  : 'grid grid-cols-1 gap-5 md:grid-cols-2 p-1'
+              }
+            >
               {filteredExploredTopics.map((topic) => {
                 const isSelected = selectedTopic?.broad_topic === topic.broad_topic;
                 const isNew = newlyGeneratedId === `topic:${topic.broad_topic}`;
@@ -352,7 +373,7 @@ export function ModulesPage() {
                     onClick={() => setSelectedId(`topic:${topic.broad_topic}`)}
                     className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-purple-200/90 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
                       isNew
-                        ? 'animate-bulb-glow border-violet-500 bg-violet-50/90 ring-2 ring-violet-400'
+                        ? 'animate-pulse border-[#8A36A7] bg-[#FAF5FF] ring-2 ring-[#8A36A7] shadow-[0_0_24px_rgba(138,54,167,0.35)]'
                         : isSelected
                         ? 'border-purple-200/90 bg-white shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
                         : 'border-slate-200/70 bg-[#F3F4F6] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
@@ -360,11 +381,11 @@ export function ModulesPage() {
                   >
                     <div
                       className={`pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(232,121,249,0.22),_rgba(167,139,250,0.12)_50%,_#fdfaff_100%)] transition-opacity duration-300 ease-out ${
-                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                        isSelected || isNew ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
                       }`}
                     />
                     <div className="relative z-10">
-                      <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
+                      <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-24' : 'h-32'}`}>
                         <img
                           src={getModuleThumbnail(topic.broad_topic)}
                           alt={topic.broad_topic}
@@ -376,6 +397,11 @@ export function ModulesPage() {
                             isSelected ? 'scale-125' : 'group-hover:scale-125'
                           }`}
                         />
+                        {isNew && (
+                          <span className="absolute left-2.5 top-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-[#8A36A7] px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md animate-bounce">
+                            <Sparkles className="h-3 w-3" /> Just Created
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -430,7 +456,7 @@ export function ModulesPage() {
                       }`}
                     />
                     <div className="relative z-10">
-                      <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
+                      <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-24' : 'h-32'}`}>
                         <img
                           src={getModuleThumbnail(module.title)}
                           alt={module.title}
@@ -699,7 +725,7 @@ export function ModulesPage() {
                 </section>;
               })}</div>
             </article>
-          ) : (
+          ) : !showSidebar ? (
             <div className="rounded-2xl border border-slate-200/90 bg-gradient-to-b from-violet-50/30 via-white to-white p-10 sm:p-14 text-center shadow-xs">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-700 shadow-sm">
                 <Sparkles className="h-7 w-7" />
@@ -709,9 +735,10 @@ export function ModulesPage() {
                 Enter any topic, skill, or role above (e.g., <span className="font-semibold text-violet-700">System Design</span>, <span className="font-semibold text-violet-700">Docker & Kubernetes</span>, <span className="font-semibold text-violet-700">Microservices Architecture</span>) or click one of your profile competencies to generate your interactive learning module with video lectures, courses, and documentation.
               </p>
             </div>
-          )}
+          ) : null}
         </div>
-      )}
+        );
+      })()}
     </section>
   );
 }
