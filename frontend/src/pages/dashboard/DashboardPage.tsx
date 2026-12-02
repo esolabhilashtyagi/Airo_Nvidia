@@ -314,9 +314,12 @@ export const DashboardPage: React.FC = () => {
                   return (
                     <article
                       key={mod.id}
-                      className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-violet-300/80 hover:bg-gradient-to-b hover:from-violet-100/70 hover:via-violet-50/40 hover:to-white hover:shadow-lg hover:shadow-violet-500/15 focus-within:border-violet-300 focus-within:bg-gradient-to-b focus-within:from-violet-100/70 focus-within:via-violet-50/40 focus-within:to-white focus-within:shadow-lg"
+                      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.015] hover:border-violet-300/70 hover:shadow-[0_14px_34px_-10px_rgba(124,58,237,0.22)] focus-within:border-violet-300/70 focus-within:shadow-[0_14px_34px_-10px_rgba(124,58,237,0.22)]"
                     >
-                      <div>
+                      {/* Smooth lavender glow overlay on hover */}
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f3e8ff]/90 via-[#faf5ff]/60 to-white opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100 group-focus-within:opacity-100" />
+
+                      <div className="relative z-10">
                         {/* Visual Banner */}
                         <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#070312]">
                           <img
@@ -358,10 +361,11 @@ export const DashboardPage: React.FC = () => {
 
                       <Link
                         to="/modules"
-                        className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-violet-50/70 px-4 py-2 text-xs font-semibold text-violet-600 transition-all duration-300 sm:bg-transparent group-hover:bg-gradient-to-r group-hover:from-[#6d28d9] group-hover:to-[#8b5cf6] group-hover:text-white group-hover:shadow-md group-hover:shadow-violet-500/25 focus-visible:bg-gradient-to-r focus-visible:from-[#6d28d9] focus-visible:to-[#8b5cf6] focus-visible:text-white"
+                        className="relative z-10 mt-4 inline-flex w-full items-center justify-center gap-1.5 overflow-hidden rounded-xl px-4 py-2 text-xs font-semibold text-violet-600 transition-colors duration-300 group-hover:text-white group-hover:shadow-md group-hover:shadow-violet-500/25 focus-visible:text-white"
                       >
-                        <Sparkles className="h-3.5 w-3.5 transition-transform duration-300 group-hover:scale-110" />
-                        <span>{pct > 0 ? 'Continue' : 'Start Module'}</span>
+                        <span className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#6d28d9] to-[#8b5cf6] opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100 group-focus-within:opacity-100" />
+                        <Sparkles className="relative z-10 h-3.5 w-3.5 transition-transform duration-300 group-hover:scale-110" />
+                        <span className="relative z-10">{pct > 0 ? 'Continue' : 'Start Module'}</span>
                       </Link>
                     </article>
                   );
