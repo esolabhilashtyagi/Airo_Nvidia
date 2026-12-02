@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 140" fill="none">
+  <defs>
+    <radialGradient id="g3" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.45"/>
+      <stop offset="60%" stop-color="#1e1b4b" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0a0b0d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="320" height="140" fill="#0a0b0d"/>
+  <circle cx="160" cy="70" r="95" fill="url(#g3)"/>
+  <circle cx="160" cy="70" r="36" stroke="#818cf8" stroke-opacity="0.26" stroke-width="1"/>
+  <circle cx="160" cy="70" r="58" stroke="#818cf8" stroke-opacity="0.18" stroke-width="1"/>
+  <!-- Cloud silhouette -->
+  <path d="M122 76 C112 76 105 69 105 60 C105 52 111 45 119 44 C123 32 135 24 149 24 C166 24 180 36 182 52 C191 53 198 60 198 69 C198 78 190 85 180 85 H122 Z" transform="translate(8, 2)" fill="#18122b" stroke="#38bdf8" stroke-width="2.2"/>
+  <!-- Container pods below -->
+  <rect x="112" y="96" width="24" height="18" rx="4" fill="#1e1b4b" stroke="#34d399" stroke-width="1.8"/>
+  <rect x="148" y="96" width="24" height="18" rx="4" fill="#1e1b4b" stroke="#a855f7" stroke-width="1.8"/>
+  <rect x="184" y="96" width="24" height="18" rx="4" fill="#1e1b4b" stroke="#38bdf8" stroke-width="1.8"/>
+  <path d="M124 87 V96 M160 87 V96 M196 87 V96" stroke="#818cf8" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

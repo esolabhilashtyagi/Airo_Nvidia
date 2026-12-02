@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 140" fill="none">
+  <defs>
+    <radialGradient id="g1" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#6d28d9" stop-opacity="0.45"/>
+      <stop offset="60%" stop-color="#2e1065" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0a0b0d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="n1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="140" fill="#0a0b0d"/>
+  <circle cx="160" cy="70" r="95" fill="url(#g1)"/>
+  <circle cx="160" cy="70" r="32" stroke="#7c3aed" stroke-opacity="0.28" stroke-width="1"/>
+  <circle cx="160" cy="70" r="52" stroke="#7c3aed" stroke-opacity="0.2" stroke-width="1"/>
+  <circle cx="160" cy="70" r="74" stroke="#7c3aed" stroke-opacity="0.14" stroke-width="1"/>
+  <!-- Connecting lines -->
+  <path d="M160 36 V54 M160 86 V104 M112 70 H142 M178 70 H208 M124 44 L145 58 M196 44 L175 58 M124 96 L145 82 M196 96 L175 82" stroke="url(#n1)" stroke-width="2" stroke-linecap="round" stroke-opacity="0.85"/>
+  <!-- Central Load Balancer Node -->
+  <rect x="142" y="54" width="36" height="32" rx="8" fill="#18122b" stroke="#34d399" stroke-width="2"/>
+  <circle cx="153" cy="65" r="2.5" fill="#34d399"/>
+  <circle cx="167" cy="65" r="2.5" fill="#a855f7"/>
+  <rect x="150" y="74" width="20" height="4" rx="2" fill="#c084fc"/>
+  <!-- Outer service nodes -->
+  <rect x="92" y="58" width="22" height="24" rx="5" fill="#1e1b4b" stroke="#a855f7" stroke-width="1.8"/>
+  <rect x="206" y="58" width="22" height="24" rx="5" fill="#1e1b4b" stroke="#34d399" stroke-width="1.8"/>
+  <circle cx="160" cy="28" r="9" fill="#1e1b4b" stroke="#34d399" stroke-width="1.8"/>
+  <circle cx="160" cy="112" r="9" fill="#1e1b4b" stroke="#a855f7" stroke-width="1.8"/>
+  <circle cx="118" cy="40" r="7" fill="#1e1b4b" stroke="#6ee7b7" stroke-width="1.6"/>
+  <circle cx="202" cy="40" r="7" fill="#1e1b4b" stroke="#c084fc" stroke-width="1.6"/>
+  <circle cx="118" cy="100" r="7" fill="#1e1b4b" stroke="#c084fc" stroke-width="1.6"/>
+  <circle cx="202" cy="100" r="7" fill="#1e1b4b" stroke="#6ee7b7" stroke-width="1.6"/>
+</svg>

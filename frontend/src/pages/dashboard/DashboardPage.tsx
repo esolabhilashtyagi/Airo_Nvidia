@@ -9,6 +9,7 @@ import {
   BookOpen, ChevronLeft, ChevronRight, Search, Sparkles, CheckCircle2, Clock3
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { getModuleThumbnail } from '../../utils/moduleThumbnail';
 
 const DashboardCharts = lazy(() => import('./DashboardCharts').then((module) => ({ default: module.DashboardCharts })));
 
@@ -332,32 +333,21 @@ export const DashboardPage: React.FC = () => {
 
                       <div className="relative z-10">
                         {/* Visual Banner */}
-                        <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
-                          <img
-                            src="/module-banner.png"
-                            alt=""
-                            aria-hidden="true"
-                            className={`absolute inset-0 h-full w-full origin-[75%_50%] object-cover object-right transition-transform duration-500 ease-out ${
-                              isSelected ? 'scale-125' : 'group-hover:scale-125'
-                            }`}
-                          />
-                          <div className="relative z-10 flex h-full w-[58%] flex-col justify-between p-3.5 text-white">
-                            <div className="flex items-center gap-1.5 text-[9px] font-bold tracking-wider text-emerald-400">
-                              <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
-                              <span className="text-white">AAIRO</span>
-                              <span className="text-slate-500">|</span>
-                              <span className="text-violet-300">EDU</span>
+                        {(() => {
+                          const thumbSrc = getModuleThumbnail(mod.title);
+                          const isBanner = thumbSrc === '/module-banner.png';
+                          return (
+                            <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
+                              <img
+                                src={thumbSrc}
+                                alt={mod.title}
+                                className={`absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out ${
+                                  isBanner ? 'origin-[75%_50%] object-right' : 'origin-center object-center'
+                                } ${isSelected ? 'scale-125' : 'group-hover:scale-125'}`}
+                              />
                             </div>
-                            <div>
-                              <span className="block text-[10px] font-medium leading-tight text-slate-200/90">
-                                Best Reasons to Learn
-                              </span>
-                              <p className="mt-0.5 line-clamp-2 text-[13px] font-extrabold leading-snug text-white">
-                                {mod.title}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
+                          );
+                        })()}
 
                         <h3 className="mt-3.5 line-clamp-2 text-base font-bold leading-snug text-slate-900">
                           {mod.title}

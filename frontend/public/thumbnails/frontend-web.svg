@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 140" fill="none">
+  <defs>
+    <radialGradient id="g5" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.45"/>
+      <stop offset="60%" stop-color="#1e1b4b" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0a0b0d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="320" height="140" fill="#0a0b0d"/>
+  <circle cx="160" cy="70" r="95" fill="url(#g5)"/>
+  <circle cx="160" cy="70" r="42" stroke="#a855f7" stroke-opacity="0.24" stroke-width="1"/>
+  <circle cx="160" cy="70" r="64" stroke="#38bdf8" stroke-opacity="0.16" stroke-width="1"/>
+  <!-- Browser frame -->
+  <rect x="96" y="28" width="128" height="84" rx="10" fill="#18122b" stroke="#a855f7" stroke-width="2"/>
+  <line x1="96" y1="46" x2="224" y2="46" stroke="#a855f7" stroke-opacity="0.5" stroke-width="1.5"/>
+  <circle cx="109" cy="37" r="2.5" fill="#f472b6"/>
+  <circle cx="118" cy="37" r="2.5" fill="#fbbf24"/>
+  <circle cx="127" cy="37" r="2.5" fill="#34d399"/>
+  <!-- UI grid cards inside -->
+  <rect x="108" y="56" width="44" height="44" rx="6" fill="#2e1065" stroke="#38bdf8" stroke-width="1.6"/>
+  <rect x="160" y="56" width="52" height="18" rx="5" fill="#2e1065" stroke="#34d399" stroke-width="1.6"/>
+  <rect x="160" y="82" width="52" height="18" rx="5" fill="#2e1065" stroke="#c084fc" stroke-width="1.6"/>
+</svg>

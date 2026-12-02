@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 140" fill="none">
+  <defs>
+    <radialGradient id="g7" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#9333ea" stop-opacity="0.45"/>
+      <stop offset="60%" stop-color="#3b0764" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0a0b0d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="320" height="140" fill="#0a0b0d"/>
+  <circle cx="160" cy="70" r="95" fill="url(#g7)"/>
+  <circle cx="160" cy="70" r="32" stroke="#a855f7" stroke-opacity="0.3" stroke-width="1.5"/>
+  <circle cx="160" cy="70" r="52" stroke="#34d399" stroke-opacity="0.22" stroke-width="1.5"/>
+  <circle cx="160" cy="70" r="72" stroke="#a855f7" stroke-opacity="0.14" stroke-width="1"/>
+  <!-- Target / Star emblem -->
+  <circle cx="160" cy="70" r="18" fill="#18122b" stroke="#34d399" stroke-width="2.2"/>
+  <path d="M160 58 L163.5 66.5 L172 70 L163.5 73.5 L160 82 L156.5 73.5 L148 70 L156.5 66.5 Z" fill="#c084fc"/>
+</svg>

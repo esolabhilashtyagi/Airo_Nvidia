@@ -6,6 +6,7 @@ import { modulesApi } from '../../api/services';
 import { useAuth } from '../../context/AuthContext';
 import type { Module } from '../../types';
 import { ModulesLoadingWorkspace } from '../../components/modules/ModulesLoadingWorkspace';
+import { getModuleThumbnail } from '../../utils/moduleThumbnail';
 
 type TopicExploration = Awaited<ReturnType<typeof modulesApi.exploreTopic>>;
 const LEGACY_STORAGE_KEY = 'aairo_explored_topics_v1';
@@ -363,36 +364,33 @@ export function ModulesPage() {
                       }`}
                     />
                     <div className="relative z-10">
-                      <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
-                        <img
-                          src="/module-banner.png"
-                          alt=""
-                          aria-hidden="true"
-                          className={`absolute inset-0 h-full w-full origin-[75%_50%] object-cover object-right transition-transform duration-500 ease-out ${
-                            isSelected ? 'scale-125' : 'group-hover:scale-125'
-                          }`}
-                        />
-                        <div className="relative z-10 flex h-full w-[58%] flex-col justify-center gap-0.5 p-2.5 text-white">
-                          <span className="text-[9px] font-medium leading-tight text-slate-200/90">
-                            Best Reasons to Learn
-                          </span>
-                          <p className="line-clamp-2 text-xs font-extrabold leading-tight text-white">
-                            {topic.broad_topic}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            deleteTopic(topic.broad_topic);
-                          }}
-                          className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
-                          title="Delete module"
-                          aria-label={`Delete ${topic.broad_topic}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                      {(() => {
+                        const thumbSrc = getModuleThumbnail(topic.broad_topic);
+                        const isBanner = thumbSrc === '/module-banner.png';
+                        return (
+                          <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
+                            <img
+                              src={thumbSrc}
+                              alt={topic.broad_topic}
+                              className={`absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out ${
+                                isBanner ? 'origin-[75%_50%] object-right' : 'origin-center object-center'
+                              } ${isSelected ? 'scale-125' : 'group-hover:scale-125'}`}
+                            />
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteTopic(topic.broad_topic);
+                              }}
+                              className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
+                              title="Delete module"
+                              aria-label={`Delete ${topic.broad_topic}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })()}
 
                       <span className="mt-3 block font-bold leading-snug text-slate-900">{topic.broad_topic}</span>
                       <span className="mt-0.5 block text-xs text-slate-500">{topic.ai_generated ? 'AI Topic' : 'Topic'} · {topic.subtopics.length} subtopics</span>
@@ -434,36 +432,33 @@ export function ModulesPage() {
                       }`}
                     />
                     <div className="relative z-10">
-                      <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
-                        <img
-                          src="/module-banner.png"
-                          alt=""
-                          aria-hidden="true"
-                          className={`absolute inset-0 h-full w-full origin-[75%_50%] object-cover object-right transition-transform duration-500 ease-out ${
-                            isSelected ? 'scale-125' : 'group-hover:scale-125'
-                          }`}
-                        />
-                        <div className="relative z-10 flex h-full w-[58%] flex-col justify-center gap-0.5 p-2.5 text-white">
-                          <span className="text-[9px] font-medium leading-tight text-slate-200/90">
-                            Best Reasons to Learn
-                          </span>
-                          <p className="line-clamp-2 text-xs font-extrabold leading-tight text-white">
-                            {module.title}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            deleteModule(module.id);
-                          }}
-                          className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
-                          title="Delete module"
-                          aria-label={`Delete ${module.title}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                      {(() => {
+                        const thumbSrc = getModuleThumbnail(module.title);
+                        const isBanner = thumbSrc === '/module-banner.png';
+                        return (
+                          <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
+                            <img
+                              src={thumbSrc}
+                              alt={module.title}
+                              className={`absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out ${
+                                isBanner ? 'origin-[75%_50%] object-right' : 'origin-center object-center'
+                              } ${isSelected ? 'scale-125' : 'group-hover:scale-125'}`}
+                            />
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteModule(module.id);
+                              }}
+                              className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
+                              title="Delete module"
+                              aria-label={`Delete ${module.title}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })()}
 
                       <span className="mt-3 block font-bold leading-snug text-slate-900">{module.title}</span>
                       <span className="mt-0.5 block text-xs text-slate-500">{module.difficulty} · {module.lessons.length} lessons</span>

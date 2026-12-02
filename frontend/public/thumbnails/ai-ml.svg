@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 140" fill="none">
+  <defs>
+    <radialGradient id="g2" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#9333ea" stop-opacity="0.48"/>
+      <stop offset="60%" stop-color="#3b0764" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0a0b0d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="n2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#e879f9"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="140" fill="#0a0b0d"/>
+  <circle cx="160" cy="70" r="95" fill="url(#g2)"/>
+  <circle cx="160" cy="70" r="34" stroke="#a855f7" stroke-opacity="0.28" stroke-width="1"/>
+  <circle cx="160" cy="70" r="56" stroke="#a855f7" stroke-opacity="0.2" stroke-width="1"/>
+  <circle cx="160" cy="70" r="78" stroke="#a855f7" stroke-opacity="0.12" stroke-width="1"/>
+  <!-- Neural net connections -->
+  <g stroke="url(#n2)" stroke-width="1.6" stroke-opacity="0.75">
+    <path d="M104 42 L160 36 M104 42 L160 70 M104 70 L160 36 M104 70 L160 70 M104 70 L160 104 M104 98 L160 70 M104 98 L160 104"/>
+    <path d="M160 36 L216 52 M160 36 L216 88 M160 70 L216 52 M160 70 L216 88 M160 104 L216 52 M160 104 L216 88"/>
+  </g>
+  <!-- Input layer -->
+  <circle cx="104" cy="42" r="8" fill="#18122b" stroke="#22d3ee" stroke-width="2"/>
+  <circle cx="104" cy="70" r="8" fill="#18122b" stroke="#22d3ee" stroke-width="2"/>
+  <circle cx="104" cy="98" r="8" fill="#18122b" stroke="#22d3ee" stroke-width="2"/>
+  <!-- Hidden layer -->
+  <circle cx="160" cy="36" r="9" fill="#18122b" stroke="#a855f7" stroke-width="2"/>
+  <circle cx="160" cy="70" r="11" fill="#2e1065" stroke="#e879f9" stroke-width="2.2"/>
+  <circle cx="160" cy="104" r="9" fill="#18122b" stroke="#a855f7" stroke-width="2"/>
+  <!-- Output layer -->
+  <circle cx="216" cy="52" r="9" fill="#18122b" stroke="#34d399" stroke-width="2"/>
+  <circle cx="216" cy="88" r="9" fill="#18122b" stroke="#e879f9" stroke-width="2"/>
+  <!-- Sparkle -->
+  <path d="M250 32 L253 39 L260 42 L253 45 L250 52 L247 45 L240 42 L247 39 Z" fill="#e879f9" fill-opacity="0.7"/>
+</svg>
