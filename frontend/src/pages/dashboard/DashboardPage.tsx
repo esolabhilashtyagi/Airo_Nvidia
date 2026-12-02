@@ -337,6 +337,10 @@ export const DashboardPage: React.FC = () => {
                           <img
                             src={getModuleThumbnail(mod.title)}
                             alt={mod.title}
+                            onError={(e) => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.src = '/module-banner.png';
+                            }}
                             className={`absolute inset-0 h-full w-full origin-center object-cover object-center transition-transform duration-500 ease-out ${
                               isSelected ? 'scale-125' : 'group-hover:scale-125'
                             }`}
@@ -368,7 +372,7 @@ export const DashboardPage: React.FC = () => {
                       </div>
 
                       <Link
-                        to="/modules"
+                        to={`/modules?q=${encodeURIComponent(mod.title)}`}
                         onClick={(e) => e.stopPropagation()}
                         className={`relative z-10 mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-300 ease-out ${
                           isSelected

@@ -368,6 +368,10 @@ export function ModulesPage() {
                         <img
                           src={getModuleThumbnail(topic.broad_topic)}
                           alt={topic.broad_topic}
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = '/module-banner.png';
+                          }}
                           className={`absolute inset-0 h-full w-full origin-center object-cover object-center transition-transform duration-500 ease-out ${
                             isSelected ? 'scale-125' : 'group-hover:scale-125'
                           }`}
@@ -430,6 +434,10 @@ export function ModulesPage() {
                         <img
                           src={getModuleThumbnail(module.title)}
                           alt={module.title}
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = '/module-banner.png';
+                          }}
                           className={`absolute inset-0 h-full w-full origin-center object-cover object-center transition-transform duration-500 ease-out ${
                             isSelected ? 'scale-125' : 'group-hover:scale-125'
                           }`}
