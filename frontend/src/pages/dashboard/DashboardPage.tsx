@@ -246,15 +246,74 @@ export const DashboardPage: React.FC = () => {
 
       {/* Continue My Learning (Dynamic Modules Showcase & Search) */}
       {(() => {
+        const userKey = user?.id || 'anon';
+        let storedTopics: Array<{ broad_topic: string; overview?: string; ai_generated?: boolean; subtopics?: unknown[] }> = [];
+        let dismissedIds: string[] = [];
+        try {
+          const rawTopics = localStorage.getItem(`aairo_explored_topics_v2_${userKey}`);
+          if (rawTopics) {
+            const parsed = JSON.parse(rawTopics);
+            if (Array.isArray(parsed)) storedTopics = parsed;
+          }
+          const rawDismissed = localStorage.getItem(`aairo_dismissed_modules_v2_${userKey}`);
+          if (rawDismissed) {
+            const parsed = JSON.parse(rawDismissed);
+            if (Array.isArray(parsed)) dismissedIds = parsed;
+          }
+        } catch {
+          // ignore localStorage read errors
+        }
+
+        type LearningCardItem = {
+          id: string;
+          title: string;
+          description: string;
+          difficulty: string;
+          subtitle: string;
+          completionPercentage: number;
+          href: string;
+        };
+
+        const topicItems: LearningCardItem[] = storedTopics
+          .filter((t) => Boolean(t?.broad_topic))
+          .map((t) => {
+            const subCount = Array.isArray(t.subtopics) ? t.subtopics.length : 0;
+            return {
+              id: `topic:${t.broad_topic}`,
+              title: t.broad_topic,
+              description: t.overview || '',
+              difficulty: t.ai_generated ? 'AI Topic' : 'Topic',
+              subtitle: `${t.ai_generated ? 'AI Topic' : 'Topic'}: ${subCount} ${subCount === 1 ? 'subtopic' : 'subtopics'}`,
+              completionPercentage: 0,
+              href: `/modules?q=${encodeURIComponent(t.broad_topic)}`,
+            };
+          });
+
+        const publishedItems: LearningCardItem[] = learningModules
+          .filter((m) => !dismissedIds.includes(m.id))
+          .map((m) => {
+            const lessonCount = m.lessons?.length ?? 0;
+            return {
+              id: m.id,
+              title: m.title,
+              description: m.description || '',
+              difficulty: m.difficulty || 'Intermediate',
+              subtitle: `${m.difficulty || 'Intermediate'}: ${lessonCount} ${lessonCount === 1 ? 'lesson' : 'lessons'}`,
+              completionPercentage: Math.round(m.completion_percentage ?? 0),
+              href: `/modules?q=${encodeURIComponent(m.title)}`,
+            };
+          });
+
+        const combinedModules: LearningCardItem[] = [...topicItems, ...publishedItems];
         const q = moduleSearch.trim().toLowerCase();
         const filteredModules = q
-          ? learningModules.filter(
+          ? combinedModules.filter(
             (m) =>
               m.title.toLowerCase().includes(q) ||
-              (m.description || '').toLowerCase().includes(q) ||
-              (m.difficulty || '').toLowerCase().includes(q)
+              m.description.toLowerCase().includes(q) ||
+              m.difficulty.toLowerCase().includes(q)
           )
-          : learningModules;
+          : combinedModules;
         const pageSize = 6;
         const maxStart = Math.max(0, filteredModules.length - pageSize);
         const safeStart = Math.min(modulePageStart, maxStart);
@@ -311,8 +370,7 @@ export const DashboardPage: React.FC = () => {
             {visibleModules.length > 0 ? (
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {visibleModules.map((mod) => {
-                  const lessonCount = mod.lessons?.length ?? 0;
-                  const pct = Math.round(mod.completion_percentage ?? 0);
+                  const pct = mod.completionPercentage;
                   const isSelected = selectedModuleId === mod.id;
                   return (
                     <article
@@ -351,7 +409,7 @@ export const DashboardPage: React.FC = () => {
                           {mod.title}
                         </h3>
                         <p className="mt-1 text-xs text-slate-500">
-                          {mod.difficulty || 'Intermediate'}: {lessonCount} {lessonCount === 1 ? 'lesson' : 'lessons'}
+                          {mod.subtitle}
                         </p>
 
                         <div className="mt-3.5">
@@ -372,7 +430,7 @@ export const DashboardPage: React.FC = () => {
                       </div>
 
                       <Link
-                        to={`/modules?q=${encodeURIComponent(mod.title)}`}
+                        to={mod.href}
                         onClick={(e) => e.stopPropagation()}
                         className={`relative z-10 mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-300 ease-out ${
                           isSelected
