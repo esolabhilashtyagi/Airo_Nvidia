@@ -355,7 +355,7 @@ export function ModulesPage() {
                         ? 'animate-bulb-glow border-violet-500 bg-violet-50/90 ring-2 ring-violet-400'
                         : isSelected
                         ? 'border-purple-200/90 bg-white shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
-                        : 'border-slate-100 bg-[#FAFAFB] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
+                        : 'border-slate-100 bg-[#F9F9F9] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
                     }`}
                   >
                     <div
@@ -421,7 +421,7 @@ export function ModulesPage() {
                     className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-purple-200/90 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
                       isSelected
                         ? 'border-purple-200/90 bg-white shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
-                        : 'border-slate-100 bg-[#FAFAFB] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
+                        : 'border-slate-100 bg-[#F9F9F9] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
                     }`}
                   >
                     <div

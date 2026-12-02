@@ -379,7 +379,7 @@ export const DashboardPage: React.FC = () => {
                       className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-all duration-300 ease-out hover:border-purple-200/90 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] focus-within:border-purple-200/90 focus-within:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
                         isSelected
                           ? 'border-purple-200/90 bg-white shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
-                          : 'border-slate-100 bg-[#FAFAFB] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
+                          : 'border-slate-100 bg-[#F9F9F9] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
                       }`}
                     >
                       {/* Smooth pinkish-lavender radial top glow on click/select or hover */}
