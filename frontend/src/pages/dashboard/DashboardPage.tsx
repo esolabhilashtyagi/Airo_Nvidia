@@ -333,21 +333,15 @@ export const DashboardPage: React.FC = () => {
 
                       <div className="relative z-10">
                         {/* Visual Banner */}
-                        {(() => {
-                          const thumbSrc = getModuleThumbnail(mod.title);
-                          const isBanner = thumbSrc === '/module-banner.png';
-                          return (
-                            <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
-                              <img
-                                src={thumbSrc}
-                                alt={mod.title}
-                                className={`absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out ${
-                                  isBanner ? 'origin-[75%_50%] object-right' : 'origin-center object-center'
-                                } ${isSelected ? 'scale-125' : 'group-hover:scale-125'}`}
-                              />
-                            </div>
-                          );
-                        })()}
+                        <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
+                          <img
+                            src={getModuleThumbnail(mod.title)}
+                            alt={mod.title}
+                            className={`absolute inset-0 h-full w-full origin-center object-cover object-center transition-transform duration-500 ease-out ${
+                              isSelected ? 'scale-125' : 'group-hover:scale-125'
+                            }`}
+                          />
+                        </div>
 
                         <h3 className="mt-3.5 line-clamp-2 text-base font-bold leading-snug text-slate-900">
                           {mod.title}

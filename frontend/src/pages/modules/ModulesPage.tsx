@@ -364,33 +364,27 @@ export function ModulesPage() {
                       }`}
                     />
                     <div className="relative z-10">
-                      {(() => {
-                        const thumbSrc = getModuleThumbnail(topic.broad_topic);
-                        const isBanner = thumbSrc === '/module-banner.png';
-                        return (
-                          <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
-                            <img
-                              src={thumbSrc}
-                              alt={topic.broad_topic}
-                              className={`absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out ${
-                                isBanner ? 'origin-[75%_50%] object-right' : 'origin-center object-center'
-                              } ${isSelected ? 'scale-125' : 'group-hover:scale-125'}`}
-                            />
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                deleteTopic(topic.broad_topic);
-                              }}
-                              className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
-                              title="Delete module"
-                              aria-label={`Delete ${topic.broad_topic}`}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        );
-                      })()}
+                      <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
+                        <img
+                          src={getModuleThumbnail(topic.broad_topic)}
+                          alt={topic.broad_topic}
+                          className={`absolute inset-0 h-full w-full origin-center object-cover object-center transition-transform duration-500 ease-out ${
+                            isSelected ? 'scale-125' : 'group-hover:scale-125'
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteTopic(topic.broad_topic);
+                          }}
+                          className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
+                          title="Delete module"
+                          aria-label={`Delete ${topic.broad_topic}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
 
                       <span className="mt-3 block font-bold leading-snug text-slate-900">{topic.broad_topic}</span>
                       <span className="mt-0.5 block text-xs text-slate-500">{topic.ai_generated ? 'AI Topic' : 'Topic'} · {topic.subtopics.length} subtopics</span>
@@ -432,33 +426,27 @@ export function ModulesPage() {
                       }`}
                     />
                     <div className="relative z-10">
-                      {(() => {
-                        const thumbSrc = getModuleThumbnail(module.title);
-                        const isBanner = thumbSrc === '/module-banner.png';
-                        return (
-                          <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
-                            <img
-                              src={thumbSrc}
-                              alt={module.title}
-                              className={`absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out ${
-                                isBanner ? 'origin-[75%_50%] object-right' : 'origin-center object-center'
-                              } ${isSelected ? 'scale-125' : 'group-hover:scale-125'}`}
-                            />
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                deleteModule(module.id);
-                              }}
-                              className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
-                              title="Delete module"
-                              aria-label={`Delete ${module.title}`}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        );
-                      })()}
+                      <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#0a0b0d]">
+                        <img
+                          src={getModuleThumbnail(module.title)}
+                          alt={module.title}
+                          className={`absolute inset-0 h-full w-full origin-center object-cover object-center transition-transform duration-500 ease-out ${
+                            isSelected ? 'scale-125' : 'group-hover:scale-125'
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteModule(module.id);
+                          }}
+                          className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
+                          title="Delete module"
+                          aria-label={`Delete ${module.title}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
 
                       <span className="mt-3 block font-bold leading-snug text-slate-900">{module.title}</span>
                       <span className="mt-0.5 block text-xs text-slate-500">{module.difficulty} · {module.lessons.length} lessons</span>
