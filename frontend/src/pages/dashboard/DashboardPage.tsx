@@ -247,11 +247,11 @@ export const DashboardPage: React.FC = () => {
         const q = moduleSearch.trim().toLowerCase();
         const filteredModules = q
           ? learningModules.filter(
-              (m) =>
-                m.title.toLowerCase().includes(q) ||
-                (m.description || '').toLowerCase().includes(q) ||
-                (m.difficulty || '').toLowerCase().includes(q)
-            )
+            (m) =>
+              m.title.toLowerCase().includes(q) ||
+              (m.description || '').toLowerCase().includes(q) ||
+              (m.difficulty || '').toLowerCase().includes(q)
+          )
           : learningModules;
         const pageSize = 3;
         const maxStart = Math.max(0, filteredModules.length - pageSize);
@@ -315,20 +315,29 @@ export const DashboardPage: React.FC = () => {
                   return (
                     <article
                       key={mod.id}
-                      className={`group flex flex-col justify-between rounded-2xl border p-4 transition hover:shadow-md ${
-                        isFeatured
+                      className={`group flex flex-col justify-between rounded-2xl border p-4 transition hover:shadow-md ${isFeatured
                           ? 'border-violet-200 bg-gradient-to-b from-violet-50/40 via-white to-white shadow-sm'
                           : 'border-slate-200 bg-white shadow-2xs'
-                      }`}
+                        }`}
                     >
                       <div>
                         {/* Visual Banner */}
-                        <div className="relative h-32 w-full overflow-hidden rounded-xl bg-slate-950">
+                        <div className="relative h-32 w-full overflow-hidden rounded-xl bg-[#070312]">
                           <img
                             src="/module-banner.png"
-                            alt={mod.title}
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                            alt=""
+                            aria-hidden="true"
+                            className="absolute inset-0 h-full w-full object-cover object-right transition-transform duration-300 group-hover:scale-[1.02]"
                           />
+                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
+                          <div className="relative z-10 flex h-full w-[64%] flex-col justify-between p-3.5 text-white">
+                            <span className="inline-flex w-fit items-center rounded-full bg-violet-500/20 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-violet-200 ring-1 ring-inset ring-violet-400/30">
+                              {mod.difficulty || 'Module'}
+                            </span>
+                            <p className="line-clamp-3 text-sm font-bold leading-snug text-white drop-shadow-xs">
+                              {mod.title}
+                            </p>
+                          </div>
                         </div>
 
                         <h3 className="mt-3.5 line-clamp-2 text-base font-bold leading-snug text-slate-900">
@@ -353,11 +362,10 @@ export const DashboardPage: React.FC = () => {
 
                       <Link
                         to="/modules"
-                        className={`mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-                          isFeatured
+                        className={`mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${isFeatured
                             ? 'bg-violet-700 text-white shadow-xs hover:bg-violet-800'
                             : 'border border-violet-200 bg-violet-50/50 text-violet-700 hover:bg-violet-700 hover:text-white'
-                        }`}
+                          }`}
                       >
                         <Sparkles className="h-3.5 w-3.5" />
                         <span>{pct > 0 ? 'Continue' : 'Start Module'}</span>
