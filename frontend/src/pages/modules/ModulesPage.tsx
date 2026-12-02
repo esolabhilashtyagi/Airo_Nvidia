@@ -349,26 +349,21 @@ export function ModulesPage() {
                   <div
                     key={`topic:${topic.broad_topic}`}
                     onClick={() => setSelectedId(`topic:${topic.broad_topic}`)}
-                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-fuchsia-200/70 hover:shadow-[0_12px_30px_-8px_rgba(168,85,247,0.18)] ${
+                    className={`group relative w-full cursor-pointer overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-300 ease-out hover:border-purple-300 hover:bg-[#FAF5FF]/70 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
                       isNew
                         ? 'animate-bulb-glow border-violet-500 bg-violet-50/90 ring-2 ring-violet-400'
                         : isSelected
-                        ? 'border-fuchsia-200/80 bg-white shadow-[0_12px_28px_-8px_rgba(168,85,247,0.18)]'
-                        : 'border-slate-200/70 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.03)]'
+                        ? 'border-purple-300 bg-[#FAF5FF]/70 shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
+                        : 'border-slate-200/80 bg-white shadow-2xs'
                     }`}
                   >
-                    <div
-                      className={`pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(232,121,249,0.22),_rgba(167,139,250,0.11)_48%,_transparent_76%)] transition-opacity duration-300 ease-out ${
-                        isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                      }`}
-                    />
-                    <div className="relative z-10">
+                    <div>
                       <div className="relative h-24 w-full overflow-hidden rounded-xl bg-[#070312]">
                         <img
                           src="/module-banner.png"
                           alt=""
                           aria-hidden="true"
-                          className="absolute inset-0 h-full w-full object-cover object-right transition-transform duration-500 ease-out group-hover:scale-105"
+                          className="absolute inset-0 h-full w-full object-cover object-right transition-transform duration-300 ease-out group-hover:scale-105"
                         />
                         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#070312] via-[#070312]/95 via-52% to-transparent" />
                         <div className="relative z-10 flex h-full w-[68%] flex-col justify-between p-2.5 text-white">
@@ -401,19 +396,14 @@ export function ModulesPage() {
                       <span className="mt-1 block text-[11px] font-medium text-slate-600">{pct}% complete</span>
 
                       <div
-                        className={`relative mt-3 inline-flex w-full items-center justify-center gap-1.5 overflow-hidden rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors duration-300 ${
+                        className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-out ${
                           isSelected
-                            ? 'text-white shadow-md shadow-violet-500/25'
-                            : 'text-violet-600 group-hover:text-white group-hover:shadow-md group-hover:shadow-violet-500/25'
+                            ? 'bg-[#7E22CE] text-white shadow-md shadow-purple-500/25'
+                            : 'bg-[#F3E8FF] text-[#7E22CE] group-hover:bg-[#7E22CE] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
                         }`}
                       >
-                        <span
-                          className={`pointer-events-none absolute inset-0 bg-gradient-to-r from-[#6d28d9] to-[#8b5cf6] transition-opacity duration-300 ease-out ${
-                            isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                          }`}
-                        />
-                        <Sparkles className="relative z-10 h-3.5 w-3.5 transition-transform duration-300 group-hover:scale-110" />
-                        <span className="relative z-10">{pct > 0 ? 'Continue' : 'Start Module'}</span>
+                        <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />
+                        <span>{pct > 0 ? 'Continue' : 'Start Module'}</span>
                       </div>
                     </div>
                   </div>
@@ -476,19 +466,14 @@ export function ModulesPage() {
                       <span className="mt-1 block text-[11px] font-medium text-slate-600">{pct}% complete</span>
 
                       <div
-                        className={`relative mt-3 inline-flex w-full items-center justify-center gap-1.5 overflow-hidden rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors duration-300 ${
+                        className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-300 ease-out ${
                           isSelected
-                            ? 'text-white shadow-md shadow-violet-500/25'
-                            : 'text-violet-600 group-hover:text-white group-hover:shadow-md group-hover:shadow-violet-500/25'
+                            ? 'bg-[#7E22CE] text-white shadow-md shadow-purple-500/25'
+                            : 'bg-[#F3E8FF] text-[#7E22CE] group-hover:bg-[#7E22CE] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25'
                         }`}
                       >
-                        <span
-                          className={`pointer-events-none absolute inset-0 bg-gradient-to-r from-[#6d28d9] to-[#8b5cf6] transition-opacity duration-300 ease-out ${
-                            isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                          }`}
-                        />
-                        <Sparkles className="relative z-10 h-3.5 w-3.5 transition-transform duration-300 group-hover:scale-110" />
-                        <span className="relative z-10">{pct > 0 ? 'Continue' : 'Start Module'}</span>
+                        <Sparkles className="h-3.5 w-3.5 transition-all duration-300 ease-out" />
+                        <span>{pct > 0 ? 'Continue' : 'Start Module'}</span>
                       </div>
                     </div>
                   </div>
