@@ -108,10 +108,10 @@ export function ModulesPage() {
   const filteredExploredTopics = exploredTopics.filter((t) =>
     t.broad_topic.toLowerCase().includes(debouncedSearch.toLowerCase())
   );
-  const showCatalogModules = Boolean(debouncedSearch || statusFilter || requestedModuleId);
-  const showSidebar = exploredTopics.length > 0 || showCatalogModules;
-  const filteredModules = showCatalogModules ? modules.filter((m) => !dismissedModuleIds.includes(m.id)) : [];
-  const hasMoreModules = showCatalogModules && modules.length >= limit;
+  const showCatalogModules = true;
+  const showSidebar = true;
+  const filteredModules = modules.filter((m) => !dismissedModuleIds.includes(m.id));
+  const hasMoreModules = modules.length >= limit;
 
   useEffect(() => {
     try {
