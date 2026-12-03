@@ -372,7 +372,7 @@ export function ModulesPage() {
             </div>
             <nav
               aria-label="Available learning modules"
-              className={hasSelection ? 'space-y-5 max-h-[680px] overflow-y-auto p-1' : 'mx-auto max-w-4xl space-y-6 p-1'}
+              className={hasSelection ? 'space-y-5 max-h-[680px] overflow-y-auto p-1' : 'space-y-6 p-1'}
             >
               {(() => {
                 const getTopicPct = (topic: TopicExploration) => {
@@ -411,7 +411,7 @@ export function ModulesPage() {
                         }`}
                       />
                       <div className="relative z-10">
-                        <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-28' : 'h-40'}`}>
+                        <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-28' : 'h-32'}`}>
                           <img
                             src={getModuleThumbnail(topic.broad_topic)}
                             alt={topic.broad_topic}
@@ -489,7 +489,7 @@ export function ModulesPage() {
                         }`}
                       />
                       <div className="relative z-10">
-                        <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-28' : 'h-40'}`}>
+                        <div className={`relative w-full overflow-hidden rounded-xl bg-[#0a0b0d] ${hasSelection ? 'h-28' : 'h-32'}`}>
                           <img
                             src={getModuleThumbnail(module.title)}
                             alt={module.title}
@@ -544,7 +544,7 @@ export function ModulesPage() {
 
                 const gridClass = hasSelection
                   ? 'space-y-3'
-                  : 'mx-auto grid max-w-4xl grid-cols-1 gap-5 md:grid-cols-2';
+                  : 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3';
 
                 return (
                   <>
