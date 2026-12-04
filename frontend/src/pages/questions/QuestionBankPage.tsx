@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Bookmark, Search, ArrowRight, AlertCircle, Sparkles, Download, CheckCircle, Copy, Check, ChevronDown } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { questionsApi, companyIntelApi } from '../../api/services';
+import { resolveRoleInput, resolveCompanyInput, fixSpellingAndGrammar } from '../../utils/smartInputResolver';
 import type {
   Question,
   QuestionPracticeResult,
@@ -127,6 +128,7 @@ export function QuestionBankPage() {
 
   const [entityMode, setEntityMode] = useState<'company' | 'startup'>('company');
   const [flowStep, setFlowStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [hasGenerated, setHasGenerated] = useState(false);
   const questionsSectionRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -140,14 +142,21 @@ export function QuestionBankPage() {
   const [roleSearchInput, setRoleSearchInput] = useState('');
   const [dynamicRounds, setDynamicRounds] = useState<{ id: string; label: string }[]>(CANONICAL_ROUNDS);
 
-  const effectiveRole = targetRole === 'custom' ? customRoleInput.trim() || 'Software Engineer' : targetRole;
+  const rawTypedRole = targetRole === 'custom' ? customRoleInput : targetRole;
+  const roleResolution = resolveRoleInput(roleSearchInput || rawTypedRole, availableRoles);
+  const effectiveRole = roleResolution.resolved || (targetRole === 'custom' ? customRoleInput.trim() || 'Software Engineer' : targetRole);
+  const companyResolution = resolveCompanyInput(customCompanyInput, companies.map((c) => c.name));
   const isStartupOrUnindexed =
     entityMode === 'startup' ||
     selectedCompany.toLowerCase() === 'startup' ||
     (companies.length > 0 && !companies.some((c) => c.name.toLowerCase() === selectedCompany.toLowerCase()));
   const isCompanyExactMatch = customCompanyInput.trim().toLowerCase() === selectedCompany.toLowerCase();
   const filteredCompanies = customCompanyInput.trim() && !isCompanyExactMatch
-    ? companies.filter((c) => c.name.toLowerCase().includes(customCompanyInput.trim().toLowerCase()))
+    ? companies.filter(
+        (c) =>
+          c.name.toLowerCase().includes(customCompanyInput.trim().toLowerCase()) ||
+          (companyResolution.wasCorrected && c.name.toLowerCase() === companyResolution.resolved.toLowerCase())
+      )
     : companies;
   const isIndustryExactMatch = industrySearchInput.trim().toLowerCase() === selectedIndustry.toLowerCase();
   const filteredIndustries = industrySearchInput.trim() && !isIndustryExactMatch
@@ -199,6 +208,7 @@ export function QuestionBankPage() {
   }
 
   async function handleGenerateNemotron() {
+    setHasGenerated(true);
     setGeneratingNemotron(true);
     setError('');
     try {
@@ -228,21 +238,25 @@ export function QuestionBankPage() {
   }
 
   async function handleLiveScrape() {
+    setHasGenerated(true);
     setScrapingLive(true);
     setScrapeSuccessMsg('');
     setError('');
     try {
-      const skillsArr = targetSkills.split(',').map((s) => s.trim()).filter(Boolean);
+      const skillsArr = targetSkills
+        .split(',')
+        .map((s) => fixSpellingAndGrammar(s))
+        .filter(Boolean);
       const res = await companyIntelApi.triggerLiveScrape({
-        company: selectedCompany,
-        industry: isStartupOrUnindexed && selectedIndustry ? selectedIndustry : undefined,
+        company: companyResolution.wasCorrected ? companyResolution.resolved : selectedCompany,
+        industry: isStartupOrUnindexed && selectedIndustry ? fixSpellingAndGrammar(selectedIndustry) : undefined,
         role: effectiveRole,
         yoe: targetYoE ?? 3.5,
         skills: skillsArr,
         round_number: selectedRound && selectedRound !== 'all' ? parseInt(selectedRound, 10) : undefined,
         difficulty: companyDifficulty || undefined,
         platforms: scrapePlatforms,
-        keyword: companySearchInput || '',
+        keyword: fixSpellingAndGrammar(companySearchInput || ''),
         limit: scrapeLimit,
         max_pages: scrapeLimit >= 100 ? 6 : 3,
       });
@@ -426,10 +440,10 @@ export function QuestionBankPage() {
   useEffect(() => {
     if (activeTab === 'standard') {
       void loadQuestions();
-    } else {
+    } else if (hasGenerated) {
       void loadCompanyQuestions();
     }
-  }, [activeTab, loadQuestions, loadCompanyQuestions]);
+  }, [activeTab, hasGenerated, loadQuestions, loadCompanyQuestions]);
 
   async function submitAnswer() {
     if (!selected || !answer.trim()) return;
@@ -938,7 +952,9 @@ export function QuestionBankPage() {
                     type="button"
                     onClick={() => {
                       if (entityMode === 'company' && customCompanyInput.trim()) {
-                        setSelectedCompany(customCompanyInput.trim());
+                        const resolvedComp = companyResolution.wasCorrected ? companyResolution.resolved : customCompanyInput.trim();
+                        setSelectedCompany(resolvedComp);
+                        setCustomCompanyInput(resolvedComp);
                         setSelectedIndustry('');
                         setCompanyPage(1);
                       }
@@ -985,7 +1001,8 @@ export function QuestionBankPage() {
                             (r) =>
                               !roleSearchInput.trim() ||
                               roleSearchInput.trim().toLowerCase() === effectiveRole.toLowerCase() ||
-                              r.toLowerCase().includes(roleSearchInput.trim().toLowerCase())
+                              r.toLowerCase().includes(roleSearchInput.trim().toLowerCase()) ||
+                              (roleResolution.wasCorrected && r.toLowerCase() === roleResolution.resolved.toLowerCase())
                           )
                           .map((r) => (
                             <button
@@ -1012,21 +1029,43 @@ export function QuestionBankPage() {
                             type="button"
                             onMouseDown={(e) => {
                               e.preventDefault();
-                              const typed = roleSearchInput.trim();
-                              setCustomRoleInput(typed);
+                              const resolvedRole = roleResolution.resolved || roleSearchInput.trim();
+                              setCustomRoleInput(resolvedRole);
                               setTargetRole('custom');
                               handleRoleChange('custom');
-                              setRoleSearchInput(typed);
+                              setRoleSearchInput(resolvedRole);
                               setRoleDropdownOpen(false);
                             }}
-                            className="flex w-full items-center px-3 py-2 text-left text-xs font-semibold text-indigo-800 bg-indigo-50/70 hover:bg-indigo-100"
+                            className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-semibold text-indigo-800 bg-indigo-50/70 hover:bg-indigo-100"
                           >
-                            <span>Use custom role: "{roleSearchInput.trim()}"</span>
+                            <span>
+                              {roleResolution.wasCorrected
+                                ? `Use "${roleResolution.resolved}" (understood from "${roleSearchInput.trim()}")`
+                                : `Use custom role: "${roleSearchInput.trim()}"`}
+                            </span>
                           </button>
                         )}
                       </div>
                     )}
                   </div>
+                  {roleSearchInput.trim() && roleResolution.wasCorrected && (
+                    <div className="mt-2 flex items-center justify-between gap-2 rounded-md border border-violet-200 bg-violet-50/80 px-2.5 py-1.5 text-[11px] text-violet-800">
+                      <span>
+                        <Sparkles className="mr-1 inline h-3 w-3 text-[#8A36A7]" />
+                        Understood <strong>"{roleSearchInput.trim()}"</strong> as <strong>{roleResolution.resolved}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleRoleChange(roleResolution.resolved);
+                          setRoleSearchInput(roleResolution.resolved);
+                        }}
+                        className="font-semibold text-[#8A36A7] hover:underline"
+                      >
+                        Apply
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between pt-1">
@@ -1039,7 +1078,20 @@ export function QuestionBankPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setFlowStep(3)}
+                    onClick={() => {
+                      if (roleSearchInput.trim()) {
+                        const resolvedRole = roleResolution.resolved || roleSearchInput.trim();
+                        if (availableRoles.some((r) => r.toLowerCase() === resolvedRole.toLowerCase())) {
+                          handleRoleChange(resolvedRole);
+                        } else {
+                          setCustomRoleInput(resolvedRole);
+                          setTargetRole('custom');
+                          handleRoleChange('custom');
+                        }
+                        setRoleSearchInput(resolvedRole);
+                      }
+                      setFlowStep(3);
+                    }}
                     className="rounded-lg bg-violet-700 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-violet-800 transition"
                   >
                     Next: Experience (YoE) →
@@ -1219,6 +1271,7 @@ export function QuestionBankPage() {
           </div>
 
           {/* Canonical 5-Round Filter Pills & Search */}
+          {hasGenerated && (
           <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
             <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
               <span className="mr-2 text-xs font-bold uppercase tracking-wider text-slate-500">Rounds:</span>
@@ -1317,6 +1370,7 @@ export function QuestionBankPage() {
               </button>
             </form>
           </div>
+          )}
 
           {/* (Guided Flow above handles Company/Startup, Industry, Role, YoE, Skills, and Generate) */}
 
@@ -1413,8 +1467,16 @@ export function QuestionBankPage() {
             </div>
           )}
 
-          {/* Main Content Grid: Questions + Interactive Practice Pane (Only visible when company selected or questions loaded) */}
-          {Boolean(selectedCompany || companyLoading || companyQuestions.length > 0 || synthesizedRoundQs.length > 0) && (
+          {/* Main Content Grid: Questions + Interactive Practice Pane (Only visible AFTER Generate is clicked) */}
+          {!hasGenerated ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 p-8 text-center">
+              <Sparkles className="mx-auto h-6 w-6 text-[#8A36A7]" />
+              <h3 className="mt-2.5 text-sm font-bold text-slate-900">Ready when you are</h3>
+              <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
+                Select your company or industry, role (shortcuts like <span className="font-semibold text-slate-700">SDE</span> or minor typos are auto-understood), experience, and skills above, then click <span className="font-semibold text-[#8A36A7]">Generate Relevant Questions</span>.
+              </p>
+            </div>
+          ) : Boolean(selectedCompany || companyLoading || companyQuestions.length > 0 || synthesizedRoundQs.length > 0) && (
             <div ref={questionsSectionRef} className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)] pt-2">
               {/* Question Cards List */}
               <div>
