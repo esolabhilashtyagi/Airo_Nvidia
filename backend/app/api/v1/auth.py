@@ -3,12 +3,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.core.config import settings
 from app.core.database import get_async_db
 from app.models.candidate import CandidateProfile
 from app.models.user import User
 from app.schemas.auth import (
-    ChangePasswordRequest, ForgotPasswordRequest, RefreshTokenRequest, ResetPasswordRequest,
-    TokenResponse, UserLoginRequest, UserRegisterRequest, UserResponse
+    ChangePasswordRequest, ForgotPasswordRequest, GoogleLoginRequest, RefreshTokenRequest,
+    ResetPasswordRequest, TokenResponse, UserLoginRequest, UserRegisterRequest, UserResponse
 )
 from app.schemas.common import APIResponse
 from app.services.auth_service import AuthService
@@ -41,6 +42,24 @@ async def login(
     client_ip = http_request.client.host if http_request.client else "unknown"
     tokens = await AuthService.login(db, request, client_ip)
     return APIResponse(data=tokens, message="Login successful")
+
+
+@router.get("/google/config", response_model=APIResponse[dict])
+async def google_auth_config():
+    client_id = settings.GOOGLE_CLIENT_ID.strip()
+    return APIResponse(
+        data={"enabled": bool(client_id), "client_id": client_id or None},
+        message="Google auth configuration",
+    )
+
+
+@router.post("/google", response_model=APIResponse[TokenResponse])
+async def google_login(
+    request: GoogleLoginRequest,
+    db: AsyncSession = Depends(get_async_db),
+):
+    tokens = await AuthService.login_with_google(db, request.credential)
+    return APIResponse(data=tokens, message="Google login successful")
 
 
 @router.post("/refresh", response_model=APIResponse[TokenResponse])

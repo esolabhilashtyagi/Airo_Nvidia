@@ -96,7 +96,7 @@ export function InterviewPage() {
     </header>
     {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
 
-    {!session && !report && <section className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-xs">
+    {!session && !report && <section className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-5">
       <h2 className="text-lg font-bold text-slate-900">Configure a text interview</h2>
       <p className="mt-1 text-xs text-slate-500">Practice live interactive role-specific questions and receive evaluation feedback.</p>
       <div className="mt-4 grid gap-3.5 sm:grid-cols-2">
@@ -107,7 +107,7 @@ export function InterviewPage() {
               required
               value={industryId}
               onChange={(event) => setIndustryId(event.target.value)}
-              className="block w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-800 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 cursor-pointer transition-all"
+              className="block w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-800 outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 cursor-pointer transition-all"
             >
               <option value="">Choose industry</option>
               {industries.map((industry) => <option key={industry.id} value={industry.id}>{industry.name}</option>)}
@@ -122,7 +122,7 @@ export function InterviewPage() {
             value={role}
             placeholder="e.g. Associate AI Engineer"
             onChange={(event) => setRole(event.target.value)}
-            className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-slate-800 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 transition-all placeholder:text-slate-400"
+            className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-slate-800 outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 transition-all placeholder:text-slate-400"
           />
         </label>
         <label className="text-xs font-semibold text-slate-700">
@@ -132,7 +132,7 @@ export function InterviewPage() {
               required
               value={round}
               onChange={(event) => setRound(event.target.value)}
-              className="block w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-800 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 cursor-pointer transition-all"
+              className="block w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-800 outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 cursor-pointer transition-all"
             >
               <option value="">Choose interview round</option>
               {['Technical', 'Behavioral', 'HR', 'System Design', 'General'].map((item) => <option key={item}>{item}</option>)}
@@ -150,20 +150,20 @@ export function InterviewPage() {
             value={count}
             placeholder="e.g. 5"
             onChange={(event) => setCount(event.target.value ? Number(event.target.value) : '')}
-            className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-slate-800 shadow-2xs outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 transition-all"
+            className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-slate-800 outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 transition-all"
           />
         </label>
       </div>
       <button
         disabled={busy || !industryId || !role.trim() || !round || !count || count < 1 || count > 20}
         onClick={() => void start()}
-        className="mt-5 rounded-xl bg-violet-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs transition-colors hover:bg-violet-800 disabled:opacity-50 cursor-pointer"
+        className="mt-5 rounded-xl bg-violet-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-violet-800 disabled:opacity-50 cursor-pointer"
       >
         {busy ? 'Starting…' : 'Start interview'}
       </button>
     </section>}
 
-    {session && <section className="space-y-4 rounded-xl border bg-white p-6">
+    {session && <section className="space-y-4 rounded-xl border bg-white p-5">
       <div className="flex items-center justify-between"><p className="text-sm text-slate-500">Question {session.current_question_index} of {session.total_questions}</p>{session.ai_status === 'unavailable' && <span className="rounded-full bg-amber-50 px-3 py-1 text-xs text-amber-800">Follow-up temporarily unavailable</span>}</div>
       {session.interviewer_message ? <>
         <h2 className="text-xl font-semibold">{session.interviewer_message}</h2>
@@ -174,7 +174,7 @@ export function InterviewPage() {
       {/* Saved answers are intentionally withheld until the final interview report. */}
     </section>}
 
-    {report && <section className="space-y-5 rounded-xl border bg-white p-6">
+    {report && <section className="space-y-5 rounded-xl border bg-white p-5">
       <div>
         <h2 className="text-xl font-bold">Interview report</h2>
         <p className="mt-2">Evaluation status: <strong>{report.evaluation_status}</strong> ({report.evaluation_provenance})</p>
@@ -194,6 +194,6 @@ export function InterviewPage() {
       <button className="text-sm text-violet-800 underline" onClick={() => setReport(null)}>Back to interviews</button>
     </section>}
 
-    {history.length > 0 && !session && !report && <section className="rounded-xl border bg-white p-6"><h2 className="font-semibold">Recent interviews</h2>{history.map((row, index) => <p key={String(row.id ?? index)} className="mt-3 text-sm text-slate-700">{String(row.job_role ?? 'Interview')} · {String(row.status ?? 'unknown')} · evaluation {String(row.evaluation_status ?? 'unavailable')}</p>)}</section>}
+    {history.length > 0 && !session && !report && <section className="rounded-xl border bg-white p-5"><h2 className="font-semibold">Recent interviews</h2>{history.map((row, index) => <p key={String(row.id ?? index)} className="mt-3 text-sm text-slate-700">{String(row.job_role ?? 'Interview')} · {String(row.status ?? 'unknown')} · evaluation {String(row.evaluation_status ?? 'unavailable')}</p>)}</section>}
   </main>;
 }

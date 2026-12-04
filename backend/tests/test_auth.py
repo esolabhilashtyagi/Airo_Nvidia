@@ -472,3 +472,51 @@ async def test_utf8_password_boundary_is_enforced_by_auth_routes(async_client: A
     })
     assert reset.status_code == 422, reset.text
     assert (await async_client.get("/api/v1/auth/me", headers=headers)).status_code == 200
+
+
+
+@pytest.mark.asyncio
+async def test_google_login_requires_config_and_issues_tokens_for_verified_user(async_client: AsyncClient, monkeypatch):
+    from app.services.auth_service import AuthService
+
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "")
+    cfg_off = await async_client.get("/api/v1/auth/google/config")
+    assert cfg_off.status_code == 200
+    assert cfg_off.json()["data"] == {"enabled": False, "client_id": None}
+
+    unconfigured = await async_client.post("/api/v1/auth/google", json={"credential": "synthetic-google-id-token"})
+    assert unconfigured.status_code == 503
+
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "zz-test-google-client-id.apps.googleusercontent.com")
+    cfg_on = await async_client.get("/api/v1/auth/google/config")
+    assert cfg_on.status_code == 200
+    assert cfg_on.json()["data"] == {
+        "enabled": True,
+        "client_id": "zz-test-google-client-id.apps.googleusercontent.com",
+    }
+
+    email = f"zz_test_google_{uuid.uuid4().hex}@example.com"
+    monkeypatch.setattr(
+        AuthService,
+        "verify_google_id_token",
+        staticmethod(lambda credential, client_id: {
+            "email": email,
+            "email_verified": True,
+            "name": "zz_test Google Candidate",
+            "aud": client_id,
+        }),
+    )
+
+    first = await async_client.post("/api/v1/auth/google", json={"credential": "synthetic-google-id-token"})
+    assert first.status_code == 200, first.text
+    tokens = first.json()["data"]
+    assert tokens["access_token"]
+    assert tokens["refresh_token"]
+
+    me = await async_client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {tokens['access_token']}"})
+    assert me.status_code == 200, me.text
+    assert me.json()["data"]["email"] == email
+    assert me.json()["data"]["is_verified"] is True
+
+    second = await async_client.post("/api/v1/auth/google", json={"credential": "synthetic-google-id-token"})
+    assert second.status_code == 200, second.text

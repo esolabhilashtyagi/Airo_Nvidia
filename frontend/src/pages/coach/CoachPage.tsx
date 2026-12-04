@@ -222,7 +222,7 @@ function CoachMessageText({ text, tone = 'onSurface' }: { text: string; tone?: M
 
         if (block.type === 'callout') {
           return (
-            <div key={index} className="rounded-xl border border-violet-200 bg-violet-50/70 p-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed shadow-2xs">
+            <div key={index} className="rounded-xl border border-violet-200 bg-violet-50/70 p-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
               <span className="font-semibold text-violet-900 block mb-1">Coach Note:</span>
               <p>{formatInline(block.content.replace(/^\*?(?:Note|Notice|Important):\s*/i, ''))}</p>
             </div>
@@ -233,7 +233,7 @@ function CoachMessageText({ text, tone = 'onSurface' }: { text: string; tone?: M
           return (
             <div
               key={index}
-              className={`rounded-xl border p-3 sm:p-3.5 my-2 shadow-2xs ${
+              className={`rounded-xl border p-3 sm:p-3.5 my-2 ${
                 block.kind === 'strengths'
                   ? 'border-emerald-200 bg-emerald-50/60'
                   : block.kind === 'gaps'
@@ -271,7 +271,7 @@ function CoachMessageText({ text, tone = 'onSurface' }: { text: string; tone?: M
 
         if (block.type === 'phase') {
           return (
-            <div key={index} className="rounded-xl border border-violet-200/90 bg-white p-3 sm:p-3.5 shadow-2xs my-1.5">
+            <div key={index} className="rounded-xl border border-violet-200/90 bg-white p-3 sm:p-3.5 my-1.5">
               <div className="flex items-center gap-2">
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-violet-100 text-violet-700 text-[10px] font-bold">
                   ★
@@ -284,7 +284,7 @@ function CoachMessageText({ text, tone = 'onSurface' }: { text: string; tone?: M
 
         if (block.type === 'company_card') {
           return (
-            <div key={index} className="rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5 shadow-2xs space-y-1.5 my-1.5">
+            <div key={index} className="rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5 space-y-1.5 my-1.5">
               <div className="flex items-center gap-2">
                 <Building2 className="h-3.5 w-3.5 text-indigo-700 shrink-0" />
                 <h4 className="font-bold text-xs sm:text-sm text-slate-900">{block.name}</h4>
@@ -715,14 +715,14 @@ export function CoachPage() {
 
   return (
     <section className="space-y-6">
-      <header className="w-fit max-w-full rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-indigo-50 px-6 py-5 text-slate-900 shadow-sm shadow-violet-950/5 sm:px-8 sm:py-6">
+      <header className="w-fit max-w-full rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-indigo-50 p-5 text-slate-900 sm:px-8 sm:py-5">
         <h1 className="mt-1 text-3xl font-bold text-slate-950">Build a grounded plan for your next move</h1>
         <p className="mt-2 text-sm leading-6 text-slate-600">Recommendations use your profile and published learning content. Self-reported skills are kept separate from assessed evidence.</p>
       </header>
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
       <div className="space-y-6">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
@@ -774,7 +774,7 @@ export function CoachPage() {
           {!!skillGap?.skill_evidence && Object.keys(skillGap.skill_evidence).length > 0 && <details className="mt-3 text-xs text-slate-500"><summary className="cursor-pointer font-medium hover:text-slate-700">Evidence and provenance</summary><ul className="mt-2 space-y-1 pl-2">{Object.entries(skillGap.skill_evidence).map(([skill, evidence]) => <li key={skill}>{skill}: {evidence}</li>)}</ul></details>}
         </article>
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-700">
@@ -817,7 +817,7 @@ export function CoachPage() {
           </div>
           {!roadmap ? (
             isBuildingRoadmap ? (
-              <div className="mt-4 rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50/70 via-white to-indigo-50/50 p-6 text-center shadow-xs">
+              <div className="mt-4 rounded-xl border border-violet-200 bg-gradient-to-br from-violet-50/70 via-white to-indigo-50/50 p-5 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
                   <Sparkles className="h-6 w-6 animate-spin" />
                 </div>
@@ -1058,7 +1058,7 @@ export function CoachPage() {
                   )}
                 </ol>
 
-                <aside className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 lg:col-span-5 lg:self-start print:hidden">
+                <aside className="rounded-xl border border-slate-200 bg-[#F9F9F9] p-4 lg:col-span-5 lg:self-start print:hidden">
                   {activeTask ? (
                     <div className="space-y-3">
                       <div>
@@ -1144,8 +1144,8 @@ export function CoachPage() {
         </article>
       </div>
 
-      <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm shadow-slate-200/60 print:hidden">
-        <div className="flex flex-col gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-200 bg-white text-slate-800 shadow-2xs"><Bot className="h-5 w-5 stroke-[2.5] text-slate-800" /></span><div><h2 className="font-semibold text-slate-900">Career coach</h2><p className="mt-0.5 text-xs text-slate-500">Your private space for career and learning guidance</p></div></div>
+      <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white print:hidden">
+        <div className="flex flex-col gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl border border-violet-200 bg-white text-slate-800"><Bot className="h-5 w-5 stroke-[2.5] text-slate-800" /></span><div><h2 className="font-semibold text-slate-900">Career coach</h2><p className="mt-0.5 text-xs text-slate-500">Your private space for career and learning guidance</p></div></div>
           <div className="flex flex-wrap items-center gap-2">
             {conversation && (
               <button
@@ -1195,7 +1195,7 @@ export function CoachPage() {
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteId(conversation.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs font-semibold text-rose-700 shadow-2xs transition hover:bg-rose-100 hover:border-rose-300 active:scale-95"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 hover:border-rose-300 active:scale-95"
                   title="Delete this conversation"
                   aria-label="Delete this conversation"
                 >
@@ -1206,11 +1206,11 @@ export function CoachPage() {
             )}
           </div>
         </div>
-        <div className="max-h-[34rem] min-h-64 space-y-5 overflow-y-auto bg-gradient-to-b from-slate-50/80 to-white p-4 sm:p-6" aria-live="polite">
+        <div className="max-h-[34rem] min-h-64 space-y-5 overflow-y-auto bg-gradient-to-b from-slate-50/80 to-white p-4 sm:p-5" aria-live="polite">
           {conversation?.messages.map((item) => (
             <div key={item.id} className={`flex ${item.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div
-                className={`w-fit max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-7 shadow-sm sm:max-w-[82%] ${
+                className={`w-fit max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-7 sm:max-w-[82%] ${
                   item.sender === 'user'
                     ? 'rounded-br-md border border-violet-200 bg-violet-50 text-slate-900'
                     : 'rounded-bl-md border border-slate-200 bg-white text-slate-900'
@@ -1227,9 +1227,9 @@ export function CoachPage() {
               </div>
             </div>
           ))}
-          {!conversation?.messages.length && <div className="mx-auto max-w-lg py-10 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-slate-800 shadow-xs"><Bot className="h-6 w-6 stroke-[2.5] text-slate-800" /></span><h3 className="mt-4 font-semibold text-slate-900">What would you like to work on?</h3><p className="mt-1 text-sm leading-6 text-slate-500">Ask about your target role, a skill you want to build, or how to prepare for an interview.</p></div>}
+          {!conversation?.messages.length && <div className="mx-auto max-w-lg py-10 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-200 bg-white text-slate-800"><Bot className="h-6 w-6 stroke-[2.5] text-slate-800" /></span><h3 className="mt-4 font-semibold text-slate-900">What would you like to work on?</h3><p className="mt-1 text-sm leading-6 text-slate-500">Ask about your target role, a skill you want to build, or how to prepare for an interview.</p></div>}
           {sending && (
-            <div role="status" className="flex items-center gap-2 rounded-xl border border-violet-100 bg-violet-50/80 px-3.5 py-2.5 text-xs font-medium text-violet-800 shadow-2xs">
+            <div role="status" className="flex items-center gap-2 rounded-xl border border-violet-100 bg-violet-50/80 px-3.5 py-2.5 text-xs font-medium text-violet-800">
               <Bot className="h-4 w-4 stroke-[2.5] text-violet-700" />
               <span>The coach is preparing a response…</span>
               <span className="inline-flex space-x-1 ml-1">
@@ -1243,7 +1243,7 @@ export function CoachPage() {
         </div>
         <form
           onSubmit={(event) => void sendMessage(event)}
-          className="border-t border-slate-200 bg-white p-3.5 sm:px-6 sm:py-4"
+          className="border-t border-slate-200 bg-white p-3.5 sm:px-5 sm:py-4"
         >
           <div className="flex items-end gap-2.5 sm:gap-3">
             <div className="relative min-w-0 flex-1">
@@ -1259,7 +1259,7 @@ export function CoachPage() {
                 value={message}
                 onChange={(event) => setMessage(event.target.value)}
                 onKeyDown={handleKeyDown}
-                className="block w-full resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed text-slate-800 shadow-2xs outline-none placeholder:text-slate-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-100 transition-all"
+                className="block w-full resize-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed text-slate-800 outline-none placeholder:text-slate-400 focus:border-violet-500 focus:ring-2 focus:ring-violet-100 transition-all"
                 style={{ minHeight: '42px', maxHeight: '180px' }}
                 placeholder="Ask a question or request guidance… (Press Enter to send, Ctrl+Enter for next line)"
               />
@@ -1267,7 +1267,7 @@ export function CoachPage() {
             <button
               type="submit"
               disabled={!message.trim() || sending}
-              className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-violet-700 px-4 text-xs sm:text-sm font-semibold text-white shadow-xs transition-all hover:bg-violet-800 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600"
+              className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-violet-700 px-4 text-xs sm:text-sm font-semibold text-white transition-all hover:bg-violet-800 active:scale-95 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600"
             >
               <span>{sending ? 'Sending…' : 'Send message'}</span>
               <Send className="h-3.5 w-3.5 stroke-[2.25]" />

@@ -6,6 +6,8 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 from fastapi import HTTPException, status
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token as google_id_token
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -240,6 +242,71 @@ class AuthService:
 
         tokens = await cls._issue_tokens(db, user)
         await AuthRateLimiter.clear_login_failures(db, email, client_ip)
+        await db.commit()
+        return tokens
+
+    @staticmethod
+    def verify_google_id_token(credential: str, client_id: str) -> dict:
+        return google_id_token.verify_oauth2_token(
+            credential,
+            google_requests.Request(),
+            client_id,
+        )
+
+    @classmethod
+    async def login_with_google(
+        cls,
+        db: AsyncSession,
+        credential: str,
+    ) -> TokenResponse:
+        client_id = settings.GOOGLE_CLIENT_ID.strip()
+        if not client_id:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Google sign-in is not configured on the server. Set GOOGLE_CLIENT_ID in backend/.env and restart the backend.",
+            )
+
+        try:
+            payload = await run_in_threadpool(cls.verify_google_id_token, credential, client_id)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired Google credential.",
+            ) from exc
+
+        email = str(payload.get("email") or "").strip().lower()
+        if not email or payload.get("email_verified") is not True:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Google account email is not verified.",
+            )
+
+        result = await db.execute(
+            select(User).where(User.email == email).options(selectinload(User.candidate_profile))
+        )
+        user = result.scalar_one_or_none()
+
+        if not user:
+            full_name = str(payload.get("name") or email.split("@")[0]).strip()[:255] or "Candidate"
+            user = User(
+                email=email,
+                hashed_password=hash_password(secrets.token_urlsafe(32)),
+                full_name=full_name,
+                role=UserRole.CANDIDATE,
+                is_active=True,
+                is_verified=True,
+            )
+            db.add(user)
+            await db.flush()
+            db.add(CandidateProfile(user_id=user.id))
+            await db.flush()
+        elif not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Your account has been deactivated. Please contact support.",
+            )
+
+        tokens = await cls._issue_tokens(db, user)
         await db.commit()
         return tokens
 

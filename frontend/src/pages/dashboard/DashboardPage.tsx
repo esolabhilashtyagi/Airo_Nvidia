@@ -5,8 +5,8 @@ import type { DashboardOverview, Module } from '../../types';
 import { MetricCard } from '../../components/common/MetricCard';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import {
-  ArrowRight, FileText, Award, Video, HelpCircle, UserRound, Target, X,
-  BookOpen, ChevronLeft, ChevronRight, Search, Sparkles, CheckCircle2, Clock3
+  ArrowRight, FileText, Award, Video, HelpCircle, UserRound, X,
+  VenetianMask, ChevronLeft, ChevronRight, Search, Sparkles, CheckCircle2, Clock3
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getModuleThumbnail } from '../../utils/moduleThumbnail';
@@ -35,17 +35,6 @@ function DeferredDashboardCharts(props: React.ComponentProps<typeof DashboardCha
       {shouldLoad ? <Suspense fallback={<div className="grid min-h-[20rem] place-items-center text-sm text-slate-500" role="status">Loading analytics charts…</div>}><DashboardCharts {...props} /></Suspense> : <div className="grid min-h-[20rem] place-items-center text-sm text-slate-500" aria-label="Analytics charts load when visible">Scroll to view your activity charts</div>}
     </div>
   );
-}
-
-const READINESS_PACE_THRESHOLDS = [
-  { min: 75, label: 'Strong Pace', description: '75–100%: Strong evidence across evaluated areas.' },
-  { min: 40, label: 'Active Pace', description: '40–74%: Active preparation with room to improve.' },
-  { min: 1, label: 'Getting Started', description: '1–39%: Early evidence recorded.' },
-  { min: 0, label: 'Baseline', description: '0%: Complete an assessment or upload a resume to build your estimate.' },
-] as const;
-
-function getReadinessPace(score: number) {
-  return READINESS_PACE_THRESHOLDS.find((tier) => score >= tier.min) ?? READINESS_PACE_THRESHOLDS[3];
 }
 
 export const DashboardPage: React.FC = () => {
@@ -94,7 +83,7 @@ export const DashboardPage: React.FC = () => {
   }
 
   if (profileIncomplete) {
-    return <section className="mx-auto max-w-2xl rounded-2xl border border-violet-200 bg-white p-8 text-center shadow-sm">
+    return <section className="mx-auto max-w-2xl rounded-2xl border border-violet-200 bg-white p-8 text-center">
       <UserRound className="mx-auto h-10 w-10 text-violet-700" />
       <h1 className="mt-4 text-2xl font-bold text-slate-900">Complete your profile first</h1>
       <p className="mt-2 text-slate-600">Your learning plan, coach recommendations, and practice activities will be personalized after you finish the profile setup.</p>
@@ -119,13 +108,13 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Welcome & Target Banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50/90 via-white to-indigo-50/70 p-5 text-slate-900 shadow-2xs shadow-violet-950/5">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-28 h-64 w-64 rounded-full bg-violet-200/25 blur-3xl" />
+      <div className="relative overflow-hidden rounded-2xl border border-violet-100/90 bg-gradient-to-r from-[#f8f7ff] via-[#f2efff] to-[#e9e3ff] p-5 text-slate-900">
+        <div aria-hidden="true" className="pointer-events-none absolute right-0 top-0 h-full w-72 bg-gradient-to-br from-violet-200/40 to-indigo-200/35 -skew-x-12 translate-x-16" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
           <div className="flex-1 max-w-3xl">
             <span className="sr-only">Career Preparation Overview</span>
             <h1 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
-              Welcome back, {user?.full_name?.split(' ')[0] || 'Candidate'}!
+              Welcome back, {user?.full_name?.split(' ')[0] || 'Candidate'}! 👋
             </h1>
             <p className="mt-1.5 text-xs sm:text-sm leading-5 sm:leading-6 text-slate-600">
               {targetRole
@@ -137,64 +126,20 @@ export const DashboardPage: React.FC = () => {
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Link
                 to="/coach"
-                className="group inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-white/95 px-4 py-2 text-xs font-semibold text-slate-800 shadow-2xs transition-all duration-200 hover:border-violet-300 hover:bg-violet-50/60 active:scale-[0.99]"
+                className="group inline-flex items-center gap-2 rounded-xl bg-[#8A36A6] px-4 py-2 text-xs font-semibold text-white transition-all duration-200 hover:bg-[#752B8E] active:scale-[0.99]"
               >
+                <VenetianMask className="w-3.5 h-3.5 text-white shrink-0" />
                 <span className="tracking-tight">Consult Career Coach</span>
               </Link>
               <Link
                 to="/testing"
-                className="group inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-white/95 px-4 py-2 text-xs font-semibold text-slate-800 shadow-2xs transition-all duration-200 hover:border-violet-300 hover:bg-violet-50/60 active:scale-[0.99]"
+                className="group inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 transition-all duration-200 hover:border-violet-300 hover:bg-violet-50/40 active:scale-[0.99]"
               >
+                <Clock3 className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                 <span className="tracking-tight">Take Assessment</span>
-                <ArrowRight className="w-3.5 h-3.5 text-violet-700 stroke-[2.5] transition-transform duration-200 group-hover:translate-x-0.5" />
               </Link>
             </div>
           </div>
-
-          {/* Quick Target Role Readiness Snapshot Widget (Click for Flashcard) */}
-          <button
-            type="button"
-            onClick={() => setShowReadinessFlashcard(true)}
-            className="shrink-0 flex items-center gap-3.5 rounded-xl border border-violet-200/90 bg-white/90 p-3.5 text-left shadow-2xs backdrop-blur-xs transition hover:border-violet-400 hover:bg-white sm:p-4 cursor-pointer"
-          >
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-50 text-violet-700 border border-violet-100">
-              <Target className="h-6 w-6" />
-            </div>
-            <div>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Target Role Readiness · Click for flashcard
-              </span>
-              <div className="mt-0.5 flex items-baseline gap-2">
-                <span className="text-2xl font-bold tracking-tight text-slate-900">
-                  {overview?.interview_readiness_score ?? 0}%
-                </span>
-                {(() => {
-                  const pace = getReadinessPace(overview?.interview_readiness_score ?? 0);
-                  return (
-                    <span
-                      title={pace.description}
-                      className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200/60"
-                    >
-                      {pace.label}
-                    </span>
-                  );
-                })()}
-              </div>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                {overview?.readiness_factors?.coverage_percent ?? 0}% evidence recorded
-              </p>
-              {(() => {
-                const components = Object.values(overview?.readiness_factors?.components ?? {}).filter((c) => c.included && c.score_percent !== null && c.score_percent < 80);
-                if (!components.length) return null;
-                const drag = components.sort((a, b) => ((a.score_percent ?? 0) - (b.score_percent ?? 0)) || (b.weight_percent - a.weight_percent))[0];
-                return (
-                  <p className="mt-1 text-[11px] text-amber-800">
-                    Biggest drag: {drag.label} {drag.score_percent}% ({drag.weight_percent}% weight).
-                  </p>
-                );
-              })()}
-            </div>
-          </button>
         </div>
       </div>
 
@@ -328,13 +273,13 @@ export const DashboardPage: React.FC = () => {
               m.difficulty.toLowerCase().includes(q)
           )
           : combinedModules;
-        const pageSize = 6;
-        const maxStart = Math.max(0, filteredModules.length - pageSize);
-        const safeStart = Math.min(modulePageStart, maxStart);
+        const pageSize = 10;
+        const lastPageStart = Math.floor(Math.max(0, filteredModules.length - 1) / pageSize) * pageSize;
+        const safeStart = Math.min(modulePageStart, lastPageStart);
         const visibleModules = filteredModules.slice(safeStart, safeStart + pageSize);
 
         return (
-          <section className="space-y-4">
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-5 space-y-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
@@ -358,22 +303,22 @@ export const DashboardPage: React.FC = () => {
                     className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
                   />
                 </label>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     aria-label="Previous modules"
                     disabled={safeStart <= 0}
-                    onClick={() => setModulePageStart((prev) => Math.max(0, prev - 1))}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"
+                    onClick={() => setModulePageStart(Math.max(0, safeStart - pageSize))}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#F3F4F6] text-[#8A36A6] transition-colors hover:bg-[#8A36A6] hover:text-white active:bg-[#8A36A6] active:text-white disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-[#F3F4F6] disabled:hover:text-slate-400"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     aria-label="Next modules"
-                    disabled={safeStart >= maxStart}
-                    onClick={() => setModulePageStart((prev) => Math.min(maxStart, prev + 1))}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-violet-200 bg-white text-violet-700 transition hover:bg-violet-50 disabled:opacity-40"
+                    disabled={safeStart >= lastPageStart}
+                    onClick={() => setModulePageStart(Math.min(lastPageStart, safeStart + pageSize))}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#F3F4F6] text-[#8A36A6] transition-colors hover:bg-[#8A36A6] hover:text-white active:bg-[#8A36A6] active:text-white disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-[#F3F4F6] disabled:hover:text-slate-400"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -382,7 +327,7 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             {visibleModules.length > 0 ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 {visibleModules.map((mod) => {
                   const pct = mod.completionPercentage;
                   const isSelected = selectedModuleId === mod.id;
@@ -392,8 +337,8 @@ export const DashboardPage: React.FC = () => {
                       onClick={() => setSelectedModuleId(mod.id)}
                       className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-all duration-300 ease-out hover:border-purple-200/90 hover:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] focus-within:border-purple-200/90 focus-within:shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)] ${
                         isSelected
-                          ? 'border-purple-200/90 bg-white shadow-[0_12px_32px_-8px_rgba(126,34,206,0.22)]'
-                          : 'border-slate-200/70 bg-[#F3F4F6] shadow-[0_4px_20px_rgba(15,23,42,0.035)]'
+                          ? 'border-purple-200/90 bg-white'
+                          : 'border-slate-200/70 bg-[#F9F9F9]'
                       }`}
                     >
                       {/* Smooth pinkish-lavender radial top glow on click/select or hover */}
@@ -433,7 +378,7 @@ export const DashboardPage: React.FC = () => {
                             }`}
                           >
                             <div
-                              className="h-full rounded-full bg-[#6F2DBD] transition-all duration-300 ease-out"
+                              className="h-full rounded-full bg-[#DB23FF] transition-all duration-300 ease-out"
                               style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                             />
                           </div>
@@ -448,7 +393,7 @@ export const DashboardPage: React.FC = () => {
                         onClick={(e) => e.stopPropagation()}
                         className={`relative z-10 mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all duration-300 ease-out ${
                           isSelected
-                            ? 'bg-[#8A36A7] text-white shadow-md shadow-purple-500/25'
+                            ? 'bg-[#8A36A7] text-white'
                             : 'bg-transparent text-[#8A36A7] group-hover:bg-[#8A36A7] group-hover:text-white group-hover:shadow-md group-hover:shadow-purple-500/25 focus-visible:bg-[#8A36A7] focus-visible:text-white'
                         }`}
                       >
@@ -492,7 +437,7 @@ export const DashboardPage: React.FC = () => {
       />
 
       {/* Explainable Readiness Methodology Section */}
-      <div id="readiness-calculator" className="scroll-mt-6 bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs">
+      <div id="readiness-calculator" className="scroll-mt-6 bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div className="flex items-center gap-2">
             <Award className="w-5 h-5 text-violet-700" />
@@ -550,7 +495,7 @@ export const DashboardPage: React.FC = () => {
 
       {/* Recommended Next Actions */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="p-5 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div className="p-5 bg-white rounded-xl border border-slate-200 flex flex-col justify-between">
           <div>
             <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center mb-3">
               <FileText className="w-5 h-5" />
@@ -563,7 +508,7 @@ export const DashboardPage: React.FC = () => {
           </Link>
         </div>
 
-        <div className="p-5 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div className="p-5 bg-white rounded-xl border border-slate-200 flex flex-col justify-between">
           <div>
             <div className="w-10 h-10 rounded-lg bg-violet-50 text-violet-700 flex items-center justify-center mb-3">
               <HelpCircle className="w-5 h-5" />
@@ -576,7 +521,7 @@ export const DashboardPage: React.FC = () => {
           </Link>
         </div>
 
-        <div className="p-5 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div className="p-5 bg-white rounded-xl border border-slate-200 flex flex-col justify-between">
           <div>
             <div className="w-10 h-10 rounded-lg bg-violet-50 text-violet-700 flex items-center justify-center mb-3">
               <Video className="w-5 h-5" />
@@ -592,7 +537,7 @@ export const DashboardPage: React.FC = () => {
 
       {showReadinessFlashcard && (
         <div role="dialog" aria-modal="true" aria-labelledby="readiness-flashcard-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700">Readiness Flashcard</p>

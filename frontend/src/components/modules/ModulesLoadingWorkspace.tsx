@@ -38,7 +38,7 @@ export function ModulesLoadingWorkspace() {
   return (
     <div className="space-y-6 animate-fadeIn" aria-busy="true" aria-live="polite">
       {/* Interactive Loading Header Banner */}
-      <div className="rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50/80 via-white to-indigo-50/60 p-6 shadow-xs sm:p-7">
+      <div className="rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50/80 via-white to-indigo-50/60 p-5 sm:p-7">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex items-center gap-2">
@@ -59,7 +59,7 @@ export function ModulesLoadingWorkspace() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 rounded-xl border border-violet-200/80 bg-white/90 px-4 py-2.5 shadow-2xs">
+          <div className="flex items-center gap-2 rounded-xl border border-violet-200/80 bg-white/90 px-4 py-2.5">
             <Sparkles className="h-4 w-4 animate-spin text-violet-700" />
             <div className="text-xs">
               <span className="font-semibold text-slate-800">Structuring Lessons</span>
@@ -70,7 +70,7 @@ export function ModulesLoadingWorkspace() {
       </div>
 
       {/* Interactive Micro-Tip Widget */}
-      <div className="rounded-xl border border-amber-200/80 bg-gradient-to-r from-amber-50/60 via-white to-violet-50/30 p-4 shadow-2xs">
+      <div className="rounded-xl border border-amber-200/80 bg-gradient-to-r from-amber-50/60 via-white to-violet-50/30 p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <div className="rounded-lg bg-amber-100 p-2 text-amber-700">
@@ -115,7 +115,7 @@ export function ModulesLoadingWorkspace() {
         {/* Left Column: Shimmering Module Cards */}
         <div className="space-y-3">
           {[1, 2, 3].map((item) => (
-            <div key={item} className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <div key={item} className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="flex items-center justify-between">
                 <div className="h-4 w-3/5 rounded-md bg-slate-200 animate-pulse" />
                 <span className="h-2 w-2 rounded-full bg-violet-400" />
@@ -133,7 +133,7 @@ export function ModulesLoadingWorkspace() {
         </div>
 
         {/* Right Column: Detailed Module Preview Skeleton */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
             <div>
               <div className="h-6 w-64 rounded-md bg-slate-200 animate-pulse" />

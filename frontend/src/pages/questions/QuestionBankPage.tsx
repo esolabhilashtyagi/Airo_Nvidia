@@ -421,10 +421,14 @@ export function QuestionBankPage() {
         if (mounted && bp?.rounds?.length) {
           setDynamicRounds([
             { id: '', label: 'All Rounds' },
-            ...bp.rounds.map((r: any) => ({
-              id: String(r.number),
-              label: r.name?.startsWith('Round ') ? r.name : `Round ${r.number}: ${r.name}`,
-            })),
+            ...bp.rounds.map((r, idx) => {
+              const roundNum = r.round_number ?? idx + 1;
+              const roundName = r.round_name || `Round ${roundNum}`;
+              return {
+                id: String(roundNum),
+                label: roundName.startsWith('Round ') ? roundName : `Round ${roundNum}: ${roundName}`,
+              };
+            }),
           ]);
         }
       } catch {
@@ -547,7 +551,7 @@ export function QuestionBankPage() {
             <button
               type="button"
               onClick={() => void openBlueprint(selectedCompany)}
-              className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-800"
+              className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-800"
             >
               <span>{selectedCompany} Hiring Blueprint</span>
               <ArrowRight className="h-4 w-4" />
@@ -568,7 +572,7 @@ export function QuestionBankPage() {
         <button
           type="button"
           onClick={() => setActiveTab('company')}
-          className={`relative border-b-2 px-6 py-3 text-sm font-semibold transition ${activeTab === 'company'
+          className={`relative border-b-2 px-5 py-3 text-sm font-semibold transition ${activeTab === 'company'
             ? 'border-violet-700 text-violet-800'
             : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
@@ -579,7 +583,7 @@ export function QuestionBankPage() {
         <button
           type="button"
           onClick={() => setActiveTab('standard')}
-          className={`relative border-b-2 px-6 py-3 text-sm font-semibold transition ${activeTab === 'standard'
+          className={`relative border-b-2 px-5 py-3 text-sm font-semibold transition ${activeTab === 'standard'
             ? 'border-violet-700 text-violet-800'
             : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
@@ -629,7 +633,7 @@ export function QuestionBankPage() {
       {activeTab === 'company' && (
         <div className="space-y-5">
           {/* Progressive Single-Screen Wizard Flow */}
-          <div className="rounded-2xl border border-violet-200/90 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+          <div className="rounded-2xl border border-violet-200/90 bg-white p-5 sm:p-5 space-y-5">
             {/* Stepper Status Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -648,7 +652,7 @@ export function QuestionBankPage() {
                         type="button"
                         onClick={() => setFlowStep(item.step)}
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition ${isActive
-                          ? 'bg-violet-700 text-white shadow-xs'
+                          ? 'bg-violet-700 text-white'
                           : isDone
                             ? 'bg-violet-100 text-violet-800 hover:bg-violet-200'
                             : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
@@ -692,7 +696,7 @@ export function QuestionBankPage() {
                 )}
 
                 {/* Company / Startup Mode Switch exclusively in top-right corner */}
-                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 shadow-2xs">
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -705,7 +709,7 @@ export function QuestionBankPage() {
                     }}
                     className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
                       entityMode === 'company'
-                        ? 'bg-white text-violet-800 shadow-xs'
+                        ? 'bg-white text-violet-800'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -720,7 +724,7 @@ export function QuestionBankPage() {
                     }}
                     className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
                       entityMode === 'startup'
-                        ? 'bg-emerald-700 text-white shadow-xs'
+                        ? 'bg-emerald-700 text-white'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -754,9 +758,9 @@ export function QuestionBankPage() {
                         <span
                           className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full text-xs sm:text-sm font-bold transition ${
                             isActive
-                              ? 'bg-violet-700 text-white shadow-md ring-4 ring-violet-100'
+                              ? 'bg-violet-700 text-white ring-4 ring-violet-100'
                               : isDone
-                                ? 'bg-violet-600 text-white shadow-xs'
+                                ? 'bg-violet-600 text-white'
                                 : 'border border-slate-300 bg-slate-100 text-slate-600 group-hover:border-violet-300 group-hover:bg-slate-200'
                           }`}
                         >
@@ -894,7 +898,7 @@ export function QuestionBankPage() {
                       {customCompanyInput.trim() && (
                         <button
                           type="submit"
-                          className="inline-flex items-center gap-1.5 rounded-full bg-violet-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-violet-800 shadow-2xs transition shrink-0"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-violet-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-violet-800 transition shrink-0"
                         >
                           <span>Use "{customCompanyInput.trim()}"</span>
                         </button>
@@ -963,7 +967,7 @@ export function QuestionBankPage() {
                       }
                       setFlowStep(2);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-violet-700 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-violet-800 transition"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-violet-700 px-4 py-2 text-xs font-bold text-white hover:bg-violet-800 transition"
                   >
                     <span>Next: Select Role →</span>
                   </button>
@@ -1154,7 +1158,7 @@ export function QuestionBankPage() {
                   <button
                     type="button"
                     onClick={() => setFlowStep(4)}
-                    className="rounded-lg bg-violet-700 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-violet-800 transition"
+                    className="rounded-lg bg-violet-700 px-4 py-2 text-xs font-bold text-white hover:bg-violet-800 transition"
                   >
                     Next: Skills →
                   </button>
@@ -1192,7 +1196,7 @@ export function QuestionBankPage() {
                       void handleLiveScrape();
                     }}
                     disabled={scrapingLive}
-                    className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-violet-800 disabled:opacity-80 transition"
+                    className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-5 py-2 text-xs font-bold text-white hover:bg-violet-800 disabled:opacity-80 transition"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>Generate Relevant Questions →</span>
@@ -1219,7 +1223,7 @@ export function QuestionBankPage() {
                       type="button"
                       onClick={() => void handleLiveScrape()}
                       disabled={scrapingLive}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-violet-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-violet-800 disabled:opacity-80"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-violet-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-violet-800 disabled:opacity-80"
                     >
                       <Search className="h-3.5 w-3.5" />
                       <span>{scrapingLive ? 'Generating...' : 'Regenerate'}</span>
@@ -1286,7 +1290,7 @@ export function QuestionBankPage() {
                     }}
                     className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                       selectedRound === r.id
-                        ? 'bg-violet-700 text-white shadow-xs'
+                        ? 'bg-violet-700 text-white'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
@@ -1320,7 +1324,7 @@ export function QuestionBankPage() {
                     setCompanyCategory(e.target.value);
                     setCompanyPage(1);
                   }}
-                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 shadow-2xs outline-none focus:border-violet-600 focus:outline-none cursor-pointer transition-all"
+                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 outline-none focus:border-violet-600 focus:outline-none cursor-pointer transition-all"
                 >
                   <option value="">All Categories & Topics ({availableCategories.length})</option>
                   {availableCategories.map((cat) => (
@@ -1336,7 +1340,7 @@ export function QuestionBankPage() {
                     setCompanyDifficulty(e.target.value);
                     setCompanyPage(1);
                   }}
-                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 shadow-2xs outline-none focus:border-violet-600 focus:outline-none cursor-pointer transition-all"
+                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 outline-none focus:border-violet-600 focus:outline-none cursor-pointer transition-all"
                 >
                   <option value="">All Difficulties</option>
                   <option value="Easy">Easy</option>
@@ -1352,7 +1356,7 @@ export function QuestionBankPage() {
                     setCompanyLimit(Number(e.target.value));
                     setCompanyPage(1);
                   }}
-                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 shadow-2xs outline-none focus:border-violet-600 focus:outline-none cursor-pointer transition-all"
+                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 outline-none focus:border-violet-600 focus:outline-none cursor-pointer transition-all"
                   aria-label="Top questions limit"
                 >
                   <option value={50}>Top 50 questions</option>
@@ -1364,7 +1368,7 @@ export function QuestionBankPage() {
               </div>
               <button
                 type="submit"
-                className="rounded-xl bg-violet-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs transition hover:bg-violet-800 shrink-0 cursor-pointer"
+                className="rounded-xl bg-violet-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-violet-800 shrink-0 cursor-pointer"
               >
                 Filter Questions
               </button>
@@ -1376,7 +1380,7 @@ export function QuestionBankPage() {
 
           {/* Nemotron Dynamic Intelligence Viewer */}
           {dynamicDorks && (
-            <div className="rounded-xl border border-violet-200 bg-white p-5 shadow-sm">
+            <div className="rounded-xl border border-violet-200 bg-white p-5">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-5 w-5 text-violet-700" />
@@ -1481,7 +1485,7 @@ export function QuestionBankPage() {
               {/* Question Cards List */}
               <div>
                 {companyLoading ? (
-                  <div className="rounded-2xl border bg-white p-10 text-center text-slate-600 shadow-2xs">
+                  <div className="rounded-2xl border bg-white p-10 text-center text-slate-600">
                     <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-violet-700 border-t-transparent"></div>
                     <p className="mt-2 text-sm font-medium">Loading authentic interview questions for {selectedCompany}…</p>
                   </div>
@@ -1495,8 +1499,8 @@ export function QuestionBankPage() {
                           onClick={() => openCompanyQuestion(q)}
                           className={`group cursor-pointer rounded-2xl border p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 ${
                             isSelected
-                              ? 'border-violet-600 bg-violet-50/60 ring-2 ring-violet-500/25 shadow-xs'
-                              : 'border-slate-200/90 bg-white hover:border-violet-300 shadow-2xs'
+                              ? 'border-violet-600 bg-violet-50/60 ring-2 ring-violet-500/25'
+                              : 'border-slate-200/90 bg-white hover:border-violet-300'
                           }`}
                         >
                           <div>
@@ -1549,7 +1553,7 @@ export function QuestionBankPage() {
                     })}
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-slate-500 shadow-2xs">
+                  <div className="rounded-xl border border-slate-200 bg-white p-5 text-center text-slate-500">
                     <p className="font-semibold text-slate-800 text-sm">No questions found</p>
                     <p className="mt-1 text-xs text-slate-500">
                       Try broadening your round or difficulty filters for {selectedCompany}.
@@ -1559,7 +1563,7 @@ export function QuestionBankPage() {
               </div>
 
               {/* Interactive Practice Side Pane */}
-              <aside className="h-fit rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-6">
+              <aside className="h-fit rounded-xl border border-slate-200 bg-white p-5 lg:sticky lg:top-6">
                 {selectedCompanyQ ? (
                   <>
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1593,7 +1597,7 @@ export function QuestionBankPage() {
                         type="button"
                         onClick={() => void submitCompanyAnswer()}
                         disabled={evaluatingCompany || companyAnswer.trim().length < 5}
-                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-800 disabled:opacity-50"
+                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:opacity-50"
                       >
                         {evaluatingCompany ? (
                           <>
@@ -1657,7 +1661,7 @@ export function QuestionBankPage() {
       {activeTab === 'standard' && (
         <div className="space-y-5">
           <form
-            className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4 shadow-sm"
+            className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4"
             onSubmit={(event) => {
               event.preventDefault();
               setQuestions([]);
@@ -1687,7 +1691,7 @@ export function QuestionBankPage() {
                   setFilters({ ...filters, difficulty: event.target.value });
                   setPage(1);
                 }}
-                className="w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 shadow-2xs outline-none focus:border-violet-600 focus:outline-none cursor-pointer"
+                className="w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 outline-none focus:border-violet-600 focus:outline-none cursor-pointer"
               >
                 <option value="">All difficulties</option>
                 <option value="beginner">Beginner</option>
@@ -1734,7 +1738,7 @@ export function QuestionBankPage() {
                     setFilters({ ...filters, [key as string]: event.target.value });
                     setPage(1);
                   }}
-                  className="w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 shadow-2xs outline-none focus:border-violet-600 focus:outline-none cursor-pointer"
+                  className="w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 outline-none focus:border-violet-600 focus:outline-none cursor-pointer"
                 >
                   <option value="">{String(label)}</option>
                   {(items as string[][]).map(([value, name]) => (
@@ -1757,7 +1761,7 @@ export function QuestionBankPage() {
                 <div className="rounded-xl border bg-white p-8 text-slate-600">Loading published questions…</div>
               ) : questions.length ? (
                 questions.map((question) => (
-                  <article key={question.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <article key={question.id} className="rounded-xl border border-slate-200 bg-white p-5">
                     <div className="flex items-start justify-between gap-3">
                       <button
                         type="button"
@@ -1884,7 +1888,7 @@ export function QuestionBankPage() {
       {/* ========================================================================= */}
       {blueprintModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div>
                 <span className="rounded-md bg-violet-100 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-violet-800">
@@ -1925,7 +1929,7 @@ export function QuestionBankPage() {
                     5-Round Hiring Sequence ({blueprintData.total_rounds} Total Rounds)
                   </p>
                   {blueprintData.rounds.map((round) => (
-                    <div key={round.round_number} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <div key={round.round_number} className="rounded-xl border border-slate-200 bg-white p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
                         <span className="text-sm font-bold text-slate-900">{round.round_name}</span>
                         <div className="flex items-center gap-2">

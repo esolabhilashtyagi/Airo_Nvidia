@@ -47,6 +47,10 @@ class UserLoginRequest(BaseModel):
         return validate_password_length(value)
 
 
+class GoogleLoginRequest(BaseModel):
+    credential: str = Field(min_length=10)
+
+
 class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str

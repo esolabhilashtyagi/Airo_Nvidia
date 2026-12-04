@@ -93,7 +93,7 @@ export function CoachLoadingWorkspace({ onSelectPrompt }: CoachLoadingWorkspaceP
   return (
     <section className="space-y-6 animate-fadeIn" aria-busy="true" aria-live="polite">
       {/* Dynamic Header with Interactive Progress & Live Indicator */}
-      <div className="relative overflow-hidden rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50/90 via-white to-indigo-50/70 p-6 shadow-sm shadow-violet-950/5 sm:p-8">
+      <div className="relative overflow-hidden rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50/90 via-white to-indigo-50/70 p-5 sm:p-8">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
             <div className="flex items-center gap-2.5">
@@ -116,7 +116,7 @@ export function CoachLoadingWorkspace({ onSelectPrompt }: CoachLoadingWorkspaceP
           </div>
 
           {/* Interactive Progress Meter */}
-          <div className="min-w-[260px] rounded-xl border border-violet-200/60 bg-white/90 p-4 shadow-xs backdrop-blur-xs">
+          <div className="min-w-[260px] rounded-xl border border-violet-200/60 bg-white/90 p-4 backdrop-blur-xs">
             <div className="flex items-center justify-between text-xs font-medium text-slate-700">
               <span className="flex items-center gap-1.5 font-semibold text-violet-800">
                 <BrainCircuit className="h-4 w-4 animate-pulse text-violet-700" />
@@ -171,7 +171,7 @@ export function CoachLoadingWorkspace({ onSelectPrompt }: CoachLoadingWorkspaceP
       </div>
 
       {/* Interactive "Tip of the Moment" Widget to keep users actively engaged */}
-      <div className="rounded-xl border border-amber-200/80 bg-gradient-to-r from-amber-50/70 via-white to-violet-50/40 p-4 shadow-xs">
+      <div className="rounded-xl border border-amber-200/80 bg-gradient-to-r from-amber-50/70 via-white to-violet-50/40 p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
             <div className="rounded-lg bg-amber-100 p-2 text-amber-700">
@@ -216,7 +216,7 @@ export function CoachLoadingWorkspace({ onSelectPrompt }: CoachLoadingWorkspaceP
       {/* Interactive Skeleton Workspace Layout */}
       <div className="grid gap-5 xl:grid-cols-2">
         {/* Skeleton Card 1: Skill Analysis */}
-        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <article className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="rounded-lg bg-violet-100 p-2 text-violet-700">
@@ -267,7 +267,7 @@ export function CoachLoadingWorkspace({ onSelectPrompt }: CoachLoadingWorkspaceP
         </article>
 
         {/* Skeleton Card 2: Learning Roadmap Preview */}
-        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+        <article className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="rounded-lg bg-violet-100 p-2 text-violet-700">
@@ -321,10 +321,10 @@ export function CoachLoadingWorkspace({ onSelectPrompt }: CoachLoadingWorkspaceP
       </div>
 
       {/* Skeleton Card 3: Interactive Career Coach Chat Container */}
-      <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
+      <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-5">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-700 shadow-xs">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
               <Bot className="h-5 w-5 stroke-[2.5]" />
             </span>
             <div>
@@ -341,9 +341,9 @@ export function CoachLoadingWorkspace({ onSelectPrompt }: CoachLoadingWorkspaceP
         </div>
 
         {/* Live typing / warming up message bubble */}
-        <div className="space-y-4 bg-gradient-to-b from-slate-50/80 to-white p-5 sm:p-6">
+        <div className="space-y-4 bg-gradient-to-b from-slate-50/80 to-white p-5 sm:p-5">
           <div className="flex justify-start">
-            <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-violet-100 bg-white p-4 shadow-xs">
+            <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-violet-100 bg-white p-4">
               <div className="flex items-center gap-2 text-violet-700">
                 <Bot className="h-4 w-4 stroke-[2.5]" />
                 <span className="text-[11px] font-bold uppercase tracking-wider text-violet-800">
@@ -378,7 +378,7 @@ export function CoachLoadingWorkspace({ onSelectPrompt }: CoachLoadingWorkspaceP
                   key={starter}
                   type="button"
                   onClick={() => onSelectPrompt?.(starter)}
-                  className="group flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-2xs transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900"
+                  className="group flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-900"
                 >
                   <span>{starter}</span>
                   <ArrowRight className="h-3 w-3 opacity-0 transition group-hover:opacity-100 text-violet-600" />
@@ -389,7 +389,7 @@ export function CoachLoadingWorkspace({ onSelectPrompt }: CoachLoadingWorkspaceP
         </div>
 
         {/* Disabled / readying form preview */}
-        <div className="border-t border-slate-200 bg-slate-50/50 p-4 sm:px-6">
+        <div className="border-t border-slate-200 bg-slate-50/50 p-4 sm:px-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-400 shadow-inner">
               Workspace is initializing...

@@ -31,7 +31,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       {(actionText && actionLink) && (
         <Link
           to={actionLink}
-          className="mt-5 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-violet-600 hover:bg-violet-700 shadow-sm transition-colors"
+          className="mt-5 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-violet-600 hover:bg-violet-700 transition-colors"
         >
           {actionText}
         </Link>
@@ -39,7 +39,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       {(actionText && onActionClick && !actionLink) && (
         <button
           onClick={onActionClick}
-          className="mt-5 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-violet-600 hover:bg-violet-700 shadow-sm transition-colors"
+          className="mt-5 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-violet-600 hover:bg-violet-700 transition-colors"
         >
           {actionText}
         </button>

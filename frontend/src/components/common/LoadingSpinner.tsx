@@ -11,7 +11,7 @@ export const LoadingSpinner: React.FC<{ size?: 'sm' | 'md' | 'lg'; message?: str
   };
 
   return (
-    <div className="flex flex-col items-center justify-center p-6 gap-3">
+    <div className="flex flex-col items-center justify-center p-5 gap-3">
       <div
         className={`${sizeClasses[size]} border-violet-200 border-t-violet-600 rounded-full animate-spin`}
       />

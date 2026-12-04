@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     AUTH_PASSWORD_RESET_MAX_ATTEMPTS: int = 5
     AUTH_RATE_WINDOW_SECONDS: int = 900
     AUTH_LOCKOUT_SECONDS: int = 900
+    GOOGLE_CLIENT_ID: str = ""
 
     # Database
     POSTGRES_SERVER: str = "localhost"

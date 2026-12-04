@@ -19,18 +19,18 @@ describe('application routes', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Sign in to your account' })).toBeTruthy();
-    await user.click(screen.getByRole('link', { name: 'Create free account' }));
-    expect(await screen.findByRole('heading', { name: 'Create candidate account' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Welcome Back!' })).toBeTruthy();
+    await user.click(screen.getByRole('link', { name: 'Create an account' }));
+    expect(await screen.findByRole('heading', { name: /Create Your Candidate Account/i })).toBeTruthy();
   });
 
   it('requires manually entered credentials and does not offer demo account login', async () => {
     window.history.replaceState({}, '', '/login');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Sign in to your account' })).toBeTruthy();
-    expect((screen.getByPlaceholderText('candidate@aairo.ai') as HTMLInputElement).value).toBe('');
-    expect((screen.getByPlaceholderText('••••••••••••') as HTMLInputElement).value).toBe('');
+    expect(await screen.findByRole('heading', { name: 'Welcome Back!' })).toBeTruthy();
+    expect((screen.getByPlaceholderText('Enter your email address') as HTMLInputElement).value).toBe('');
+    expect((screen.getByPlaceholderText('Enter your password') as HTMLInputElement).value).toBe('');
     expect(screen.queryByRole('button', { name: 'Candidate' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Admin' })).toBeNull();
   });
@@ -43,16 +43,16 @@ describe('application routes', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByRole('heading', { name: 'Create candidate account' });
-    await user.type(screen.getByPlaceholderText('e.g. Maya Patel'), 'New Candidate');
-    await user.type(screen.getByPlaceholderText('candidate@example.com'), 'new@example.com');
-    await user.type(screen.getByPlaceholderText('8+ characters; avoid common passwords'), 'ZzNewCandidate785!');
+    await screen.findByRole('heading', { name: /Create Your Candidate Account/i });
+    await user.type(screen.getByPlaceholderText('Enter your full name'), 'New Candidate');
+    await user.type(screen.getByPlaceholderText('Enter your email address'), 'new@example.com');
+    await user.type(screen.getByPlaceholderText('Create a password'), 'ZzNewCandidate785!');
     await user.click(screen.getByRole('button', { name: 'Create Account' }));
 
     expect(await screen.findByText('Account created. Enter your email and password to sign in.')).toBeTruthy();
-    expect((screen.getByPlaceholderText('candidate@aairo.ai') as HTMLInputElement).value).toBe('new@example.com');
-    expect((screen.getByPlaceholderText('••••••••••••') as HTMLInputElement).value).toBe('');
-    expect((screen.getByPlaceholderText('••••••••••••') as HTMLInputElement).autocomplete).toBe('new-password');
+    expect((screen.getByPlaceholderText('Enter your email address') as HTMLInputElement).value).toBe('new@example.com');
+    expect((screen.getByPlaceholderText('Enter your password') as HTMLInputElement).value).toBe('');
+    expect((screen.getByPlaceholderText('Enter your password') as HTMLInputElement).autocomplete).toBe('new-password');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(String(fetchMock.mock.calls[0][0])).toContain('/auth/register');
     expect(localStorage.getItem('aairo_access_token')).toBeNull();
@@ -62,7 +62,7 @@ describe('application routes', () => {
     window.history.replaceState({}, '', '/dashboard');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Sign in to your account' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Welcome Back!' })).toBeTruthy();
   });
 
   it('clears saved tokens and does not automatically restore an earlier account', async () => {
@@ -71,12 +71,12 @@ describe('application routes', () => {
     localStorage.setItem('aairo_refresh_token', 'previous-account-refresh-token');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Sign in to your account' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Welcome Back!' })).toBeTruthy();
     expect(localStorage.getItem('aairo_access_token')).toBeNull();
     expect(localStorage.getItem('aairo_refresh_token')).toBeNull();
   });
 
-  it('renders the sidebar under the shared auth provider without hook errors', () => {
+  it('renders the sidebar under the shared auth provider without hook errors', async () => {
     render(
       <AuthProvider>
         <MemoryRouter>
@@ -85,8 +85,17 @@ describe('application routes', () => {
       </AuthProvider>,
     );
 
-    expect(screen.getByText('Preparation Suite')).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Overview/ })).toBeTruthy();
+    expect(screen.getByText('Overview')).toBeTruthy();
+    expect(screen.getByText('Preparation')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Dashboard/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Learning Hub/ })).toBeNull();
+    screen.getByRole('button', { name: /My Learning/ }).click();
+    expect(await screen.findByRole('link', { name: /Learning Hub/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Settings/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Sign Out/ })).toBeNull();
+    screen.getByRole('button', { name: /Open account menu/ }).click();
+    expect(await screen.findByRole('link', { name: /My Profile/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Sign Out/ })).toBeTruthy();
   });
 
   it('sets per-route document.title and renders polished 404 page for unknown routes', async () => {

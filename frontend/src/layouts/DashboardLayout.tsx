@@ -13,7 +13,7 @@ export const DashboardLayout: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="h-screen w-screen flex items-center justify-center bg-[#faf9ff]">
+      <div className="h-screen w-screen flex items-center justify-center bg-[#F9F9F9]">
         <LoadingSpinner size="lg" message="Loading your Aairo workspace..." />
       </div>
     );
@@ -29,14 +29,14 @@ export const DashboardLayout: React.FC = () => {
   }
 
   return (
-    <div className="flex min-h-screen bg-[#faf9ff]">
+    <div className="flex min-h-screen bg-[#F9F9F9]">
       <Sidebar mobileOpen={mobileSidebarOpen} onNavigate={() => setMobileSidebarOpen(false)} />
       <div className="flex-1 flex flex-col min-w-0">
         <Navbar onMenuClick={() => setMobileSidebarOpen(true)} />
 
         {/* Onboarding Incomplete Alert Banner */}
         {user?.role === 'candidate' && profile && !profile.onboarding_completed && (
-          <div className="bg-purple-50 border-b border-purple-200 px-6 py-2.5 flex items-center justify-between text-xs text-purple-900">
+          <div className="bg-purple-50 border-b border-purple-200 px-5 py-2.5 flex items-center justify-between text-xs text-purple-900">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-purple-600 shrink-0" />
               <span>
@@ -52,7 +52,7 @@ export const DashboardLayout: React.FC = () => {
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+        <main className="w-full flex-1 p-3 sm:p-4">
           <Outlet />
         </main>
       </div>

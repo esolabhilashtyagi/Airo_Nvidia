@@ -111,7 +111,7 @@ export function ResumeLibraryPage() {
             />
           </div>
         ) : resumes.map((resume) => (
-          <article key={resume.id} className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <article key={resume.id} className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"><FileText className="h-5 w-5" /></div>
             <div className="min-w-0 flex-1">
               <Link to={`/resume/${resume.id}`} className="truncate font-semibold text-slate-900 hover:text-violet-700">{resume.file_name}</Link>

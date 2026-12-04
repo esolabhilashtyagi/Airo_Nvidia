@@ -306,7 +306,7 @@ export function ResumeDetailPage() {
             onClick={() => void openExportModal('refined')}
             disabled={exportWorking || resume.parsing_status !== 'extracted'}
             title={resume.parsing_status !== 'extracted' ? 'Extract resume data before exporting' : 'Export enhanced or profile-merged PDF'}
-            className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-3.5 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download className="h-4 w-4" /> Export Resume PDF
           </button>
@@ -327,7 +327,7 @@ export function ResumeDetailPage() {
           <button type="button" disabled={working} onClick={() => void run(() => resumesApi.extractResume(resumeId), 'Resume text was extracted.')} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-violet-800 disabled:opacity-60">{working ? 'Retrying…' : 'Retry extraction'}</button>
         </div>}
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><h2 className="font-semibold text-slate-900">Extracted information</h2><p className="mt-1 text-xs text-slate-500">Edit fields if the parser made a mistake. Your upload stays unchanged.</p></div>
             <span className="text-xs text-slate-500">Extraction confidence indicator: {Math.round(resume.extraction_confidence * 100)}% · rule-based signal, not a probability</span>
@@ -345,7 +345,7 @@ export function ResumeDetailPage() {
           </> : <p className="mt-4 text-sm text-slate-500">Extracted fields will be available here after a successful retry.</p>}
         </div>
 
-        {resume.raw_text && <details className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Preview extracted text</summary><pre className="mt-4 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-4 text-xs leading-5 text-slate-700">{resume.raw_text}</pre></details>}
+        {resume.raw_text && <details className="rounded-xl border border-slate-200 bg-white p-5"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Preview extracted text</summary><pre className="mt-4 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-4 text-xs leading-5 text-slate-700">{resume.raw_text}</pre></details>}
       </div>}
 
       {tab === 'analysis' && <div className="space-y-5">
@@ -357,7 +357,7 @@ export function ResumeDetailPage() {
         <section className={`rounded-xl border p-5 ${atsAccess?.has_access ? 'border-emerald-200 bg-emerald-50' : 'border-violet-200 bg-violet-50/60'}`}>
           <div className="flex flex-wrap items-center justify-between gap-4"><div><div className="flex items-center gap-2"><LockKeyhole className="h-5 w-5 text-violet-700" /><h2 className="font-semibold text-slate-900">Paid job-specific ATS review</h2></div><p className="mt-1 text-sm text-slate-600">Compare this resume against a job description and get a transparent keyword and section match report. This is an estimate, not an employer ATS score or hiring guarantee.</p>{atsAccess?.has_access ? <p className="mt-2 text-sm font-semibold text-emerald-800">Access active for this account</p> : atsAccess?.checkout_configured ? <p className="mt-2 text-sm font-medium text-slate-700">One-time access: {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(atsAccess.price_paise / 100)}</p> : <p className="mt-2 text-xs text-slate-600">Checkout is not configured yet. Admin must set a price and Razorpay keys before candidates can purchase.</p>}</div>{!atsAccess?.has_access && <button type="button" onClick={() => void unlockPaidAts()} disabled={checkoutWorking || !atsAccess?.checkout_configured} className="rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{checkoutWorking ? 'Opening checkout…' : 'Unlock ATS review'}</button>}</div>
         </section>
-        {resumeReadiness && <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        {resumeReadiness && <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Resume-only assessment · no job description needed</p><h2 className="mt-1 text-lg font-semibold text-slate-900">Resume structure check</h2><p className="mt-1 max-w-2xl text-sm text-slate-600">A repeatable check of contact details, section structure, listed skills, measurable evidence, and extracted-text readability.</p></div><div className="text-right"><p className="text-4xl font-bold text-violet-700">{resumeReadiness.score}<span className="text-base font-semibold text-slate-500">/100</span></p><p className="text-xs text-slate-500">Heuristic checklist</p></div></div>
           <div className="grid gap-3 md:grid-cols-2">{resumeReadiness.checks.map((check) => {
             const pct = Math.round((check.score / (check.maxScore || 1)) * 100);
@@ -411,12 +411,12 @@ export function ResumeDetailPage() {
               </ul>
             </div>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="font-semibold text-slate-900">Scoring explanation</h2><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{cleanPointerText(analysis.summary_analysis)}</p>{analysis.improvement_opportunities.length > 0 && <><h3 className="mt-5 text-sm font-semibold text-slate-900">Suggested next steps</h3><ul className="mt-2 space-y-2 text-sm leading-6 text-slate-700">{analysis.improvement_opportunities.map((item, index) => <li key={`${index}-${item}`} className="flex items-start gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-violet-600" /><span>{renderCrispPointer(item)}</span></li>)}</ul></>}{analysis.missing_keywords.length > 0 && <><h3 className="mt-5 text-sm font-semibold text-slate-900">Role-related terms to review</h3><p className="mt-1 text-xs text-slate-500">These are ideas to check against the job you want. Add a term only when it truthfully reflects your experience.</p><div className="mt-2 flex flex-wrap gap-2">{analysis.missing_keywords.map((word) => <span key={word} className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700">{word}</span>)}</div></>}</div>
+          <div className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold text-slate-900">Scoring explanation</h2><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{cleanPointerText(analysis.summary_analysis)}</p>{analysis.improvement_opportunities.length > 0 && <><h3 className="mt-5 text-sm font-semibold text-slate-900">Suggested next steps</h3><ul className="mt-2 space-y-2 text-sm leading-6 text-slate-700">{analysis.improvement_opportunities.map((item, index) => <li key={`${index}-${item}`} className="flex items-start gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-violet-600" /><span>{renderCrispPointer(item)}</span></li>)}</ul></>}{analysis.missing_keywords.length > 0 && <><h3 className="mt-5 text-sm font-semibold text-slate-900">Role-related terms to review</h3><p className="mt-1 text-xs text-slate-500">These are ideas to check against the job you want. Add a term only when it truthfully reflects your experience.</p><div className="mt-2 flex flex-wrap gap-2">{analysis.missing_keywords.map((word) => <span key={word} className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700">{word}</span>)}</div></>}</div>
         </>}
       </div>}
 
       {tab === 'enhancement' && <div className="space-y-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="font-semibold text-slate-900">Resume enhancements</h2>
@@ -425,18 +425,18 @@ export function ResumeDetailPage() {
             <button type="button" onClick={() => void run(() => resumesApi.enhanceResume(resumeId), 'Source-checked enhancement suggestions generated.')} disabled={working || resume.parsing_status !== 'extracted'} className="rounded-lg bg-violet-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-800 disabled:opacity-50">{analysisReady ? 'Refresh suggestions' : 'Generate suggestions'}</button>
           </div>
         </div>
-        {enhancedDraft && <section className="rounded-xl border border-violet-200 bg-white p-5 shadow-sm"><div><h3 className="font-semibold text-slate-900">Your revised text draft</h3><p className="mt-1 text-xs text-slate-600">Accepted edits are applied automatically and included when you use Export Resume PDF above.</p></div><details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-violet-800">Preview revised resume text</summary><pre className="mt-3 max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-700">{enhancedDraft}</pre></details></section>}
+        {enhancedDraft && <section className="rounded-xl border border-violet-200 bg-white p-5"><div><h3 className="font-semibold text-slate-900">Your revised text draft</h3><p className="mt-1 text-xs text-slate-600">Accepted edits are applied automatically and included when you use Export Resume PDF above.</p></div><details className="mt-3"><summary className="cursor-pointer text-sm font-medium text-violet-800">Preview revised resume text</summary><pre className="mt-3 max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-700">{enhancedDraft}</pre></details></section>}
         {!analysisReady ? <p className="rounded-lg border border-purple-200 bg-purple-50 p-4 text-sm text-purple-900">Suggestions are unavailable. Try again later.</p> : analysis?.suggestions.length ? analysis.suggestions.map((suggestion) => <SuggestionCard key={suggestion.id} suggestion={suggestion} working={working} editedText={editedSuggestions[suggestion.id] ?? suggestion.suggested_text} onEdit={(text) => setEditedSuggestions((previous) => ({ ...previous, [suggestion.id]: text }))} onReview={reviewSuggestion} />) : <p className="rounded-lg border border-slate-200 bg-white p-5 text-sm text-slate-500">No suggestions for this resume.</p>}
       </div>}
 
       {tab === 'versions' && <div className="space-y-3">
         <h2 className="text-base font-semibold text-slate-900">Saved versions</h2>
-        {[...resume.versions].sort((a, b) => b.version_number - a.version_number).map((version) => <article key={version.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-violet-700" /><h3 className="font-semibold text-slate-900">Version {version.version_number}</h3></div><div className="flex items-center gap-3"><button type="button" onClick={() => void downloadEnhancedPdf(version.version_number)} disabled={exportWorking || resume.parsing_status !== 'extracted'} className="text-xs font-semibold text-violet-700 hover:underline disabled:opacity-50">Export v{version.version_number}</button><time className="text-xs text-slate-500">{new Date(version.created_at).toLocaleString()}</time></div></div><p className="mt-1 text-sm text-slate-600">{version.change_summary || 'Saved resume version'}</p><details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-violet-700">View saved content</summary><div className="mt-3"><ResumeParsedDataEditor value={JSON.stringify(version.content, null, 2)} readOnly /></div></details></article>)}
+        {[...resume.versions].sort((a, b) => b.version_number - a.version_number).map((version) => <article key={version.id} className="rounded-xl border border-slate-200 bg-white p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-2"><Clock3 className="h-4 w-4 text-violet-700" /><h3 className="font-semibold text-slate-900">Version {version.version_number}</h3></div><div className="flex items-center gap-3"><button type="button" onClick={() => void downloadEnhancedPdf(version.version_number)} disabled={exportWorking || resume.parsing_status !== 'extracted'} className="text-xs font-semibold text-violet-700 hover:underline disabled:opacity-50">Export v{version.version_number}</button><time className="text-xs text-slate-500">{new Date(version.created_at).toLocaleString()}</time></div></div><p className="mt-1 text-sm text-slate-600">{version.change_summary || 'Saved resume version'}</p><details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-violet-700">View saved content</summary><div className="mt-3"><ResumeParsedDataEditor value={JSON.stringify(version.content, null, 2)} readOnly /></div></details></article>)}
       </div>}
 
       {mergeOpen && (
         <div role="dialog" aria-modal="true" aria-labelledby="merge-dialog-title" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="merge-dialog-title" className="text-lg font-bold text-slate-900">Export Resume PDF</h2>
@@ -448,14 +448,14 @@ export function ResumeDetailPage() {
               <button
                 type="button"
                 onClick={() => setExportMode('refined')}
-                className={`rounded-lg px-3 py-2 transition ${exportMode === 'refined' ? 'bg-white text-violet-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}
+                className={`rounded-lg px-3 py-2 transition ${exportMode === 'refined' ? 'bg-white text-violet-800' : 'text-slate-600 hover:text-slate-900'}`}
               >
                 Refined (Upload + Profile)
               </button>
               <button
                 type="button"
                 onClick={() => setExportMode('enhanced')}
-                className={`rounded-lg px-3 py-2 transition ${exportMode === 'enhanced' ? 'bg-white text-violet-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}
+                className={`rounded-lg px-3 py-2 transition ${exportMode === 'enhanced' ? 'bg-white text-violet-800' : 'text-slate-600 hover:text-slate-900'}`}
               >
                 Enhanced Upload Only
               </button>
@@ -544,7 +544,7 @@ function SuggestionCard({ suggestion, working, editedText, onEdit, onReview }: {
   onEdit: (text: string) => void;
   onReview: (suggestion: ResumeSuggestion, action: 'accept' | 'reject') => Promise<void>;
 }) {
-  return <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+  return <article className="rounded-xl border border-slate-200 bg-white p-5">
     <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold text-slate-900">{suggestion.category}</h3><StatusBadge status={suggestion.status} /></div>
     {suggestion.original_text && <div className="mt-4 grid gap-3 md:grid-cols-2"><div className="rounded-lg bg-slate-50 p-3"><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Original from resume</p><p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{suggestion.original_text}</p></div><div className="rounded-lg bg-violet-50 p-3"><label htmlFor={`suggestion-${suggestion.id}`} className="text-[11px] font-semibold uppercase tracking-wide text-violet-800">Proposed wording — edit before accepting</label><textarea id={`suggestion-${suggestion.id}`} disabled={suggestion.status !== 'pending'} value={editedText} onChange={(event) => onEdit(event.target.value)} className="mt-2 min-h-20 w-full resize-y bg-transparent text-sm leading-5 text-slate-800 focus:outline-none disabled:opacity-70" /></div></div>}
     {suggestion.supporting_context && <p className="mt-3 text-xs text-slate-500">Source context: “{suggestion.supporting_context}”</p>}

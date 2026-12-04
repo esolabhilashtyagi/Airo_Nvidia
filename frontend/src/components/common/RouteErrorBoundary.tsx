@@ -23,8 +23,8 @@ export class RouteErrorBoundary extends Component<RouteErrorBoundaryProps, Route
   render() {
     if (this.state.hasError) {
       return (
-        <main className="grid min-h-screen place-items-center bg-slate-50 p-6">
-          <section role="alert" className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <main className="grid min-h-screen place-items-center bg-slate-50 p-5">
+          <section role="alert" className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center">
             <h1 className="text-xl font-semibold text-slate-900">This page couldn’t load</h1>
             <p className="mt-2 text-sm leading-6 text-slate-600">A temporary connection interruption or an outdated page may have stopped this section from loading. Reload to fetch the latest version.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">

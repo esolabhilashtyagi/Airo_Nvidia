@@ -123,7 +123,7 @@ export function DashboardCharts({ weeklyActivity, activity14d, monthlyActivity, 
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-[0_2px_16px_rgba(15,23,42,0.035)] flex flex-col justify-between min-h-[340px]">
+      <div className="bg-white rounded-2xl border border-slate-100 p-5 flex flex-col justify-between min-h-[340px]">
         <div className="flex flex-col flex-1">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div>
@@ -143,7 +143,7 @@ export function DashboardCharts({ weeklyActivity, activity14d, monthlyActivity, 
                     aria-label="Filter velocity view"
                     value={viewMode}
                     onChange={(e) => setViewMode(e.target.value as ViewMode)}
-                    className="appearance-none rounded-lg border border-slate-200 bg-white py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-700 shadow-2xs hover:border-violet-300 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 cursor-pointer"
+                    className="appearance-none rounded-lg border border-slate-200 bg-white py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-700 hover:border-violet-300 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 cursor-pointer"
                   >
                     <option value="datewise_7">Date-wise (7 Days)</option>
                     <option value="datewise_14">Date-wise (14 Days)</option>
@@ -181,7 +181,7 @@ export function DashboardCharts({ weeklyActivity, activity14d, monthlyActivity, 
                       if (active && payload && payload.length) {
                         const fullTitle = payload[0].payload?.day || label;
                         return (
-                          <div className="rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 shadow-2xs backdrop-blur-xs">
+                          <div className="rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 backdrop-blur-xs">
                             <p className="text-xs font-semibold text-slate-900">{fullTitle}</p>
                             <p className="text-xs font-medium text-violet-700">
                               {payload[0].value} {Number(payload[0].value) === 1 ? 'question' : 'questions'}
@@ -214,7 +214,7 @@ export function DashboardCharts({ weeklyActivity, activity14d, monthlyActivity, 
               </p>
               <Link
                 to="/question-bank"
-                className="mt-5 inline-flex items-center justify-center rounded-lg bg-[#8A36A7] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#752B8E]"
+                className="mt-5 inline-flex items-center justify-center rounded-lg bg-[#8A36A7] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#752B8E]"
               >
                 Browse Questions
               </Link>
@@ -223,7 +223,7 @@ export function DashboardCharts({ weeklyActivity, activity14d, monthlyActivity, 
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-[0_2px_16px_rgba(15,23,42,0.035)] flex flex-col min-h-[340px]">
+      <div className="bg-white rounded-2xl border border-slate-100 p-5 flex flex-col min-h-[340px]">
         <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
           <div>
             <h3 className="text-base font-bold text-slate-900">Performance History</h3>
@@ -235,7 +235,7 @@ export function DashboardCharts({ weeklyActivity, activity14d, monthlyActivity, 
                 aria-label="Filter performance history"
                 value={historyViewMode}
                 onChange={(e) => setHistoryViewMode(e.target.value as HistoryViewMode)}
-                className="appearance-none rounded-lg border border-slate-200 bg-white py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-700 shadow-2xs hover:border-violet-300 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 cursor-pointer"
+                className="appearance-none rounded-lg border border-slate-200 bg-white py-1.5 pl-3 pr-8 text-xs font-semibold text-slate-700 hover:border-violet-300 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 cursor-pointer"
               >
                 <option value="all">All time</option>
                 <option value="datewise_7">Date-wise (7 Days)</option>
@@ -303,7 +303,7 @@ export function DashboardCharts({ weeklyActivity, activity14d, monthlyActivity, 
             </p>
             <Link
               to="/testing"
-              className="mt-5 inline-flex items-center justify-center rounded-lg bg-[#8A36A7] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#752B8E]"
+              className="mt-5 inline-flex items-center justify-center rounded-lg bg-[#8A36A7] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#752B8E]"
             >
               Start Assessment
             </Link>

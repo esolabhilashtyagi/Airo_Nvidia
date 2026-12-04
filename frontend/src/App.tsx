@@ -55,7 +55,7 @@ function RouteTitleSync() {
 function UnavailablePage() {
   const location = useLocation();
   return (
-    <section className="mx-auto my-12 max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+    <section className="mx-auto my-12 max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center">
       <p className="text-xs font-semibold uppercase tracking-widest text-violet-700">404</p>
       <h1 className="mt-2 text-2xl font-bold text-slate-900">Page not found</h1>
       <p className="mt-2 text-sm leading-6 text-slate-600">

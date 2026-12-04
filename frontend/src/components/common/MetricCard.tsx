@@ -47,7 +47,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   const cardBody = variant === 'compact' ? (
     <div
       title={infoText}
-      className={`relative flex h-full items-center gap-4 rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-[0_2px_12px_rgba(15,23,42,0.03)] transition-all duration-200 ${
+      className={`relative flex h-full items-center gap-4 rounded-2xl border border-slate-100 bg-white px-5 py-4 transition-all duration-200 ${
         href || onClick ? 'cursor-pointer hover:border-purple-200 hover:shadow-md group' : ''
       }`}
     >
@@ -69,7 +69,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
       )}
     </div>
   ) : (
-    <div className={`bg-white rounded-xl border border-slate-200/80 p-5 shadow-2xs transition-all duration-200 h-full flex flex-col justify-between ${
+    <div className={`bg-white rounded-xl border border-slate-200/80 p-5 transition-all duration-200 h-full flex flex-col justify-between ${
       href || onClick ? 'cursor-pointer hover:border-violet-300 hover:shadow-md hover:-translate-y-0.5 group' : ''
     }`}>
       <div>

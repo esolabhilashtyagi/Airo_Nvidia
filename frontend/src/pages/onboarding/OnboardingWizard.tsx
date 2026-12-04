@@ -398,7 +398,7 @@ export const OnboardingWizard: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8">
         {error && (
           <div className="mb-6 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
             {error}
@@ -419,7 +419,7 @@ export const OnboardingWizard: React.FC = () => {
                     Upload your PDF or DOCX resume to auto-populate skills, education, experience, and projects. You can edit any field afterward.
                   </p>
                 </div>
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-violet-700 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-violet-800">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-violet-700 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-violet-800">
                   <Upload className="h-3.5 w-3.5" />
                   <span>{uploadingResume ? 'Parsing resume…' : 'Upload Resume'}</span>
                   <input
@@ -452,7 +452,7 @@ export const OnboardingWizard: React.FC = () => {
                 onClick={() => { setCandidateType('working_professional'); setSubCategory('experienced_professional'); }}
                 className={`p-5 rounded-xl border-2 cursor-pointer transition-all ${
                   candidateType === 'working_professional'
-                    ? 'border-violet-500 bg-violet-50/40 shadow-sm'
+                    ? 'border-violet-500 bg-violet-50/40'
                     : 'border-slate-200 hover:border-slate-300'
                 }`}
               >
@@ -467,7 +467,7 @@ export const OnboardingWizard: React.FC = () => {
                 onClick={() => { setCandidateType('student_fresher'); setSubCategory('recent_graduate'); }}
                 className={`p-5 rounded-xl border-2 cursor-pointer transition-all ${
                   candidateType === 'student_fresher'
-                    ? 'border-violet-500 bg-violet-50/40 shadow-sm'
+                    ? 'border-violet-500 bg-violet-50/40'
                     : 'border-slate-200 hover:border-slate-300'
                 }`}
               >
@@ -538,7 +538,7 @@ export const OnboardingWizard: React.FC = () => {
                   onClick={() => setSelectedIndustryId(ind.id)}
                   className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
                     selectedIndustryId === ind.id
-                      ? 'border-violet-500 bg-violet-50/50 shadow-xs'
+                      ? 'border-violet-500 bg-violet-50/50'
                       : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
                   }`}
                 >
@@ -792,7 +792,7 @@ export const OnboardingWizard: React.FC = () => {
                     }}
                     className={`p-3 rounded-xl border text-xs font-semibold text-left transition-all ${
                       isSelected
-                        ? 'border-violet-500 bg-violet-50 text-violet-800 shadow-2xs'
+                        ? 'border-violet-500 bg-violet-50 text-violet-800'
                         : 'border-slate-200 text-slate-700 hover:border-slate-300'
                     }`}
                   >
@@ -850,7 +850,7 @@ export const OnboardingWizard: React.FC = () => {
                 onClick={() => setInteractionPreference('text')}
                 className={`p-5 rounded-xl border-2 cursor-pointer transition-all ${
                   interactionPreference === 'text'
-                    ? 'border-violet-500 bg-violet-50/50 shadow-xs'
+                    ? 'border-violet-500 bg-violet-50/50'
                     : 'border-slate-200 hover:border-slate-300'
                 }`}
               >
@@ -865,7 +865,7 @@ export const OnboardingWizard: React.FC = () => {
                 onClick={() => setInteractionPreference('voice')}
                 className={`p-5 rounded-xl border-2 cursor-pointer transition-all ${
                   interactionPreference === 'voice'
-                    ? 'border-violet-500 bg-violet-50/50 shadow-xs'
+                    ? 'border-violet-500 bg-violet-50/50'
                     : 'border-slate-200 hover:border-slate-300'
                 }`}
               >
@@ -902,7 +902,7 @@ export const OnboardingWizard: React.FC = () => {
             type="button"
             disabled={isSaving}
             onClick={handleNext}
-            className="inline-flex items-center gap-2 px-5 py-2.5 border border-transparent rounded-lg shadow-sm text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-2 px-5 py-2.5 border border-transparent rounded-lg text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 transition-colors"
           >
             {isSaving ? 'Saving...' : currentStep === 7 ? 'Complete Onboarding' : 'Save & Continue'}
             <ArrowRight className="w-3.5 h-3.5" />

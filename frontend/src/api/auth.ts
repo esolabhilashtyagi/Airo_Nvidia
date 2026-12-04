@@ -16,6 +16,17 @@ export const authApi = {
     });
   },
 
+  getGoogleConfig: async () => {
+    return apiClient<{ enabled: boolean; client_id: string | null }>('/auth/google/config');
+  },
+
+  googleLogin: async (credential: string) => {
+    return apiClient<LoginResponse>('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+  },
+
   register: async (data: { email: string; password: string; full_name: string }) => {
     return apiClient<User>('/auth/register', {
       method: 'POST',

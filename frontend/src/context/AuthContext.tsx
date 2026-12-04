@@ -9,6 +9,7 @@ interface AuthContextType {
   isLoading: boolean;
   isAuthenticated: boolean;
   login: (email: string, pass: string) => Promise<void>;
+  googleLogin: (credential: string) => Promise<void>;
   register: (email: string, pass: string, name: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -67,14 +68,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('aairo_refresh_token');
   }, []);
 
-  const login = async (email: string, pass: string) => {
+  const completeTokenLogin = async (issueTokens: () => Promise<{ access_token: string; refresh_token: string }>) => {
     setIsLoading(true);
     setUser(null);
     setProfile(null);
     localStorage.removeItem('aairo_access_token');
     localStorage.removeItem('aairo_refresh_token');
     try {
-      const tokens = await authApi.login({ email, password: pass });
+      const tokens = await issueTokens();
       localStorage.setItem('aairo_access_token', tokens.access_token);
       localStorage.setItem('aairo_refresh_token', tokens.refresh_token);
       await fetchCurrentUser();
@@ -101,6 +102,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const login = async (email: string, pass: string) => {
+    await completeTokenLogin(() => authApi.login({ email, password: pass }));
+  };
+
+  const googleLogin = async (credential: string) => {
+    await completeTokenLogin(() => authApi.googleLogin(credential));
   };
 
   const register = async (email: string, pass: string, name: string) => {
@@ -151,6 +160,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         isAuthenticated: !!user,
         login,
+        googleLogin,
         register,
         logout,
         refreshProfile,
