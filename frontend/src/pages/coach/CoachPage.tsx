@@ -637,7 +637,7 @@ export function CoachPage() {
   const totalCount = roadmapTasks.length;
   const completionPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
   const activeTask = useMemo(
-    () => roadmapTasks.find((t) => t.id === selectedTaskId) ?? null,
+    () => roadmapTasks.find((t) => t.id === selectedTaskId) ?? roadmapTasks[0] ?? null,
     [roadmapTasks, selectedTaskId],
   );
 
@@ -674,6 +674,16 @@ export function CoachPage() {
     }
     void loadTaskResources(taskId, title);
   }
+
+  useEffect(() => {
+    if (!activeTask || !profile?.target_role) return;
+    if (!selectedTaskId) {
+      setSelectedTaskId(activeTask.id);
+    }
+    if (!resourcesByTaskId[activeTask.id] && loadingResourceTaskId !== activeTask.id) {
+      void loadTaskResources(activeTask.id, activeTask.title);
+    }
+  }, [activeTask, selectedTaskId, profile?.target_role, resourcesByTaskId, loadingResourceTaskId, loadTaskResources]);
 
   function askCoachAboutTask(taskTitle: string) {
     setMessage(`Help me with roadmap step: ${taskTitle}`);
@@ -751,26 +761,45 @@ export function CoachPage() {
           )}
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             {!!skillGap?.self_reported_skills.length && (
-              <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-4">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Your self-reported skills ({skillGap.self_reported_skills.length})</h3>
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {skillGap.self_reported_skills.map((skill) => (
-                    <span key={skill} className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700">
-                      {skill}
-                    </span>
-                  ))}
+              <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 flex flex-col justify-between">
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Your self-reported skills ({skillGap.self_reported_skills.length})</h3>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {skillGap.self_reported_skills.map((skill) => (
+                      <span key={skill} className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700">
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
                 </div>
+                {!!skillGap?.evidence_sources?.length && (
+                  <p className="mt-3 pt-2.5 border-t border-slate-200/70 text-[11px] text-slate-500">
+                    Sources: {skillGap.evidence_sources.join(' · ')}
+                  </p>
+                )}
               </div>
             )}
-            {(!!skillGap?.strong_skills.length || !!skillGap?.weak_skills.length || !!skillGap?.missing_skills.length || !!skillGap?.learning_priorities.length) && (
+            {(!!skillGap?.strong_skills.length || !!skillGap?.weak_skills.length || !!skillGap?.missing_skills.length) && (
               <div className="space-y-3 rounded-xl border border-slate-100 bg-slate-50/50 p-4">
                 {!!skillGap?.strong_skills.length && <div><h3 className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Strengths to build on</h3><p className="mt-1 text-sm text-slate-800">{skillGap.strong_skills.join(', ')}</p></div>}
                 {!!skillGap?.weak_skills.length && <div><h3 className="text-xs font-semibold uppercase tracking-wide text-amber-700">Areas to strengthen</h3><p className="mt-1 text-sm text-slate-800">{skillGap.weak_skills.join(', ')}</p></div>}
                 {!!skillGap?.missing_skills.length && <div><h3 className="text-xs font-semibold uppercase tracking-wide text-violet-700">Potential role requirements</h3><p className="mt-1 text-sm text-slate-800">{skillGap.missing_skills.join(', ')}</p></div>}
-                {!!skillGap?.learning_priorities.length && <div className="space-y-2 pt-1">{skillGap.learning_priorities.map((item) => <div key={`${item.priority}-${item.skill_or_topic}`} className="rounded-lg bg-violet-50 p-3 text-xs text-slate-800"><strong>{item.priority}. {item.skill_or_topic}</strong><p className="mt-0.5 text-slate-600">{item.actionable_recommendation}</p></div>)}</div>}
               </div>
             )}
           </div>
+          {!!skillGap?.learning_priorities.length && (
+            <div className="mt-4">
+              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Priority focus areas</h3>
+              <div className="grid gap-3 md:grid-cols-3">
+                {skillGap.learning_priorities.map((item) => (
+                  <div key={`${item.priority}-${item.skill_or_topic}`} className="rounded-xl border border-violet-100 bg-violet-50/70 p-3.5 text-xs text-slate-800">
+                    <strong className="text-violet-950">{item.priority}. {item.skill_or_topic}</strong>
+                    <p className="mt-1 leading-relaxed text-slate-600">{item.actionable_recommendation}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {!!skillGap?.skill_evidence && Object.keys(skillGap.skill_evidence).length > 0 && <details className="mt-3 text-xs text-slate-500"><summary className="cursor-pointer font-medium hover:text-slate-700">Evidence and provenance</summary><ul className="mt-2 space-y-1 pl-2">{Object.entries(skillGap.skill_evidence).map(([skill, evidence]) => <li key={skill}>{skill}: {evidence}</li>)}</ul></details>}
         </article>
 
@@ -1107,23 +1136,52 @@ export function CoachPage() {
                                 <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" />
                               </a>
                             ))}
-                            {resourcesByTaskId[activeTask.id].articles.slice(0, 3).map((a, i) => (
-                              <a
-                                key={`a-${i}`}
-                                href={a.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 hover:border-violet-300"
-                              >
-                                <span className="flex min-w-0 items-center gap-1.5">
-                                  <FileText className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-                                  <span className="truncate font-medium text-slate-800">{a.title}</span>
-                                </span>
-                                <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" />
-                              </a>
-                            ))}
+                            {!!resourcesByTaskId[activeTask.id].blogs?.length && (
+                              <div className="space-y-1.5">
+                                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Engineering Blogs &amp; Guides</p>
+                                {resourcesByTaskId[activeTask.id].blogs!.slice(0, 3).map((b, i) => (
+                                  <a
+                                    key={`b-${i}`}
+                                    href={b.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 hover:border-[#8A36A7]"
+                                  >
+                                    <span className="flex min-w-0 items-center gap-1.5">
+                                      <FileText className="h-3.5 w-3.5 shrink-0 text-[#8A36A7]" />
+                                      <span className="truncate font-medium text-slate-800">{b.title}</span>
+                                    </span>
+                                    <span className="flex shrink-0 items-center gap-1 text-[10px] text-slate-400">
+                                      <span>{b.source}</span>
+                                      <ExternalLink className="h-3 w-3" />
+                                    </span>
+                                  </a>
+                                ))}
+                              </div>
+                            )}
+                            {!!resourcesByTaskId[activeTask.id].articles.length && (
+                              <div className="space-y-1.5">
+                                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Research Papers</p>
+                                {resourcesByTaskId[activeTask.id].articles.slice(0, 3).map((a, i) => (
+                                  <a
+                                    key={`a-${i}`}
+                                    href={a.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 hover:border-violet-300"
+                                  >
+                                    <span className="flex min-w-0 items-center gap-1.5">
+                                      <FileText className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                                      <span className="truncate font-medium text-slate-800">{a.title}</span>
+                                    </span>
+                                    <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" />
+                                  </a>
+                                ))}
+                              </div>
+                            )}
                             {resourcesByTaskId[activeTask.id].videos.length === 0 &&
-                              resourcesByTaskId[activeTask.id].articles.length === 0 && (
+                              resourcesByTaskId[activeTask.id].articles.length === 0 &&
+                              !(resourcesByTaskId[activeTask.id].blogs?.length) && (
                                 <p className="text-slate-500">No external resources returned for this step.</p>
                               )}
                           </div>

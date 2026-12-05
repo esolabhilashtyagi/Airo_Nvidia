@@ -300,7 +300,7 @@ export const DashboardPage: React.FC = () => {
                       setModulePageStart(0);
                     }}
                     placeholder="Search modules (e.g. DSA)..."
-                    className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                    className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-[#8A36A7] focus:outline-none focus:ring-2 focus:ring-[#8A36A7]/20"
                   />
                 </label>
                 <div className="flex items-center gap-2">

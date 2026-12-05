@@ -1,7 +1,7 @@
 import { RequiredLabel } from '../../components/common/RequiredMark';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Bookmark, Search, ArrowRight, AlertCircle, Sparkles, Download, CheckCircle, Copy, Check, ChevronDown } from 'lucide-react';
+import { Bookmark, Search, ArrowRight, AlertCircle, Sparkles, Download, CheckCircle, Copy, Check, ChevronDown, X } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { questionsApi, companyIntelApi } from '../../api/services';
 import { resolveRoleInput, resolveCompanyInput, fixSpellingAndGrammar } from '../../utils/smartInputResolver';
@@ -355,6 +355,79 @@ export function QuestionBankPage() {
     }
   }, [selectedCompany, effectiveRole, selectedRound, companyCategory, companyDifficulty, companySearch, companyPage, scrapeLimit]);
 
+  // Enrich roles dynamically according to selected company & industry
+  const getDynamicRolesForContext = useCallback((company: string, industry: string, backendRoles: string[] = []): string[] => {
+    const comp = company.toLowerCase();
+    const ind = industry.toLowerCase();
+    const baseEngineering = [
+      'Software Development Engineer I',
+      'Software Development Engineer II',
+      'Senior Software Engineer',
+      'Staff Software Engineer',
+      'Backend Engineer',
+      'Frontend Engineer',
+      'Full Stack Engineer',
+      'Site Reliability Engineer',
+      'DevOps / Cloud Engineer',
+      'Platform Engineer',
+      'Security Engineer',
+      'QA / SDET Engineer',
+      'Mobile Engineer (iOS / Android)',
+      'Solutions Architect',
+      'Engineering Manager',
+      'Technical Product Manager',
+    ];
+    const aiRoles = [
+      'AI / ML Engineer',
+      'Associate AI Engineer',
+      'GenAI / LLM Engineer',
+      'Applied Scientist',
+      'Research Engineer',
+      'MLOps Engineer',
+      'NLP / RAG Engineer',
+      'Computer Vision Engineer',
+      'Data Scientist',
+    ];
+    const dataRoles = [
+      'Data Engineer',
+      'Analytics Engineer',
+      'Data Scientist',
+      'Business Intelligence Engineer',
+      'Database Reliability Engineer',
+    ];
+    const fintechRoles = [
+      'Quantitative Developer',
+      'Payments Systems Engineer',
+      'Risk & Fraud ML Engineer',
+      'Blockchain / Smart Contract Engineer',
+    ];
+    const productDesignRoles = [
+      'Product Designer (UI/UX)',
+      'Design Systems Engineer',
+      'Product Manager',
+    ];
+
+    let contextual: string[] = [...baseEngineering, ...dataRoles];
+    if (/(ai|ml|openai|anthropic|nvidia|deepmind|hugging|cohere|mistral|databricks|perplexity|scale|genai|llm)/.test(comp + ' ' + ind)) {
+      contextual = [...aiRoles, ...contextual];
+    } else if (/(fintech|stripe|coinbase|razorpay|plaid|paypal|visa|goldman|jpmorgan|finance|bank)/.test(comp + ' ' + ind)) {
+      contextual = [...fintechRoles, ...contextual];
+    } else if (/(figma|canva|adobe|airbnb|design|spotify|netflix|meta)/.test(comp + ' ' + ind)) {
+      contextual = [...productDesignRoles, ...aiRoles.slice(0, 4), ...contextual];
+    } else {
+      contextual = [...contextual, ...aiRoles.slice(0, 5), ...productDesignRoles.slice(0, 2)];
+    }
+
+    const merged = new Map<string, string>();
+    for (const r of [...backendRoles, ...contextual]) {
+      const clean = r.trim();
+      if (clean && !merged.has(clean.toLowerCase())) {
+        merged.set(clean.toLowerCase(), clean);
+      }
+    }
+    return Array.from(merged.values());
+  }, []);
+
   // Initial Dynamic Metadata Directory (Companies, Roles, Categories)
   useEffect(() => {
     let mounted = true;
@@ -368,7 +441,7 @@ export function QuestionBankPage() {
         ]);
         if (mounted) {
           if (comps?.length) setCompanies(comps);
-          if (roles?.length) setAvailableRoles(roles);
+          setAvailableRoles(getDynamicRolesForContext('', '', roles ?? []));
           if (cats?.length) setAvailableCategories(cats);
           if (inds?.length) setAvailableIndustries(inds.map((i) => i.name));
         }
@@ -380,36 +453,38 @@ export function QuestionBankPage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [getDynamicRolesForContext]);
 
-  // Update roles and categories when selectedCompany changes
+  // Update roles and categories when selectedCompany or selectedIndustry changes
   useEffect(() => {
-    if (!selectedCompany.trim()) return;
     let mounted = true;
-    if (!selectedCompany) {
-      return;
-    }
     async function updateCompanySpecificMeta() {
+      if (!selectedCompany.trim()) {
+        if (mounted) {
+          setAvailableRoles((prev) => getDynamicRolesForContext('', selectedIndustry, prev));
+        }
+        return;
+      }
       try {
         const [roles, cats] = await Promise.all([
           companyIntelApi.listRoles(selectedCompany),
           companyIntelApi.listCategories(selectedCompany),
         ]);
         if (mounted) {
-          if (roles?.length) {
-            setAvailableRoles(roles);
-          }
+          setAvailableRoles(getDynamicRolesForContext('', '', roles ?? []));
           if (cats?.length) setAvailableCategories(cats);
         }
       } catch {
-        // preserve existing
+        if (mounted) {
+          setAvailableRoles((prev) => getDynamicRolesForContext(selectedCompany, selectedIndustry, prev));
+        }
       }
     }
     void updateCompanySpecificMeta();
     return () => {
       mounted = false;
     };
-  }, [selectedCompany]);
+  }, [selectedCompany, selectedIndustry, getDynamicRolesForContext]);
 
   // Dynamically update Rounds dropdown when Company, Role, or YoE changes
   useEffect(() => {
@@ -515,6 +590,13 @@ export function QuestionBankPage() {
   }
 
   function openCompanyQuestion(q: CompanyInterviewQuestion | SynthesizedRoundQuestion | any) {
+    const qId = q.id || q.question_text;
+    if (selectedCompanyQ && (selectedCompanyQ.id === qId || selectedCompanyQ.question_text === q.question_text)) {
+      setSelectedCompanyQ(null);
+      setCompanyAnswer('');
+      setCompanyResult(null);
+      return;
+    }
     const formatted: CompanyInterviewQuestion = {
       id: q.id || `synth_${q.round_number || 1}_${Date.now()}`,
       company_name: q.company_name || q.company || selectedCompany,
@@ -535,6 +617,50 @@ export function QuestionBankPage() {
     setCompanyAnswer('');
     setCompanyResult(null);
   }
+
+  const activeGeneratedQuestions = useMemo(() => {
+    const base = synthesizedRoundQs.length > 0 ? synthesizedRoundQs : companyQuestions;
+    return base.filter((q: any) => {
+      if (companyCategory && (q.category || '').toLowerCase() !== companyCategory.toLowerCase()) return false;
+      if (companyDifficulty && (q.difficulty || '').toLowerCase() !== companyDifficulty.toLowerCase()) return false;
+      if (companySearch.trim()) {
+        const needle = companySearch.trim().toLowerCase();
+        const hay = `${q.question_text || ''} ${q.category || ''} ${q.job_role || q.role || ''}`.toLowerCase();
+        if (!hay.includes(needle)) return false;
+      }
+      return true;
+    });
+  }, [synthesizedRoundQs, companyQuestions, companyCategory, companyDifficulty, companySearch]);
+
+  const relevantCategories = useMemo(() => {
+    if (!hasGenerated) return [];
+    const base = synthesizedRoundQs.length > 0 ? synthesizedRoundQs : companyQuestions;
+    const cats = Array.from(
+      new Set(base.map((q: any) => String(q.category || '').trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b));
+    return cats;
+  }, [hasGenerated, synthesizedRoundQs, companyQuestions]);
+
+  const isStep1Valid = entityMode === 'company'
+    ? Boolean(selectedCompany.trim() || customCompanyInput.trim())
+    : Boolean(selectedIndustry.trim() || industrySearchInput.trim());
+  const isStep2Valid = Boolean((roleSearchInput || rawTypedRole).trim());
+  const isStep3Valid = targetYoE !== null && !Number.isNaN(targetYoE) && targetYoE >= 0;
+  const isStep4Valid = Boolean(targetSkills.trim());
+
+  const canAccessStep = (step: 1 | 2 | 3 | 4 | 5) => {
+    if (step === 1) return true;
+    if (step === 2) return isStep1Valid;
+    if (step === 3) return isStep1Valid && isStep2Valid;
+    if (step === 4) return isStep1Valid && isStep2Valid && isStep3Valid;
+    return isStep1Valid && isStep2Valid && isStep3Valid && isStep4Valid && hasGenerated;
+  };
+
+  useEffect(() => {
+    if (companyCategory && !relevantCategories.some((c) => c.toLowerCase() === companyCategory.toLowerCase())) {
+      setCompanyCategory('');
+    }
+  }, [companyCategory, relevantCategories]);
 
   return (
     <section className="space-y-6">
@@ -582,13 +708,12 @@ export function QuestionBankPage() {
         </button>
         <button
           type="button"
-          onClick={() => setActiveTab('standard')}
-          className={`relative border-b-2 px-5 py-3 text-sm font-semibold transition ${activeTab === 'standard'
-            ? 'border-violet-700 text-violet-800'
-            : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
+          disabled
+          title="Standard Curriculum Practice Bank is currently disabled"
+          className="relative border-b-2 border-transparent px-5 py-3 text-sm font-semibold text-slate-400 cursor-not-allowed opacity-60"
         >
           🎓 Standard Curriculum Practice Bank
+          <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">Disabled</span>
         </button>
       </div>
 
@@ -650,12 +775,15 @@ export function QuestionBankPage() {
                     <div key={item.step} className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => setFlowStep(item.step)}
+                        disabled={!canAccessStep(item.step)}
+                        onClick={() => canAccessStep(item.step) && setFlowStep(item.step)}
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition ${isActive
                           ? 'bg-violet-700 text-white'
                           : isDone
                             ? 'bg-violet-100 text-violet-800 hover:bg-violet-200'
-                            : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                            : canAccessStep(item.step)
+                              ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                              : 'bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
                           }`}
                       >
                         <span
@@ -677,10 +805,10 @@ export function QuestionBankPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                {(entityMode === 'startup' || selectedCompany) && (
+                {((entityMode === 'startup' && selectedIndustry) || (entityMode === 'company' && selectedCompany)) && (
                   <span className="rounded-md bg-violet-50 px-2 py-0.5 font-semibold text-violet-800 border border-violet-200">
                     {entityMode === 'startup'
-                      ? `Startup${selectedIndustry ? ` · ${selectedIndustry}` : ''}`
+                      ? `Startup · ${selectedIndustry}`
                       : selectedCompany}
                   </span>
                 )}
@@ -701,10 +829,11 @@ export function QuestionBankPage() {
                     type="button"
                     onClick={() => {
                       setEntityMode('company');
-                      if (selectedCompany.toLowerCase() === 'startup' && companies.length > 0) {
-                        setSelectedCompany(companies[0].name);
-                      }
+                      setSelectedCompany('');
+                      setCustomCompanyInput('');
                       setSelectedIndustry('');
+                      setIndustrySearchInput('');
+                      setFlowStep(1);
                       setCompanyPage(1);
                     }}
                     className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
@@ -719,7 +848,11 @@ export function QuestionBankPage() {
                     type="button"
                     onClick={() => {
                       setEntityMode('startup');
-                      setSelectedCompany('Startup');
+                      setSelectedCompany('');
+                      setCustomCompanyInput('');
+                      setSelectedIndustry('');
+                      setIndustrySearchInput('');
+                      setFlowStep(1);
                       setCompanyPage(1);
                     }}
                     className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
@@ -750,9 +883,14 @@ export function QuestionBankPage() {
                     <li key={item.step} className="flex-1 flex items-center">
                       <button
                         type="button"
-                        onClick={() => setFlowStep(item.step)}
+                        disabled={!canAccessStep(item.step)}
+                        onClick={() => canAccessStep(item.step) && setFlowStep(item.step)}
                         className={`group flex items-center gap-2.5 sm:gap-3 text-left transition focus:outline-none ${
-                          isActive || isDone ? 'cursor-pointer' : 'cursor-pointer opacity-75 hover:opacity-100'
+                          !canAccessStep(item.step)
+                            ? 'cursor-not-allowed opacity-50'
+                            : isActive || isDone
+                              ? 'cursor-pointer'
+                              : 'cursor-pointer opacity-75 hover:opacity-100'
                         }`}
                       >
                         <span
@@ -834,7 +972,7 @@ export function QuestionBankPage() {
                             setCompanyDropdownOpen(true);
                           }}
                           placeholder="Type or click to pick company..."
-                          className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-600"
+                          className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#8A36A7]/20 focus:border-[#8A36A7]"
                         />
 
                         {companyDropdownOpen && (
@@ -922,7 +1060,7 @@ export function QuestionBankPage() {
                           if (e.target.value.trim()) setSelectedIndustry(e.target.value.trim());
                         }}
                         placeholder="Search or pick industry (e.g. Fintech, AI/GenAI, SaaS, Healthcare)..."
-                        className="w-full rounded-lg border border-emerald-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 focus:border-emerald-600 focus:outline-none"
+                        className="w-full rounded-lg border border-emerald-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 focus:border-[#8A36A7] focus:outline-none focus:ring-1 focus:ring-[#8A36A7]"
                       />
 
                       {industryDropdownOpen && filteredIndustries.length > 0 && (
@@ -954,6 +1092,7 @@ export function QuestionBankPage() {
                 <div className="flex justify-end pt-1">
                   <button
                     type="button"
+                    disabled={!isStep1Valid}
                     onClick={() => {
                       if (entityMode === 'company' && customCompanyInput.trim()) {
                         const resolvedComp = companyResolution.wasCorrected ? companyResolution.resolved : customCompanyInput.trim();
@@ -961,13 +1100,18 @@ export function QuestionBankPage() {
                         setCustomCompanyInput(resolvedComp);
                         setSelectedIndustry('');
                         setCompanyPage(1);
+                      } else if (entityMode === 'startup') {
+                        const ind = selectedIndustry.trim() || industrySearchInput.trim();
+                        if (ind) setSelectedIndustry(ind);
+                        setSelectedCompany('Startup');
+                        setCompanyPage(1);
                       }
                       if (!roleSearchInput.trim() && effectiveRole) {
                         setRoleSearchInput(effectiveRole);
                       }
                       setFlowStep(2);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-violet-700 px-4 py-2 text-xs font-bold text-white hover:bg-violet-800 transition"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#8A36A7] px-4 py-2 text-xs font-bold text-white hover:bg-[#752b91] disabled:cursor-not-allowed disabled:opacity-50 transition"
                   >
                     <span>Next: Select Role →</span>
                   </button>
@@ -995,7 +1139,7 @@ export function QuestionBankPage() {
                         setRoleDropdownOpen(true);
                       }}
                       placeholder="Click or type to pick role..."
-                      className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                      className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:border-[#8A36A7] focus:outline-none focus:ring-2 focus:ring-[#8A36A7]/20"
                     />
 
                     {roleDropdownOpen && (
@@ -1082,6 +1226,7 @@ export function QuestionBankPage() {
                   </button>
                   <button
                     type="button"
+                    disabled={!isStep2Valid}
                     onClick={() => {
                       if (roleSearchInput.trim()) {
                         const resolvedRole = roleResolution.resolved || roleSearchInput.trim();
@@ -1096,7 +1241,7 @@ export function QuestionBankPage() {
                       }
                       setFlowStep(3);
                     }}
-                    className="rounded-lg bg-violet-700 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-violet-800 transition"
+                    className="rounded-lg bg-[#8A36A7] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#752b91] disabled:cursor-not-allowed disabled:opacity-50 transition"
                   >
                     Next: Experience (YoE) →
                   </button>
@@ -1122,7 +1267,7 @@ export function QuestionBankPage() {
                         setTargetYoE(parseFloat(e.target.value));
                       }
                     }}
-                    className="flex-1 min-w-[220px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                    className="flex-1 min-w-[220px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#8A36A7] focus:outline-none focus:ring-2 focus:ring-[#8A36A7]/20"
                   >
                     <option value="">Select experience level...</option>
                     <option value="0">Intern (0 years)</option>
@@ -1141,7 +1286,7 @@ export function QuestionBankPage() {
                       value={targetYoE ?? ''}
                       placeholder="0"
                       onChange={(e) => setTargetYoE(e.target.value === '' ? null : (parseFloat(e.target.value) || 0))}
-                      className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 text-center focus:border-violet-600 focus:outline-none"
+                      className="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 text-center focus:border-[#8A36A7] focus:outline-none"
                     />
                     <span className="text-slate-500 text-xs font-medium">yrs</span>
                   </div>
@@ -1157,8 +1302,9 @@ export function QuestionBankPage() {
                   </button>
                   <button
                     type="button"
+                    disabled={!isStep3Valid}
                     onClick={() => setFlowStep(4)}
-                    className="rounded-lg bg-violet-700 px-4 py-2 text-xs font-bold text-white hover:bg-violet-800 transition"
+                    className="rounded-lg bg-[#8A36A7] px-4 py-2 text-xs font-bold text-white hover:bg-[#752b91] disabled:cursor-not-allowed disabled:opacity-50 transition"
                   >
                     Next: Skills →
                   </button>
@@ -1178,7 +1324,7 @@ export function QuestionBankPage() {
                   value={targetSkills}
                   onChange={(e) => setTargetSkills(e.target.value)}
                   placeholder="e.g. Financial Modeling, DCF, Variance Analysis or Python, Distributed Systems, RAG"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:ring-2 focus:ring-violet-500/20 focus:border-violet-600 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:ring-2 focus:ring-[#8A36A7]/20 focus:border-[#8A36A7] focus:outline-none"
                 />
 
                 <div className="flex items-center justify-between pt-1">
@@ -1195,8 +1341,8 @@ export function QuestionBankPage() {
                       setFlowStep(5);
                       void handleLiveScrape();
                     }}
-                    disabled={scrapingLive}
-                    className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-5 py-2 text-xs font-bold text-white hover:bg-violet-800 disabled:opacity-80 transition"
+                    disabled={scrapingLive || !isStep4Valid}
+                    className="inline-flex items-center gap-2 rounded-lg bg-[#8A36A7] px-5 py-2 text-xs font-bold text-white hover:bg-[#752b91] disabled:cursor-not-allowed disabled:opacity-50 transition"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>Generate Relevant Questions →</span>
@@ -1314,20 +1460,25 @@ export function QuestionBankPage() {
                   value={companySearchInput}
                   onChange={(e) => setCompanySearchInput(e.target.value)}
                   placeholder={`Search in ${selectedCompany || 'company'} questions...`}
-                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#8A36A7] focus:outline-none focus:ring-2 focus:ring-[#8A36A7]/20"
                 />
               </div>
               <div className="relative">
                 <select
                   value={companyCategory}
+                  disabled={!hasGenerated || relevantCategories.length === 0}
                   onChange={(e) => {
                     setCompanyCategory(e.target.value);
                     setCompanyPage(1);
                   }}
-                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 outline-none focus:border-violet-600 focus:outline-none cursor-pointer transition-all"
+                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 outline-none focus:border-[#8A36A7] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 cursor-pointer transition-all"
                 >
-                  <option value="">All Categories & Topics ({availableCategories.length})</option>
-                  {availableCategories.map((cat) => (
+                  <option value="">
+                    {hasGenerated
+                      ? `All Categories & Topics (${relevantCategories.length})`
+                      : 'All Categories (Generate questions first)'}
+                  </option>
+                  {relevantCategories.map((cat) => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
                 </select>
@@ -1481,175 +1632,217 @@ export function QuestionBankPage() {
               </p>
             </div>
           ) : Boolean(selectedCompany || companyLoading || companyQuestions.length > 0 || synthesizedRoundQs.length > 0) && (
-            <div ref={questionsSectionRef} className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)] pt-2">
-              {/* Question Cards List */}
-              <div>
-                {companyLoading ? (
-                  <div className="rounded-2xl border bg-white p-10 text-center text-slate-600">
-                    <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-violet-700 border-t-transparent"></div>
-                    <p className="mt-2 text-sm font-medium">Loading authentic interview questions for {selectedCompany}…</p>
-                  </div>
-                ) : (synthesizedRoundQs.length > 0 || companyQuestions.length > 0) ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {(synthesizedRoundQs.length > 0 ? synthesizedRoundQs : companyQuestions).map((q: any) => {
-                      const isSelected = selectedCompanyQ?.question_text === q.question_text || selectedCompanyQ?.id === q.id;
-                      return (
-                        <article
-                          key={q.id || q.question_text}
-                          onClick={() => openCompanyQuestion(q)}
-                          className={`group cursor-pointer rounded-2xl border p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 ${
-                            isSelected
-                              ? 'border-violet-600 bg-violet-50/60 ring-2 ring-violet-500/25'
-                              : 'border-slate-200/90 bg-white hover:border-violet-300'
-                          }`}
-                        >
-                          <div>
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="inline-block rounded-md bg-violet-100/80 px-2.5 py-0.5 text-[11px] font-bold text-violet-800">
-                                  {q.company_name || q.company || selectedCompany}
-                                </span>
-                                <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-                                  {q.interview_round || `Round ${q.round_number || 1}`}
-                                </span>
-                                <span
-                                  className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                                    (q.difficulty || '').toLowerCase() === 'hard'
-                                      ? 'bg-rose-50 text-rose-700'
-                                      : (q.difficulty || '').toLowerCase() === 'medium'
-                                        ? 'bg-amber-50 text-amber-700'
-                                        : 'bg-emerald-50 text-emerald-700'
-                                  }`}
-                                >
-                                  {q.difficulty || 'Medium'}
-                                </span>
-                              </div>
-                              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 shrink-0">
-                                ✓ Verified
+            <div ref={questionsSectionRef} className="pt-2">
+              {companyLoading ? (
+                <div className="rounded-2xl border bg-white p-10 text-center text-slate-600">
+                  <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-violet-700 border-t-transparent"></div>
+                  <p className="mt-2 text-sm font-medium">Loading authentic interview questions for {selectedCompany}…</p>
+                </div>
+              ) : activeGeneratedQuestions.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
+                  {activeGeneratedQuestions.map((q: any) => {
+                    const isSelected = Boolean(
+                      selectedCompanyQ &&
+                      (selectedCompanyQ.question_text === q.question_text || (q.id && selectedCompanyQ.id === q.id)),
+                    );
+                    return (
+                      <article
+                        key={q.id || q.question_text}
+                        onClick={() => openCompanyQuestion(q)}
+                        className={`group cursor-pointer rounded-2xl border p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between hover:shadow-md ${
+                          isSelected
+                            ? 'border-[#8A36A7] bg-violet-50/40 ring-2 ring-[#8A36A7]/20 shadow-md'
+                            : 'border-slate-200/90 bg-white hover:border-violet-300 hover:-translate-y-0.5'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="inline-block rounded-md bg-violet-100/80 px-2.5 py-0.5 text-[11px] font-bold text-violet-800">
+                                {q.company_name || q.company || selectedCompany}
+                              </span>
+                              <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                                {q.interview_round || `Round ${q.round_number || 1}`}
+                              </span>
+                              <span
+                                className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                                  (q.difficulty || '').toLowerCase() === 'hard'
+                                    ? 'bg-rose-50 text-rose-700'
+                                    : (q.difficulty || '').toLowerCase() === 'medium'
+                                      ? 'bg-amber-50 text-amber-700'
+                                      : 'bg-emerald-50 text-emerald-700'
+                                }`}
+                              >
+                                {q.difficulty || 'Medium'}
                               </span>
                             </div>
-
-                            <h3 className="mt-3 text-sm font-semibold leading-snug text-slate-900 group-hover:text-violet-900 transition-colors line-clamp-3">
-                              {q.question_text}
-                            </h3>
-
-                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
-                              {q.category && <span className="rounded bg-slate-100 px-2 py-0.5 font-medium">{q.category}</span>}
-                              {(q.job_role || q.role) && <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-500">{q.job_role || q.role}</span>}
-                            </div>
-                          </div>
-
-                          <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 group-hover:text-violet-800">
-                              <span>{isSelected ? 'Currently practicing' : 'Practice this question'}</span>
-                              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 shrink-0">
+                              ✓ Verified
                             </span>
-                            {q.source_platform && (
-                              <span className="text-[10px] text-slate-400 truncate max-w-[110px]">{q.source_platform}</span>
-                            )}
                           </div>
-                        </article>
-                      );
-                    })}
+
+                          <h3 className="mt-3 text-sm font-semibold leading-snug text-slate-900 group-hover:text-violet-900 transition-colors line-clamp-3">
+                            {q.question_text}
+                          </h3>
+
+                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+                            {q.category && <span className="rounded bg-slate-100 px-2 py-0.5 font-medium">{q.category}</span>}
+                            {(q.job_role || q.role) && <span className="rounded bg-slate-100 px-2 py-0.5 text-slate-500">{q.job_role || q.role}</span>}
+                          </div>
+                        </div>
+
+                        <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#8A36A7] group-hover:text-violet-800">
+                            <span>Practice this question</span>
+                            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                          </span>
+                          {q.source_platform && (
+                            <span className="text-[10px] text-slate-400 truncate max-w-[110px]">{q.source_platform}</span>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-white p-5 text-center text-slate-500">
+                  <p className="font-semibold text-slate-800 text-sm">No questions found</p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Try broadening your round, category, or difficulty filters for {selectedCompany}.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Practice Question Modal Popup */}
+          {selectedCompanyQ && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="practice-modal-title"
+              onClick={() => setSelectedCompanyQ(null)}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4"
+              >
+                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-md bg-violet-100 px-2.5 py-0.5 text-xs font-bold text-violet-800">
+                      {selectedCompanyQ.company_name}
+                    </span>
+                    <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
+                      {selectedCompanyQ.interview_round}
+                    </span>
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold uppercase text-[#8A36A7]">
+                      {selectedCompanyQ.difficulty}
+                    </span>
+                    {selectedCompanyQ.category && (
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                        {selectedCompanyQ.category}
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close practice modal"
+                    onClick={() => setSelectedCompanyQ(null)}
+                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div>
+                  <h2 id="practice-modal-title" className="text-lg font-bold text-slate-900">
+                    Practice Interview Problem
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-700">{selectedCompanyQ.question_text}</p>
+                </div>
+
+                <div>
+                  <label htmlFor="company-answer-modal" className="block text-sm font-medium text-slate-800">
+                    <RequiredLabel>Your solution approach &amp; code</RequiredLabel>
+                  </label>
+                  <textarea
+                    id="company-answer-modal"
+                    value={companyAnswer}
+                    onChange={(e) => setCompanyAnswer(e.target.value)}
+                    rows={7}
+                    disabled={evaluatingCompany || !!companyResult}
+                    className="mt-2 w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-xs focus:border-[#8A36A7] focus:outline-none focus:ring-2 focus:ring-[#8A36A7]/20"
+                    placeholder="1. Clarify constraints & edge cases...&#10;2. Outline algorithm & data structure...&#10;3. State Big-O time and space complexity...&#10;4. Provide implementation code..."
+                  />
+                </div>
+
+                {!companyResult ? (
+                  <div className="flex items-center justify-end gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCompanyQ(null)}
+                      className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void submitCompanyAnswer()}
+                      disabled={evaluatingCompany || companyAnswer.trim().length < 5}
+                      className="flex items-center justify-center gap-2 rounded-lg bg-[#8A36A7] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#752b91] disabled:opacity-50"
+                    >
+                      {evaluatingCompany ? (
+                        <>
+                          <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+                          <span>Evaluating against {selectedCompanyQ.company_name} rubric…</span>
+                        </>
+                      ) : (
+                        <span>Evaluate Solution</span>
+                      )}
+                    </button>
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-slate-200 bg-white p-5 text-center text-slate-500">
-                    <p className="font-semibold text-slate-800 text-sm">No questions found</p>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Try broadening your round or difficulty filters for {selectedCompany}.
-                    </p>
+                  <div role="status" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span
+                        className={`rounded-md px-2.5 py-1 text-xs font-bold ${
+                          companyResult.is_correct ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {companyResult.is_correct ? 'Meets Standards' : 'Needs Optimization'} · {companyResult.score_percentage}%
+                      </span>
+                      <span className="text-xs text-slate-500">Benchmark Assessment</span>
+                    </div>
+                    <p className="text-slate-800 font-medium leading-relaxed">{companyResult.feedback}</p>
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Expected Key Elements</p>
+                      <p className="mt-1 rounded bg-white p-2.5 text-xs text-slate-700 border border-slate-200">
+                        {companyResult.expected_answer}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCompanyResult(null);
+                          setCompanyAnswer('');
+                        }}
+                        className="text-xs font-semibold text-[#8A36A7] hover:underline"
+                      >
+                        Try another solution →
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCompanyQ(null)}
+                        className="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Close
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
-
-              {/* Interactive Practice Side Pane */}
-              <aside className="h-fit rounded-xl border border-slate-200 bg-white p-5 lg:sticky lg:top-6">
-                {selectedCompanyQ ? (
-                  <>
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                      <div>
-                        <span className="rounded-md bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800">
-                          {selectedCompanyQ.company_name}
-                        </span>
-                        <span className="ml-2 text-xs font-semibold text-slate-500">{selectedCompanyQ.interview_round}</span>
-                      </div>
-                      <span className="text-xs font-semibold uppercase text-violet-700">{selectedCompanyQ.difficulty}</span>
-                    </div>
-
-                    <h2 className="mt-3 text-lg font-bold text-slate-900">Practice Interview Problem</h2>
-                    <p className="mt-2 text-sm leading-6 text-slate-700">{selectedCompanyQ.question_text}</p>
-
-                    <label htmlFor="company-answer" className="mt-4 block text-sm font-medium text-slate-800">
-                      <RequiredLabel>Your solution approach & code</RequiredLabel>
-                    </label>
-                    <textarea
-                      id="company-answer"
-                      value={companyAnswer}
-                      onChange={(e) => setCompanyAnswer(e.target.value)}
-                      rows={7}
-                      disabled={evaluatingCompany || !!companyResult}
-                      className="mt-2 w-full rounded-lg border p-3 font-mono text-xs focus:border-violet-500 focus:outline-none"
-                      placeholder="1. Clarify constraints & edge cases...&#10;2. Outline algorithm & data structure...&#10;3. State Big-O time and space complexity...&#10;4. Provide implementation code..."
-                    />
-
-                    {!companyResult && (
-                      <button
-                        type="button"
-                        onClick={() => void submitCompanyAnswer()}
-                        disabled={evaluatingCompany || companyAnswer.trim().length < 5}
-                        className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:opacity-50"
-                      >
-                        {evaluatingCompany ? (
-                          <>
-                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
-                            <span>Evaluating against {selectedCompanyQ.company_name} rubric…</span>
-                          </>
-                        ) : (
-                          <span>Evaluate Solution</span>
-                        )}
-                      </button>
-                    )}
-
-                    {companyResult && (
-                      <div role="status" className="mt-4 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
-                        <div className="flex items-center justify-between">
-                          <span
-                            className={`rounded-md px-2.5 py-1 text-xs font-bold ${companyResult.is_correct ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                              }`}
-                          >
-                            {companyResult.is_correct ? 'Meets Standards' : 'Needs Optimization'} · {companyResult.score_percentage}%
-                          </span>
-                          <span className="text-xs text-slate-500">Benchmark Assessment</span>
-                        </div>
-                        <p className="text-slate-800 font-medium">{companyResult.feedback}</p>
-                        <div>
-                          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Expected Key Elements</p>
-                          <p className="mt-1 rounded bg-white p-2.5 text-xs text-slate-700 border border-slate-200">
-                            {companyResult.expected_answer}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCompanyResult(null);
-                            setCompanyAnswer('');
-                          }}
-                          className="text-xs font-semibold text-violet-700 hover:text-violet-800"
-                        >
-                          Try another solution →
-                        </button>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="py-8 text-center text-slate-500">
-                    <p className="text-sm font-semibold text-slate-800">Select any question to practice</p>
-                    <p className="mt-1 text-xs text-slate-400">
-                      Click "Practice this question" on any problem to submit your solution and receive instant evaluation.
-                    </p>
-                  </div>
-                )}
-              </aside>
             </div>
           )}
         </div>
@@ -1677,7 +1870,7 @@ export function QuestionBankPage() {
                 value={searchText}
                 onChange={(event) => setSearchText(event.target.value)}
                 placeholder="Search questions, subjects, topics"
-                className="w-full rounded-lg border py-2.5 pl-9 pr-3 text-sm"
+                className="w-full rounded-lg border border-slate-200 py-2.5 pl-9 pr-3 text-sm focus:border-[#8A36A7] focus:outline-none focus:ring-1 focus:ring-[#8A36A7]"
               />
             </label>
             <label className="sr-only" htmlFor="question-difficulty">

@@ -63,6 +63,7 @@ export function ModulesPage() {
     }
   });
   const [activeResTab, setActiveResTab] = useState<Record<string, 'videos' | 'blogs' | 'courses'>>({});
+  const loadedStorageKeyRef = useRef<string | null>(null);
   const requestedModuleId = searchParams.get('moduleId');
   const isFetchingRef = useRef(false);
   const selectedTopic = exploredTopics.find((t) => `topic:${t.broad_topic}` === selectedId) ?? null;
@@ -81,7 +82,7 @@ export function ModulesPage() {
     const updated = exploredTopics.filter((t) => t.broad_topic !== broadTopicName);
     setExploredTopics(updated);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated.slice(0, 10)));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated.slice(0, 50)));
     } catch {
       // ignore
     }
@@ -113,9 +114,47 @@ export function ModulesPage() {
   const filteredModules = modules.filter((m) => !dismissedModuleIds.includes(m.id));
   const hasMoreModules = modules.length >= limit;
 
+  // Re-hydrate user-scoped storage when auth user loads/changes (prevents anon->userKey from wiping saved topics)
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(exploredTopics.slice(0, 10)));
+      const savedUserTopics = localStorage.getItem(STORAGE_KEY);
+      const parsedUserTopics: TopicExploration[] = savedUserTopics ? JSON.parse(savedUserTopics) : [];
+      let mergedTopics = parsedUserTopics;
+
+      if (userKey !== 'anon') {
+        const anonRaw = localStorage.getItem('aairo_explored_topics_v2_anon');
+        if (anonRaw) {
+          const anonTopics: TopicExploration[] = JSON.parse(anonRaw);
+          if (Array.isArray(anonTopics) && anonTopics.length > 0) {
+            const seen = new Set(mergedTopics.map((t) => t.broad_topic.toLowerCase()));
+            const extra = anonTopics.filter((t) => !seen.has(t.broad_topic.toLowerCase()));
+            if (extra.length > 0) {
+              mergedTopics = [...mergedTopics, ...extra].slice(0, 50);
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedTopics));
+            }
+            localStorage.removeItem('aairo_explored_topics_v2_anon');
+          }
+        }
+      }
+
+      setExploredTopics(mergedTopics);
+
+      const savedDismissed = localStorage.getItem(DISMISSED_KEY);
+      setDismissedModuleIds(savedDismissed ? (JSON.parse(savedDismissed) as string[]) : []);
+
+      const savedCompleted = localStorage.getItem(COMPLETED_KEY);
+      setCompletedSubtopics(savedCompleted ? (JSON.parse(savedCompleted) as Record<string, number[]>) : {});
+    } catch {
+      // ignore storage errors
+    } finally {
+      loadedStorageKeyRef.current = STORAGE_KEY;
+    }
+  }, [STORAGE_KEY, DISMISSED_KEY, COMPLETED_KEY, userKey]);
+
+  useEffect(() => {
+    if (loadedStorageKeyRef.current !== STORAGE_KEY) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(exploredTopics.slice(0, 50)));
     } catch {
       // ignore storage quota errors
     }
@@ -250,12 +289,12 @@ export function ModulesPage() {
             onChange={(e) => setBroadTopic(e.target.value)}
             placeholder="Enter a broad topic to learn (e.g. System Design, Generative AI, Kubernetes)..."
             aria-label="Broad topic"
-            className="min-w-[240px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:bg-white focus:ring-1 focus:ring-violet-500 focus:outline-none"
+            className="min-w-[240px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#8A36A7] focus:bg-white focus:ring-1 focus:ring-[#8A36A7] focus:outline-none"
           />
           <button
             type="submit"
             disabled={exploringTopic}
-            className="inline-flex items-center gap-2 rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#8A36A7] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#752b91] disabled:opacity-50"
           >
             <Sparkles className="h-4 w-4" />
             {exploringTopic ? (
@@ -337,7 +376,7 @@ export function ModulesPage() {
                         }}
                         placeholder="Search modules..."
                         aria-label="Search modules"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 transition focus:border-violet-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-violet-500"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2 pl-9 pr-3 text-xs text-slate-800 placeholder-slate-400 transition focus:border-[#8A36A7] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#8A36A7]"
                       />
                     </div>
                     <div className="flex items-center justify-between gap-3">
@@ -346,7 +385,7 @@ export function ModulesPage() {
                           aria-label="Filter module status"
                           value={statusFilter}
                           onChange={(e) => setStatusFilter(e.target.value)}
-                          className="appearance-none rounded-lg border border-slate-200 bg-slate-50/70 py-1.5 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none transition hover:border-slate-300 focus:border-violet-500 focus:bg-white focus:ring-1 focus:ring-violet-500 cursor-pointer"
+                          className="appearance-none rounded-lg border border-slate-200 bg-slate-50/70 py-1.5 pl-3 pr-8 text-xs font-medium text-slate-700 outline-none transition hover:border-slate-300 focus:border-[#8A36A7] focus:bg-white focus:ring-1 focus:ring-[#8A36A7] cursor-pointer"
                         >
                           <option value="">All statuses</option>
                           <option value="not_started">Not started</option>
@@ -436,7 +475,7 @@ export function ModulesPage() {
                                   e.stopPropagation();
                                   deleteTopic(topic.broad_topic);
                                 }}
-                                className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
+                                className="pointer-events-none absolute right-2 top-2 z-20 rounded-md bg-black/55 p-1.5 text-slate-100 opacity-0 backdrop-blur-xs transition-all duration-200 hover:bg-rose-600 hover:text-white group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
                                 title="Delete module"
                                 aria-label={`Delete ${topic.broad_topic}`}
                               >
@@ -508,7 +547,7 @@ export function ModulesPage() {
                               e.stopPropagation();
                               deleteModule(module.id);
                             }}
-                            className="absolute right-2 top-2 z-20 rounded-md bg-black/40 p-1 text-slate-200 opacity-75 backdrop-blur-xs transition hover:bg-rose-600 hover:text-white hover:opacity-100 group-hover:opacity-100"
+                            className="pointer-events-none absolute right-2 top-2 z-20 rounded-md bg-black/55 p-1.5 text-slate-100 opacity-0 backdrop-blur-xs transition-all duration-200 hover:bg-rose-600 hover:text-white group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
                             title="Delete module"
                             aria-label={`Delete ${module.title}`}
                           >

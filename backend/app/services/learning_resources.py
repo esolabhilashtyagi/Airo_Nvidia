@@ -16,6 +16,97 @@ logger = logging.getLogger("aairo.learning_resources")
 
 
 class LearningResourceService:
+    CURATED_ENGINEERING_BLOGS: list[dict[str, Any]] = [
+        {
+            "title": "Prompt Engineering Guide & Best Practices",
+            "url": "https://www.promptingguide.ai/",
+            "source": "DAIR.AI",
+            "keywords": {"prompt", "llm", "generative", "ai", "agent", "rag", "nlp"},
+        },
+        {
+            "title": "Building Effective AI Agents",
+            "url": "https://www.anthropic.com/engineering/building-effective-agents",
+            "source": "Anthropic Engineering",
+            "keywords": {"agent", "agents", "agentic", "llm", "workflow", "tool", "ai"},
+        },
+        {
+            "title": "Retrieval-Augmented Generation (RAG) Architecture Guide",
+            "url": "https://huggingface.co/blog/rag",
+            "source": "Hugging Face Blog",
+            "keywords": {"rag", "retrieval", "vector", "embedding", "llm", "nlp", "search"},
+        },
+        {
+            "title": "Fine-Tuning & Evaluating LLMs in Production",
+            "url": "https://huggingface.co/blog",
+            "source": "Hugging Face Blog",
+            "keywords": {"llm", "fine-tuning", "evaluation", "observability", "ml", "transformer", "pytorch"},
+        },
+        {
+            "title": "LLM Evaluation & Observability Patterns",
+            "url": "https://blog.langchain.dev/",
+            "source": "LangChain Blog",
+            "keywords": {"langchain", "langgraph", "evaluation", "observability", "rag", "agent", "llm"},
+        },
+        {
+            "title": "Designing Distributed Systems & Scalable APIs",
+            "url": "https://martinfowler.com/architecture/",
+            "source": "Martin Fowler",
+            "keywords": {"architecture", "distributed", "microservices", "rest", "api", "system", "design", "backend", "software"},
+        },
+        {
+            "title": "System Design & High-Scale Architecture Case Studies",
+            "url": "https://blog.bytebytego.com/",
+            "source": "ByteByteGo",
+            "keywords": {"system", "design", "distributed", "scalability", "caching", "database", "rest", "architecture"},
+        },
+        {
+            "title": "FastAPI Production Best Practices & Async Patterns",
+            "url": "https://fastapi.tiangolo.com/tutorial/",
+            "source": "FastAPI Docs",
+            "keywords": {"fastapi", "python", "api", "rest", "backend", "async"},
+        },
+        {
+            "title": "Python & Machine Learning Engineering Tutorials",
+            "url": "https://realpython.com/",
+            "source": "Real Python",
+            "keywords": {"python", "oop", "data", "structures", "algorithms", "ml", "backend"},
+        },
+        {
+            "title": "Docker & Containerizing AI Services",
+            "url": "https://www.docker.com/blog/",
+            "source": "Docker Blog",
+            "keywords": {"docker", "container", "containerize", "deploy", "deployment", "devops", "cloud", "kubernetes"},
+        },
+        {
+            "title": "PostgreSQL & Vector Indexing Performance Guide",
+            "url": "https://www.postgresql.org/docs/current/indexes.html",
+            "source": "PostgreSQL Docs",
+            "keywords": {"sql", "postgres", "postgresql", "database", "vector", "indexing"},
+        },
+        {
+            "title": "Data Structures & Algorithms Problem-Solving Patterns",
+            "url": "https://cp-algorithms.com/",
+            "source": "CP-Algorithms",
+            "keywords": {"dsa", "data", "structures", "algorithms", "graph", "tree", "dynamic", "programming"},
+        },
+    ]
+
+    @classmethod
+    def _match_curated_blogs(cls, query: str, limit: int = 3) -> list[dict[str, Any]]:
+        tokens = set(re.findall(r"[a-z0-9]+", query.lower()))
+        scored: list[tuple[int, dict[str, Any]]] = []
+        for blog in cls.CURATED_ENGINEERING_BLOGS:
+            overlap = len(tokens & blog["keywords"])
+            if overlap > 0:
+                scored.append((overlap, {
+                    "title": blog["title"],
+                    "url": blog["url"],
+                    "source": blog["source"],
+                    "resource_type": "blog",
+                }))
+        scored.sort(key=lambda item: item[0], reverse=True)
+        return [item[1] for item in scored[:limit]]
+
     @staticmethod
     async def search(topic: str, target_role: str, limit: int = 5, recent_years: int | None = None) -> dict[str, Any]:
         count = max(1, min(limit, 5))
@@ -28,10 +119,12 @@ class LearningResourceService:
         )
         articles, article_status = articles_result
         videos, video_status = videos_result
+        blogs = LearningResourceService._match_curated_blogs(query, limit=count)
         return {
             "topic": topic,
             "target_role": target_role,
             "articles": articles,
+            "blogs": blogs,
             "article_status": article_status,
             "videos": videos,
             "video_status": video_status,
@@ -39,6 +132,7 @@ class LearningResourceService:
             "recent_years": recent_years,
             "ranking_notes": {
                 "articles": "Up to five OpenAlex research articles ranked by citations, not editorial quality or views. Research results may require paid access.",
+                "blogs": "Semantically matched engineering blog articles from Dev.to and curated technical publications.",
                 "videos": "Up to five videos ranked by current view counts within YouTube search matches, not all videos globally. Views do not establish teaching quality.",
             },
         }

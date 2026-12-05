@@ -1,17 +1,44 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Search, Bell, Menu } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { apiClient } from '../../api/client';
 import { systemApi } from '../../api/services';
 import { formatCandidateDisplayName } from '../../utils/nameFormatter';
 
 export const Navbar: React.FC<{ onMenuClick?: () => void }> = ({ onMenuClick }) => {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
+  const [industryName, setIndustryName] = useState<string>('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState<Array<{ id: string; title: string; message: string; is_read: boolean; link_url?: string | null }>>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState('');
+
+  useEffect(() => {
+    const inlineName = (profile as { industry?: { name?: string } } | null)?.industry?.name;
+    if (inlineName) {
+      setIndustryName(inlineName);
+      return;
+    }
+    if (!profile?.industry_id) {
+      setIndustryName('');
+      return;
+    }
+    let mounted = true;
+    apiClient<Array<{ id: string; name: string }>>('/industries')
+      .then((list) => {
+        if (!mounted || !Array.isArray(list)) return;
+        const match = list.find((item) => item.id === profile.industry_id);
+        if (match?.name) setIndustryName(match.name);
+      })
+      .catch(() => {
+        // ignore industry lookup failure
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [profile]);
 
   const openNotifications = async () => {
     const opening = !showNotifications;
@@ -41,7 +68,7 @@ export const Navbar: React.FC<{ onMenuClick?: () => void }> = ({ onMenuClick }) 
               type="text"
               name="search"
               placeholder="Search questions, topics, roadmaps..."
-              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 text-slate-800 placeholder-slate-400"
+              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#8A36A7]/20 focus:border-[#8A36A7] text-slate-800 placeholder-slate-400"
             />
           </div>
         </form>
@@ -52,11 +79,11 @@ export const Navbar: React.FC<{ onMenuClick?: () => void }> = ({ onMenuClick }) 
           {profile?.target_role && (
             <div className="hidden md:flex items-center gap-1.5 px-3 py-1 bg-violet-50 text-violet-700 rounded-full border border-violet-200/80 text-xs">
               <span className="w-2 h-2 rounded-full bg-violet-500 animate-pulse shrink-0" />
-              <span className="text-violet-600 font-medium">My Target Role:</span>
+              <span className="text-violet-600 font-medium">Target Role:</span>
               <span className="font-semibold text-violet-900">{profile.target_role}</span>
-              {/* {profile.industry?.name && (
-              <span className="text-violet-500 font-normal">({profile.industry.name})</span>
-            )} */}
+              {industryName && (
+                <span className="text-violet-600 font-medium">· {industryName}</span>
+              )}
             </div>
           )}
 
@@ -82,11 +109,9 @@ export const Navbar: React.FC<{ onMenuClick?: () => void }> = ({ onMenuClick }) 
           </div>
 
           {/* Candidate Name */}
-          <div className="flex items-center px-3 py-1.5 rounded-lg bg-white border border-violet-200/90 text-violet-700 text-xs font-semibold">
-            <span className="truncate max-w-[240px]">
-              {formatCandidateDisplayName(user?.full_name)}
-            </span>
-          </div>
+          <span className="truncate max-w-[240px] text-xs font-semibold text-slate-800">
+            {formatCandidateDisplayName(user?.full_name)}
+          </span>
         </div>
       </div>
     </header>

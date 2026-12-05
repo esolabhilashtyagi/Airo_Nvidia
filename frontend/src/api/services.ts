@@ -274,6 +274,7 @@ export const coachApi = {
     return apiClient<{
       topic: string; target_role: string;
       articles: Array<{ title: string; url: string; publication_year?: number | null; citation_count: number; source: string }>;
+      blogs?: Array<{ title: string; url: string; source: string; resource_type?: string }>;
       article_status: string;
       videos: Array<{ title: string; url: string; channel: string; published_at?: string | null; view_count: number; source: string }>;
       video_status: string; ranking_notes: { articles: string; videos: string };
