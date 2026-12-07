@@ -191,6 +191,74 @@ class OpenWebCollector:
 
         return list(dict.fromkeys(all_urls))
 
+    async def discover_with_metadata(
+        self,
+        queries: List[str],
+        max_pages_per_query: int = 2,
+    ) -> List[Dict[str, Any]]:
+        """
+        Queries SearXNG across multiple queries and pages, collecting URL, title,
+        snippet, publication_date, and engine metadata with DuckDuckGo fallback.
+        """
+        seen_urls: set[str] = set()
+        results: List[Dict[str, Any]] = []
+
+        async with httpx.AsyncClient(headers=self.headers, follow_redirects=True) as client:
+            for query in queries:
+                for page_num in range(1, max_pages_per_query + 1):
+                    page_items: List[Dict[str, Any]] = []
+                    try:
+                        resp = await client.get(
+                            self.searxng_url,
+                            params={"q": query, "format": "json", "pageno": page_num, "language": "en"},
+                            timeout=httpx.Timeout(2.0, connect=0.7),
+                        )
+                        if resp.status_code == 200:
+                            for item in resp.json().get("results", []):
+                                url = item.get("url", "")
+                                title = item.get("title", "")
+                                domain = urlparse(url).netloc.lower()
+                                if not url or domain in BLOCKED_DOMAINS or SEO_TITLE_RE.search(title):
+                                    continue
+                                page_items.append(
+                                    {
+                                        "url": url,
+                                        "title": title,
+                                        "snippet": item.get("content", ""),
+                                        "publication_date": item.get("publishedDate") or item.get("pubdate"),
+                                        "engine": item.get("engine", "searxng"),
+                                        "query": query,
+                                    }
+                                )
+                    except Exception as exc:
+                        logger.debug(f"SearXNG metadata discovery unavailable ({exc}), using fallback.")
+
+                    if not page_items and page_num == 1:
+                        fallback_urls = await self._discover_urls_duckduckgo_fallback(
+                            client, company="", role="", page=page_num, custom_query=query
+                        )
+                        for u in fallback_urls:
+                            page_items.append(
+                                {
+                                    "url": u,
+                                    "title": "",
+                                    "snippet": "",
+                                    "publication_date": None,
+                                    "engine": "duckduckgo_fallback",
+                                    "query": query,
+                                }
+                            )
+
+                    if not page_items:
+                        break
+
+                    for item in page_items:
+                        if item["url"] not in seen_urls:
+                            seen_urls.add(item["url"])
+                            results.append(item)
+
+        return results
+
     async def fetch_and_extract_article(self, client: Any, url: str) -> Optional[Dict[str, Any]]:
         """
         Fetches webpage with curl_cffi / httpx and performs universal main-body extraction

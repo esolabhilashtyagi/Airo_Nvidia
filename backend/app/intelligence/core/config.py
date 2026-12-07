@@ -22,12 +22,23 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/interview_intelligence"
     SQLITE_FALLBACK_URL: str = "sqlite:///./interview_intelligence.db"
 
-    # Local AI Models (Ollama / Nemotron)
+    # Local AI Models (Ollama / Configurable Endpoints)
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     PRIMARY_MODEL: str = "nemotron-mini:latest"
     FALLBACK_MODEL: str = "qwen2.5:3b"
+    QWEN3_MODEL: str = "qwen3:8b"
+    NEMOTRON_MODEL: str = "nemotron-mini:latest"
+    GEMMA_MODEL: str = "gemma3:4b"
+    PRIMARY_EXTRACTION_PROVIDER: str = "qwen3"  # configurable: qwen3 | nemotron | gemma
     EMBEDDING_MODEL: str = "all-MiniLM-L6-v2"
     EMBEDDING_DIM: int = 384
+
+    # Discovery & Crawling
+    SEARXNG_URL: str = "http://localhost:8080/search"
+    GITHUB_TOKEN: Optional[str] = None
+    HISTORICAL_YEARS: int = 5
+    CRAWLER_CONCURRENCY: int = 4
+    CRAWLER_TIMEOUT_SECONDS: float = 15.0
 
     # Scraping & Ethical Compliance
     SCRAPING_CONCURRENCY: int = 4
