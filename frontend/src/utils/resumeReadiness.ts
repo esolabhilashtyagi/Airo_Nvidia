@@ -97,51 +97,61 @@ export function calculateResumeReadiness(rawText: string, parsed: ResumeParsedDa
   if (duplicateLines) readabilityDeductions.push('duplicate lines (-5 pts)');
   if (hasOverlongLine) readabilityDeductions.push('overlong line >240 chars (-5 pts)');
 
+  const isExperienced = Array.isArray(parsed?.experience) && parsed.experience.length > 0;
+  const impactMax = isExperienced ? 35 : 30;
+  const skillsMax = isExperienced ? 25 : 30;
+
+  const parsabilityScore = Math.round((readabilityScore / 25) * 15);
+  const contactOnlineScore = Math.round((contactScore / 15) * 10);
+  const structureScore = Math.round((sectionScore / 30) * 15);
+  const impactScore = Math.round((measurableScore / 15) * impactMax);
+  const skillsDepthScore = Math.round((skillScore / 15) * skillsMax);
+
   const checks: ReadinessCheck[] = [
     {
-      label: 'Contact details',
-      score: contactScore,
+      label: '1. ATS Parsability & Hygiene',
+      score: parsabilityScore,
       maxScore: 15,
-      evidence: `${email ? 'Email found' : 'Email not detected'} · ${phone ? 'Phone found' : 'Phone not detected'}`,
-      explanation: email && phone
-        ? 'Full marks (15/15 pts): reachable email and phone number detected.'
-        : `Missing ${!email && !phone ? 'email & phone' : !email ? 'email (-8 pts)' : 'phone (-7 pts)'} — add contact info at the top.`,
-    },
-    {
-      label: 'Standard resume sections',
-      score: sectionScore,
-      maxScore: 30,
-      evidence: `${sectionNames.length}/5 detected${sectionNames.length ? `: ${sectionNames.join(', ')}` : ''}`,
-      explanation: missingSections.length === 0
-        ? 'Full marks (30/30 pts): all 5 standard sections are clearly labeled.'
-        : `Missing ${missingSections.join(', ')} (-${30 - sectionScore} pts) — add clear section headings.`,
-    },
-    {
-      label: 'Skills section content',
-      score: skillScore,
-      maxScore: 15,
-      evidence: `${skillCount} extracted skill${skillCount === 1 ? '' : 's'}`,
-      explanation: skillCount >= 5
-        ? `Full marks (15/15 pts): ${skillCount} skills meet the 5+ benchmark.`
-        : `${skillCount}/5 skills detected (-${15 - skillScore} pts) — list at least 5 core tools or skills.`,
-    },
-    {
-      label: 'Measurable experience or project bullets',
-      score: measurableScore,
-      maxScore: 15,
-      evidence: `${measurableLines} line${measurableLines === 1 ? '' : 's'} with numeric evidence detected`,
-      explanation: measurableLines >= 3
-        ? 'Full marks (15/15 pts): 3+ quantified impact bullets found.'
-        : `${measurableLines}/3 quantified bullets (-${15 - measurableScore} pts) — add real metrics (%, time, scale).`,
-    },
-    {
-      label: 'Text readability and extraction',
-      score: readabilityScore,
-      maxScore: 25,
       evidence: `${wordCount} words · ${lines.length} non-empty lines${hasCorruption ? ' · replacement characters found' : ''}${duplicateLines ? ' · duplicate lines found' : ''}${hasOverlongLine ? ' · unusually long line found' : ''}`,
       explanation: readabilityDeductions.length === 0
-        ? 'Full marks (25/25 pts): clean extraction, adequate length, and no duplicate lines.'
+        ? null
         : `Deducted for ${readabilityDeductions.join(', ')}.`,
+    },
+    {
+      label: '2. Contact & Online Presence',
+      score: contactOnlineScore,
+      maxScore: 10,
+      evidence: `${email ? 'Email found' : 'Email not detected'} · ${phone ? 'Phone found' : 'Phone not detected'}`,
+      explanation: email && phone
+        ? null
+        : `Missing ${!email && !phone ? 'email & phone' : !email ? 'email' : 'phone'} — add contact & profile links at the top.`,
+    },
+    {
+      label: '3. Structure & Section Order',
+      score: structureScore,
+      maxScore: 15,
+      evidence: `${sectionNames.length}/5 detected${sectionNames.length ? `: ${sectionNames.join(', ')}` : ''}`,
+      explanation: missingSections.length === 0
+        ? null
+        : `Missing ${missingSections.join(', ')} — add clear reverse-chronological section headings.`,
+    },
+    {
+      label: '4. Work / Project Impact & Bullets',
+      score: impactScore,
+      maxScore: impactMax,
+      evidence: `${measurableLines} line${measurableLines === 1 ? '' : 's'} with numeric evidence detected`,
+      explanation: measurableLines >= 3
+        ? null
+        : `${measurableLines}/3 quantified bullets — add real metrics (%, time, scale) and action verbs.`,
+    },
+    {
+      label: '5. Skills Depth, Recency & Role Fit',
+      score: skillsDepthScore,
+      maxScore: skillsMax,
+      evidence: `${skillCount} extracted skill${skillCount === 1 ? '' : 's'}`,
+      explanation: skillCount >= 5
+        ? null
+        : `${skillCount}/5 skills detected — categorize skills and support them in bullets.`,
     },
   ];
 
