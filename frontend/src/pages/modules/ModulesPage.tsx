@@ -27,6 +27,7 @@ export function ModulesPage() {
   const [error, setError] = useState('');
   const [savingLesson, setSavingLesson] = useState('');
   const [broadTopic, setBroadTopic] = useState('');
+  const [subtopicCount, setSubtopicCount] = useState<number>(5);
   const [moduleSearch, setModuleSearch] = useState(initialQuery);
   const [debouncedSearch, setDebouncedSearch] = useState(initialQuery);
   const [statusFilter, setStatusFilter] = useState('');
@@ -230,7 +231,7 @@ export function ModulesPage() {
     setExploringTopic(true);
     setTopicError('');
     try {
-      const data = await modulesApi.exploreTopic(target);
+      const data = await modulesApi.exploreTopic(target, subtopicCount);
       if (data) {
         setExploredTopics((prev) => [
           data,
@@ -291,6 +292,17 @@ export function ModulesPage() {
             aria-label="Broad topic"
             className="min-w-[240px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#8A36A7] focus:bg-white focus:ring-1 focus:ring-[#8A36A7] focus:outline-none"
           />
+          <select
+            value={subtopicCount}
+            onChange={(e) => setSubtopicCount(Number(e.target.value))}
+            aria-label="Number of subtopics"
+            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-[#8A36A7] focus:bg-white focus:ring-1 focus:ring-[#8A36A7] focus:outline-none cursor-pointer"
+          >
+            <option value={3}>3 subtopics</option>
+            <option value={5}>5 subtopics</option>
+            <option value={7}>7 subtopics</option>
+            <option value={10}>10 subtopics</option>
+          </select>
           <button
             type="submit"
             disabled={exploringTopic}

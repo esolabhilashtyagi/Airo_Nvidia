@@ -1,7 +1,7 @@
 import { RequiredLabel } from '../../components/common/RequiredMark';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Bookmark, Search, ArrowRight, AlertCircle, Sparkles, Download, CheckCircle, Copy, Check, ChevronDown, X } from 'lucide-react';
+import { Bookmark, Search, ArrowRight, AlertCircle, Sparkles, Download, CheckCircle, Copy, Check, ChevronDown, Plus, RotateCcw, X } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { questionsApi, companyIntelApi } from '../../api/services';
 import { resolveRoleInput, resolveCompanyInput, fixSpellingAndGrammar } from '../../utils/smartInputResolver';
@@ -116,6 +116,9 @@ export function QuestionBankPage() {
   const [scrapeSuccessMsg, setScrapeSuccessMsg] = useState('');
   const [targetYoE, setTargetYoE] = useState<number | null>(null);
   const [targetSkills, setTargetSkills] = useState<string>('');
+  const [skillDraft, setSkillDraft] = useState<string>('');
+  const [fetchingRoleSkills, setFetchingRoleSkills] = useState<boolean>(false);
+  const skillsEditedForRoleRef = useRef<string | null>(null);
   const [targetRole, setTargetRole] = useState<string>('');
   const [customRoleInput, setCustomRoleInput] = useState<string>('');
   const [availableRoles, setAvailableRoles] = useState<string[]>([]);
@@ -144,7 +147,7 @@ export function QuestionBankPage() {
 
   const rawTypedRole = targetRole === 'custom' ? customRoleInput : targetRole;
   const roleResolution = resolveRoleInput(roleSearchInput || rawTypedRole, availableRoles);
-  const effectiveRole = roleResolution.resolved || (targetRole === 'custom' ? customRoleInput.trim() || 'Software Engineer' : targetRole);
+  const effectiveRole = roleSearchInput.trim() || (targetRole === 'custom' ? customRoleInput.trim() : targetRole);
   const companyResolution = resolveCompanyInput(customCompanyInput, companies.map((c) => c.name));
   const isStartupOrUnindexed =
     entityMode === 'startup' ||
@@ -153,10 +156,10 @@ export function QuestionBankPage() {
   const isCompanyExactMatch = customCompanyInput.trim().toLowerCase() === selectedCompany.toLowerCase();
   const filteredCompanies = customCompanyInput.trim() && !isCompanyExactMatch
     ? companies.filter(
-        (c) =>
-          c.name.toLowerCase().includes(customCompanyInput.trim().toLowerCase()) ||
-          (companyResolution.wasCorrected && c.name.toLowerCase() === companyResolution.resolved.toLowerCase())
-      )
+      (c) =>
+        c.name.toLowerCase().includes(customCompanyInput.trim().toLowerCase()) ||
+        (companyResolution.wasCorrected && c.name.toLowerCase() === companyResolution.resolved.toLowerCase())
+    )
     : companies;
   const isIndustryExactMatch = industrySearchInput.trim().toLowerCase() === selectedIndustry.toLowerCase();
   const filteredIndustries = industrySearchInput.trim() && !isIndustryExactMatch
@@ -177,34 +180,103 @@ export function QuestionBankPage() {
     );
   }
 
-  function handleRoleChange(newRole: string) {
-    setTargetRole(newRole);
-    const rLower = (newRole === 'custom' ? customRoleInput : newRole).toLowerCase();
-    if (rLower.includes('finance') || rLower.includes('financial') || rLower.includes('fpa') || rLower.includes('accounting') || rLower.includes('valuation') || rLower.includes('treasury')) {
-      setTargetSkills('Financial Modeling, DCF, Variance Analysis, Excel VBA, FP&A, GAAP / IFRS, Budgeting & Forecasting');
-    } else if (rLower.includes('machine learning') || rLower.includes('ai') || rLower.includes('ml') || rLower.includes('genai') || rLower.includes('llm')) {
-      setTargetSkills('PyTorch, CUDA, Transformers, Distributed Training, Model Quantization, RAG');
-    } else if (rLower.includes('frontend') || rLower.includes('ui') || rLower.includes('web') || rLower.includes('react')) {
-      setTargetSkills('React, TypeScript, Web Performance, State Management, DOM & CSS, Next.js');
-    } else if (rLower.includes('data') || rLower.includes('analytics') || rLower.includes('analyst') || rLower.includes('bi')) {
-      setTargetSkills('SQL, Statistics, Tableau, Data Warehousing, Python, ETL Pipelines, A/B Testing');
-    } else if (rLower.includes('devops') || rLower.includes('sre') || rLower.includes('cloud') || rLower.includes('infrastructure')) {
-      setTargetSkills('Kubernetes, Docker, Terraform, CI/CD, Linux Internals, Observability, AWS/Azure');
-    } else if (rLower.includes('backend') || rLower.includes('systems') || rLower.includes('distributed')) {
-      setTargetSkills('Go, Distributed Systems, Concurrency, Kafka, PostgreSQL, Microservices, gRPC');
-    } else if (rLower.includes('design') || rLower.includes('ux') || rLower.includes('ui/ux') || rLower.includes('product design')) {
-      setTargetSkills('Figma, Design Systems, User Research, Wireframing, Interaction Design, Prototyping, Usability Testing');
-    } else if (rLower.includes('product') || rLower.includes('pm')) {
-      setTargetSkills('Product Strategy, User Empathy, Metrics & KPIs, A/B Testing, Prioritization, PRDs');
-    } else if (rLower.includes('security') || rLower.includes('cyber') || rLower.includes('infosec')) {
-      setTargetSkills('Threat Modeling, OWASP, Penetration Testing, IAM, Cryptography, SOC2 Compliance');
-    } else if (rLower.includes('sales') || rLower.includes('commercial')) {
-      setTargetSkills('Solution Value Pitch, MEDDPICC, Pipeline Management, Discovery Calls, Objection Handling');
-    } else if (rLower.includes('hr') || rLower.includes('talent') || rLower.includes('people')) {
-      setTargetSkills('STAR Behavioral Framework, Competency Rubrics, Talent Pipeline, Culture Assessment');
-    } else {
-      setTargetSkills('Data Structures, Algorithms, System Design, Concurrency, Clean Code');
+  useEffect(() => {
+    if (entityMode !== 'startup' || !selectedIndustry.trim()) return;
+    if (typeof companyIntelApi.discoverIndustryRoles !== 'function') return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const fetched = await companyIntelApi.discoverIndustryRoles(selectedIndustry.trim(), selectedCompany);
+        if (active && Array.isArray(fetched) && fetched.length > 0) {
+          setAvailableRoles(fetched);
+        }
+      } catch {
+        // Keep existing roles on transient error
+      }
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [entityMode, selectedIndustry, selectedCompany]);
+
+  const targetSkillsList = useMemo(
+    () =>
+      targetSkills
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    [targetSkills],
+  );
+
+  function addSkillsFromInput(raw: string) {
+    const incoming = raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (incoming.length === 0) return;
+    const existingLower = new Set(targetSkillsList.map((s) => s.toLowerCase()));
+    const next = [...targetSkillsList];
+    for (const item of incoming) {
+      if (!existingLower.has(item.toLowerCase())) {
+        existingLower.add(item.toLowerCase());
+        next.push(item);
+      }
     }
+    skillsEditedForRoleRef.current = effectiveRole;
+    setTargetSkills(next.join(', '));
+    setSkillDraft('');
+  }
+
+  function removeSkill(skillToRemove: string) {
+    const next = targetSkillsList.filter((s) => s.toLowerCase() !== skillToRemove.toLowerCase());
+    skillsEditedForRoleRef.current = effectiveRole;
+    setTargetSkills(next.join(', '));
+  }
+
+  useEffect(() => {
+    const role = effectiveRole.trim();
+    if (!role) {
+      setTargetSkills('');
+      return;
+    }
+    skillsEditedForRoleRef.current = null;
+    setTargetSkills('');
+    setSkillDraft('');
+
+    if (typeof companyIntelApi.discoverRoleSkills !== 'function') {
+      return;
+    }
+
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setFetchingRoleSkills(true);
+      try {
+        const fetched = await companyIntelApi.discoverRoleSkills(role, selectedCompany);
+        if (
+          active &&
+          Array.isArray(fetched) &&
+          fetched.length > 0 &&
+          skillsEditedForRoleRef.current !== role
+        ) {
+          setTargetSkills(fetched.join(', '));
+        }
+      } catch {
+        // Leave skills editable by user if discovery endpoint is unavailable
+      } finally {
+        if (active) setFetchingRoleSkills(false);
+      }
+    }, 300);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      setFetchingRoleSkills(false);
+    };
+  }, [effectiveRole, selectedCompany]);
+
+  function handleRoleChange(newRole: string, _customRoleOverride?: string) {
+    setTargetRole(newRole);
   }
 
   async function handleGenerateNemotron() {
@@ -263,18 +335,21 @@ export function QuestionBankPage() {
       const countStored = res.stored_in_database ?? 0;
       const countExtracted = res.extracted_questions_count ?? 0;
       const countSources = res.scraped_sources_count ?? 4;
-      const dbStatus = countStored > 0
-        ? `saved ${countStored} new records into database`
-        : (countExtracted > 0 ? `all ${countExtracted} questions verified & synced in database (deduplicated)` : 'no new questions found');
-      setScrapeSuccessMsg(
-        `✅ Live Scrape Complete: Scraped ${countSources} web sources, extracted ${countExtracted} authentic questions for ${selectedCompany} (${effectiveRole}, ${targetYoE} yrs YoE) and ${dbStatus}!`
-      );
+      setScrapeSuccessMsg('');
       void loadCompanyQuestions();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Live scraping encountered an issue.');
     } finally {
       setScrapingLive(false);
     }
+  }
+
+  function getConsistentRoundLabel(roundNumber?: number, fallbackRound?: string): string {
+    if (roundNumber) {
+      const match = dynamicRounds.find((r) => r.id === String(roundNumber));
+      if (match?.label) return match.label;
+    }
+    return fallbackRound || `Round ${roundNumber || 1}`;
   }
 
   function exportCleanCsv() {
@@ -667,9 +742,9 @@ export function QuestionBankPage() {
       {/* Header */}
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Question Bank & Interview Intel</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Interview Question Intelligence</h1>
           <p className="mt-1 text-slate-600 max-w-none sm:whitespace-nowrap xl:whitespace-normal">
-            Master real interview questions from Google, Meta, Amazon, and top tier-1 tech companies across Rounds 1 to 5.
+            Discover real, role-calibrated interview questions across companies, rounds, and experience levels.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -703,8 +778,7 @@ export function QuestionBankPage() {
             : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
         >
-          🏢 Authentic Company Interview Intel (FAANG & Tech)
-          <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-700">335+ Verified</span>
+          Company & Role Question Bank
         </button>
         <button
           type="button"
@@ -760,50 +834,7 @@ export function QuestionBankPage() {
           {/* Progressive Single-Screen Wizard Flow */}
           <div className="rounded-2xl border border-violet-200/90 bg-white p-5 sm:p-5 space-y-5">
             {/* Stepper Status Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {[
-                  { step: 1 as const, label: entityMode === 'startup' ? 'Startup & Industry' : 'Company' },
-                  { step: 2 as const, label: 'Role' },
-                  { step: 3 as const, label: 'YoE' },
-                  { step: 4 as const, label: 'Skills' },
-                  { step: 5 as const, label: 'Questions' },
-                ].map((item, idx) => {
-                  const isActive = flowStep === item.step;
-                  const isDone = flowStep > item.step;
-                  return (
-                    <div key={item.step} className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={!canAccessStep(item.step)}
-                        onClick={() => canAccessStep(item.step) && setFlowStep(item.step)}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition ${isActive
-                          ? 'bg-violet-700 text-white'
-                          : isDone
-                            ? 'bg-violet-100 text-violet-800 hover:bg-violet-200'
-                            : canAccessStep(item.step)
-                              ? 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                              : 'bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
-                          }`}
-                      >
-                        <span
-                          className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold ${isActive
-                            ? 'bg-white text-violet-700'
-                            : isDone
-                              ? 'bg-violet-700 text-white'
-                              : 'bg-slate-300 text-slate-700'
-                            }`}
-                        >
-                          {isDone ? '✓' : item.step}
-                        </span>
-                        <span>{item.label}</span>
-                      </button>
-                      {idx < 4 && <span className="text-slate-300 text-xs">→</span>}
-                    </div>
-                  );
-                })}
-              </div>
-
+            <div className="flex flex-wrap items-center justify-end gap-3 border-b border-slate-100 pb-3">
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 {((entityMode === 'startup' && selectedIndustry) || (entityMode === 'company' && selectedCompany)) && (
                   <span className="rounded-md bg-violet-50 px-2 py-0.5 font-semibold text-violet-800 border border-violet-200">
@@ -836,11 +867,10 @@ export function QuestionBankPage() {
                       setFlowStep(1);
                       setCompanyPage(1);
                     }}
-                    className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                      entityMode === 'company'
+                    className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${entityMode === 'company'
                         ? 'bg-white text-violet-800'
                         : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                      }`}
                   >
                     Company
                   </button>
@@ -855,11 +885,10 @@ export function QuestionBankPage() {
                       setFlowStep(1);
                       setCompanyPage(1);
                     }}
-                    className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                      entityMode === 'startup'
+                    className={`rounded-md px-3 py-1 text-xs font-semibold transition cursor-pointer ${entityMode === 'startup'
                         ? 'bg-emerald-700 text-white'
                         : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                      }`}
                   >
                     Startup
                   </button>
@@ -885,34 +914,31 @@ export function QuestionBankPage() {
                         type="button"
                         disabled={!canAccessStep(item.step)}
                         onClick={() => canAccessStep(item.step) && setFlowStep(item.step)}
-                        className={`group flex items-center gap-2.5 sm:gap-3 text-left transition focus:outline-none ${
-                          !canAccessStep(item.step)
+                        className={`group flex items-center gap-2.5 sm:gap-3 text-left transition focus:outline-none ${!canAccessStep(item.step)
                             ? 'cursor-not-allowed opacity-50'
                             : isActive || isDone
                               ? 'cursor-pointer'
                               : 'cursor-pointer opacity-75 hover:opacity-100'
-                        }`}
+                          }`}
                       >
                         <span
-                          className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full text-xs sm:text-sm font-bold transition ${
-                            isActive
+                          className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full text-xs sm:text-sm font-bold transition ${isActive
                               ? 'bg-violet-700 text-white ring-4 ring-violet-100'
                               : isDone
                                 ? 'bg-violet-600 text-white'
                                 : 'border border-slate-300 bg-slate-100 text-slate-600 group-hover:border-violet-300 group-hover:bg-slate-200'
-                          }`}
+                            }`}
                         >
                           {isDone ? <Check className="h-4 w-4 stroke-[3]" /> : item.step}
                         </span>
                         <div className="hidden md:block">
                           <p
-                            className={`text-xs sm:text-sm font-bold leading-tight ${
-                              isActive
+                            className={`text-xs sm:text-sm font-bold leading-tight ${isActive
                                 ? 'text-violet-900'
                                 : isDone
                                   ? 'text-slate-900'
                                   : 'text-slate-500 group-hover:text-slate-700'
-                            }`}
+                              }`}
                           >
                             {item.label}
                           </p>
@@ -921,9 +947,8 @@ export function QuestionBankPage() {
                       </button>
                       {idx < 4 && (
                         <div
-                          className={`mx-2 sm:mx-4 h-0.5 flex-1 transition-colors duration-300 ${
-                            isDone ? 'bg-violet-500' : 'bg-slate-200'
-                          }`}
+                          className={`mx-2 sm:mx-4 h-0.5 flex-1 transition-colors duration-300 ${isDone ? 'bg-violet-500' : 'bg-slate-200'
+                            }`}
                         />
                       )}
                     </li>
@@ -968,7 +993,13 @@ export function QuestionBankPage() {
                           onFocus={() => setCompanyDropdownOpen(true)}
                           onBlur={() => setTimeout(() => setCompanyDropdownOpen(false), 150)}
                           onChange={(e) => {
-                            setCustomCompanyInput(e.target.value);
+                            const val = e.target.value;
+                            setCustomCompanyInput(val);
+                            if (val.trim()) {
+                              setSelectedCompany(val.trim());
+                              setSelectedIndustry('');
+                              setCompanyPage(1);
+                            }
                             setCompanyDropdownOpen(true);
                           }}
                           placeholder="Type or click to pick company..."
@@ -997,50 +1028,9 @@ export function QuestionBankPage() {
                                 <span>{c.name}</span>
                               </button>
                             ))}
-
-                            {customCompanyInput.trim() && filteredCompanies.length === 0 && (
-                              <div className="p-1.5 space-y-1">
-                                <button
-                                  type="button"
-                                  onMouseDown={(e) => {
-                                    e.preventDefault();
-                                    setSelectedCompany(customCompanyInput.trim());
-                                    setSelectedIndustry('');
-                                    setCustomCompanyInput('');
-                                    setCompanyPage(1);
-                                    setCompanyDropdownOpen(false);
-                                  }}
-                                  className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs font-semibold text-slate-800 hover:bg-slate-100"
-                                >
-                                  <span>Use "{customCompanyInput.trim()}"</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onMouseDown={(e) => {
-                                    e.preventDefault();
-                                    setEntityMode('startup');
-                                    setSelectedCompany('Startup');
-                                    setCompanyPage(1);
-                                    setCompanyDropdownOpen(false);
-                                    setIndustryDropdownOpen(true);
-                                  }}
-                                  className="flex w-full items-center justify-between rounded-md bg-emerald-50 px-2.5 py-2 text-left text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
-                                >
-                                  <span>"{customCompanyInput.trim()}" not indexed — Switch to Startup & pick Industry</span>
-                                </button>
-                              </div>
-                            )}
                           </div>
                         )}
                       </div>
-                      {customCompanyInput.trim() && (
-                        <button
-                          type="submit"
-                          className="inline-flex items-center gap-1.5 rounded-full bg-violet-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-violet-800 transition shrink-0"
-                        >
-                          <span>Use "{customCompanyInput.trim()}"</span>
-                        </button>
-                      )}
                     </form>
                   </div>
                 ) : (
@@ -1095,9 +1085,9 @@ export function QuestionBankPage() {
                     disabled={!isStep1Valid}
                     onClick={() => {
                       if (entityMode === 'company' && customCompanyInput.trim()) {
-                        const resolvedComp = companyResolution.wasCorrected ? companyResolution.resolved : customCompanyInput.trim();
-                        setSelectedCompany(resolvedComp);
-                        setCustomCompanyInput(resolvedComp);
+                        const typedComp = customCompanyInput.trim();
+                        setSelectedCompany(typedComp);
+                        setCustomCompanyInput(typedComp);
                         setSelectedIndustry('');
                         setCompanyPage(1);
                       } else if (entityMode === 'startup') {
@@ -1170,50 +1160,9 @@ export function QuestionBankPage() {
                               <span>{r}</span>
                             </button>
                           ))}
-
-                        {roleSearchInput.trim() &&
-                          !availableRoles.some((r) => r.toLowerCase() === roleSearchInput.trim().toLowerCase()) && (
-                          <button
-                            type="button"
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              const resolvedRole = roleResolution.resolved || roleSearchInput.trim();
-                              setCustomRoleInput(resolvedRole);
-                              setTargetRole('custom');
-                              handleRoleChange('custom');
-                              setRoleSearchInput(resolvedRole);
-                              setRoleDropdownOpen(false);
-                            }}
-                            className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-semibold text-indigo-800 bg-indigo-50/70 hover:bg-indigo-100"
-                          >
-                            <span>
-                              {roleResolution.wasCorrected
-                                ? `Use "${roleResolution.resolved}" (understood from "${roleSearchInput.trim()}")`
-                                : `Use custom role: "${roleSearchInput.trim()}"`}
-                            </span>
-                          </button>
-                        )}
                       </div>
                     )}
                   </div>
-                  {roleSearchInput.trim() && roleResolution.wasCorrected && (
-                    <div className="mt-2 flex items-center justify-between gap-2 rounded-md border border-violet-200 bg-violet-50/80 px-2.5 py-1.5 text-[11px] text-violet-800">
-                      <span>
-                        <Sparkles className="mr-1 inline h-3 w-3 text-[#8A36A7]" />
-                        Understood <strong>"{roleSearchInput.trim()}"</strong> as <strong>{roleResolution.resolved}</strong>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleRoleChange(roleResolution.resolved);
-                          setRoleSearchInput(roleResolution.resolved);
-                        }}
-                        className="font-semibold text-[#8A36A7] hover:underline"
-                      >
-                        Apply
-                      </button>
-                    </div>
-                  )}
                 </div>
 
                 <div className="flex items-center justify-between pt-1">
@@ -1228,16 +1177,18 @@ export function QuestionBankPage() {
                     type="button"
                     disabled={!isStep2Valid}
                     onClick={() => {
-                      if (roleSearchInput.trim()) {
-                        const resolvedRole = roleResolution.resolved || roleSearchInput.trim();
-                        if (availableRoles.some((r) => r.toLowerCase() === resolvedRole.toLowerCase())) {
-                          handleRoleChange(resolvedRole);
+                      const typedRole = roleSearchInput.trim();
+                      if (typedRole) {
+                        const exactMatch = availableRoles.find((r) => r.toLowerCase() === typedRole.toLowerCase());
+                        if (exactMatch) {
+                          handleRoleChange(exactMatch);
+                          setRoleSearchInput(exactMatch);
                         } else {
-                          setCustomRoleInput(resolvedRole);
+                          setCustomRoleInput(typedRole);
                           setTargetRole('custom');
-                          handleRoleChange('custom');
+                          handleRoleChange('custom', typedRole);
+                          setRoleSearchInput(typedRole);
                         }
-                        setRoleSearchInput(resolvedRole);
                       }
                       setFlowStep(3);
                     }}
@@ -1315,14 +1266,89 @@ export function QuestionBankPage() {
             {/* Step 4: Target Skills + Generate */}
             {flowStep === 4 && (
               <div className="space-y-3">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Step 4: Target Skills & Generate</h3>
-                  <p className="text-xs text-slate-500">Review or customize skills, then generate as many relevant questions as possible.</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Step 4: Target Skills & Generate</h3>
+                    <p className="text-xs text-slate-500">
+                      {fetchingRoleSkills
+                        ? <>Fetching skills for <strong className="text-slate-700">{effectiveRole}</strong>...</>
+                        : <>Skills for <strong className="text-slate-700">{effectiveRole}</strong>. Add custom skills or remove any you don't need.</>}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const role = effectiveRole.trim();
+                      if (!role || typeof companyIntelApi.discoverRoleSkills !== 'function') return;
+                      skillsEditedForRoleRef.current = null;
+                      setFetchingRoleSkills(true);
+                      try {
+                        const fetched = await companyIntelApi.discoverRoleSkills(role, selectedCompany);
+                        setTargetSkills(Array.isArray(fetched) ? fetched.join(', ') : '');
+                      } finally {
+                        setFetchingRoleSkills(false);
+                      }
+                      setSkillDraft('');
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 transition"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Refresh skills</span>
+                  </button>
+                </div>
+
+                {targetSkillsList.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5">
+                    {targetSkillsList.map((skill) => (
+                      <span
+                        key={skill}
+                        className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-800"
+                      >
+                        <span>{skill}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeSkill(skill)}
+                          aria-label={`Remove ${skill}`}
+                          className="rounded-full p-0.5 text-violet-500 hover:bg-violet-200/70 hover:text-violet-900 transition"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <input
+                    value={skillDraft}
+                    onChange={(e) => setSkillDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addSkillsFromInput(skillDraft);
+                      }
+                    }}
+                    placeholder="Add a skill (e.g. Redis, GraphQL, or comma-separated)..."
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:ring-2 focus:ring-[#8A36A7]/20 focus:border-[#8A36A7] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => addSkillsFromInput(skillDraft)}
+                    disabled={!skillDraft.trim()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50 transition"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add skill</span>
+                  </button>
                 </div>
 
                 <input
                   value={targetSkills}
-                  onChange={(e) => setTargetSkills(e.target.value)}
+                  onChange={(e) => {
+                    skillsEditedForRoleRef.current = effectiveRole;
+                    setTargetSkills(e.target.value);
+                  }}
+                  aria-label="Target skills list"
                   placeholder="e.g. Financial Modeling, DCF, Variance Analysis or Python, Distributed Systems, RAG"
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:ring-2 focus:ring-[#8A36A7]/20 focus:border-[#8A36A7] focus:outline-none"
                 />
@@ -1422,109 +1448,70 @@ export function QuestionBankPage() {
 
           {/* Canonical 5-Round Filter Pills & Search */}
           {hasGenerated && (
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
-            <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
-              <span className="mr-2 text-xs font-bold uppercase tracking-wider text-slate-500">Rounds:</span>
-              <div className="flex flex-wrap items-center gap-2">
-                {dynamicRounds.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedRound((prev) => (prev === r.id ? null : r.id));
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3">
+                <span className="mr-2 text-xs font-bold uppercase tracking-wider text-slate-500">Rounds:</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {dynamicRounds.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedRound((prev) => (prev === r.id ? null : r.id));
+                        setCompanyPage(1);
+                      }}
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${selectedRound === r.id
+                          ? 'bg-violet-700 text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <form
+                className="flex flex-wrap items-center gap-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setCompanySearch(companySearchInput);
+                  setCompanyPage(1);
+                }}
+              >
+                <div className="relative min-w-[220px] flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={companySearchInput}
+                    onChange={(e) => setCompanySearchInput(e.target.value)}
+                    placeholder={`Search in ${selectedCompany || 'company'} questions...`}
+                    className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#8A36A7] focus:outline-none focus:ring-2 focus:ring-[#8A36A7]/20"
+                  />
+                </div>
+                <div className="relative">
+                  <select
+                    value={companyDifficulty}
+                    onChange={(e) => {
+                      setCompanyDifficulty(e.target.value);
                       setCompanyPage(1);
                     }}
-                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                      selectedRound === r.id
-                        ? 'bg-violet-700 text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
+                    className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 outline-none focus:border-violet-600 focus:outline-none cursor-pointer transition-all"
                   >
-                    {r.label}
-                  </button>
-                ))}
-              </div>
+                    <option value="">All Difficulties</option>
+                    <option value="Easy">Easy</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Hard">Hard</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                </div>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-violet-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-violet-800 shrink-0 cursor-pointer"
+                >
+                  Filter Questions
+                </button>
+              </form>
             </div>
-
-            <form
-              className="flex flex-wrap items-center gap-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                setCompanySearch(companySearchInput);
-                setCompanyPage(1);
-              }}
-            >
-              <div className="relative min-w-[220px] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  value={companySearchInput}
-                  onChange={(e) => setCompanySearchInput(e.target.value)}
-                  placeholder={`Search in ${selectedCompany || 'company'} questions...`}
-                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#8A36A7] focus:outline-none focus:ring-2 focus:ring-[#8A36A7]/20"
-                />
-              </div>
-              <div className="relative">
-                <select
-                  value={companyCategory}
-                  disabled={!hasGenerated || relevantCategories.length === 0}
-                  onChange={(e) => {
-                    setCompanyCategory(e.target.value);
-                    setCompanyPage(1);
-                  }}
-                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 outline-none focus:border-[#8A36A7] focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 cursor-pointer transition-all"
-                >
-                  <option value="">
-                    {hasGenerated
-                      ? `All Categories & Topics (${relevantCategories.length})`
-                      : 'All Categories (Generate questions first)'}
-                  </option>
-                  {relevantCategories.map((cat) => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              </div>
-              <div className="relative">
-                <select
-                  value={companyDifficulty}
-                  onChange={(e) => {
-                    setCompanyDifficulty(e.target.value);
-                    setCompanyPage(1);
-                  }}
-                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 outline-none focus:border-violet-600 focus:outline-none cursor-pointer transition-all"
-                >
-                  <option value="">All Difficulties</option>
-                  <option value="Easy">Easy</option>
-                  <option value="Medium">Medium</option>
-                  <option value="Hard">Hard</option>
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              </div>
-              <div className="relative">
-                <select
-                  value={companyLimit}
-                  onChange={(e) => {
-                    setCompanyLimit(Number(e.target.value));
-                    setCompanyPage(1);
-                  }}
-                  className="appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-700 outline-none focus:border-violet-600 focus:outline-none cursor-pointer transition-all"
-                  aria-label="Top questions limit"
-                >
-                  <option value={50}>Top 50 questions</option>
-                  <option value={100}>Top 100 questions</option>
-                  <option value={150}>Top 150 questions</option>
-                  <option value={200}>Top 200 questions</option>
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              </div>
-              <button
-                type="submit"
-                className="rounded-xl bg-violet-700 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white transition hover:bg-violet-800 shrink-0 cursor-pointer"
-              >
-                Filter Questions
-              </button>
-            </form>
-          </div>
           )}
 
           {/* (Guided Flow above handles Company/Startup, Industry, Role, YoE, Skills, and Generate) */}
@@ -1649,11 +1636,10 @@ export function QuestionBankPage() {
                       <article
                         key={q.id || q.question_text}
                         onClick={() => openCompanyQuestion(q)}
-                        className={`group cursor-pointer rounded-2xl border p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between hover:shadow-md ${
-                          isSelected
+                        className={`group cursor-pointer rounded-2xl border p-4 sm:p-5 transition-all duration-200 flex flex-col justify-between hover:shadow-md ${isSelected
                             ? 'border-[#8A36A7] bg-violet-50/40 ring-2 ring-[#8A36A7]/20 shadow-md'
                             : 'border-slate-200/90 bg-white hover:border-violet-300 hover:-translate-y-0.5'
-                        }`}
+                          }`}
                       >
                         <div>
                           <div className="flex items-start justify-between gap-2">
@@ -1662,16 +1648,15 @@ export function QuestionBankPage() {
                                 {q.company_name || q.company || selectedCompany}
                               </span>
                               <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
-                                {q.interview_round || `Round ${q.round_number || 1}`}
+                                {getConsistentRoundLabel(q.round_number, q.interview_round)}
                               </span>
                               <span
-                                className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                                  (q.difficulty || '').toLowerCase() === 'hard'
+                                className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${(q.difficulty || '').toLowerCase() === 'hard'
                                     ? 'bg-rose-50 text-rose-700'
                                     : (q.difficulty || '').toLowerCase() === 'medium'
                                       ? 'bg-amber-50 text-amber-700'
                                       : 'bg-emerald-50 text-emerald-700'
-                                }`}
+                                  }`}
                               >
                                 {q.difficulty || 'Medium'}
                               </span>
@@ -1734,7 +1719,7 @@ export function QuestionBankPage() {
                       {selectedCompanyQ.company_name}
                     </span>
                     <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
-                      {selectedCompanyQ.interview_round}
+                      {getConsistentRoundLabel(selectedCompanyQ.round_number, selectedCompanyQ.interview_round)}
                     </span>
                     <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold uppercase text-[#8A36A7]">
                       {selectedCompanyQ.difficulty}
@@ -1764,7 +1749,7 @@ export function QuestionBankPage() {
 
                 <div>
                   <label htmlFor="company-answer-modal" className="block text-sm font-medium text-slate-800">
-                    <RequiredLabel>Your solution approach &amp; code</RequiredLabel>
+                    <RequiredLabel>Your approach</RequiredLabel>
                   </label>
                   <textarea
                     id="company-answer-modal"
@@ -1773,7 +1758,7 @@ export function QuestionBankPage() {
                     rows={7}
                     disabled={evaluatingCompany || !!companyResult}
                     className="mt-2 w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-xs focus:border-[#8A36A7] focus:outline-none focus:ring-2 focus:ring-[#8A36A7]/20"
-                    placeholder="1. Clarify constraints & edge cases...&#10;2. Outline algorithm & data structure...&#10;3. State Big-O time and space complexity...&#10;4. Provide implementation code..."
+                    placeholder="1. Clarify constraints & edge cases...&#10;2. Outline your approach & reasoning...&#10;3. State key trade-offs, complexity, or metrics..."
                   />
                 </div>
 
@@ -1806,9 +1791,8 @@ export function QuestionBankPage() {
                   <div role="status" className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
                     <div className="flex items-center justify-between">
                       <span
-                        className={`rounded-md px-2.5 py-1 text-xs font-bold ${
-                          companyResult.is_correct ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                        }`}
+                        className={`rounded-md px-2.5 py-1 text-xs font-bold ${companyResult.is_correct ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                          }`}
                       >
                         {companyResult.is_correct ? 'Meets Standards' : 'Needs Optimization'} · {companyResult.score_percentage}%
                       </span>

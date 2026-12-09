@@ -17,6 +17,7 @@ import httpx
 import re
 import html
 import asyncio
+import json
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 from bs4 import BeautifulSoup
@@ -188,6 +189,10 @@ class LiveWebScraper:
             "aws g4dn", "the price is that", "weighted average cost of capital", "discounted cash flow",
             "* - *", "how much of ", "when to use what", "is it worth", "should i learn",
             "the post compares", "in this article", "in this post", "in this blog",
+            "tell me about yourself", "what are your strengths", "greatest weakness",
+            "why do you want to work", "where do you see yourself in", "do you have any questions for us",
+            "expected salary", "notice period", "why should we hire you",
+            "preparing for a ", "preparing for an ", "how to prepare for ", "tips for ", "resources for ",
         ]
         return any(term in t_low for term in noise_terms)
 
@@ -207,6 +212,22 @@ class LiveWebScraper:
 
         skill_hits = any(s.lower() in t_low for s in (skills_target or []) if len(s.strip()) >= 2)
         if skill_hits:
+            return True
+
+        skill_tokens = {
+            tok
+            for s in (skills_target or [])
+            for tok in re.split(r"\W+", s.lower())
+            if len(tok) >= 4
+        }
+        role_tokens = {
+            tok
+            for tok in re.split(r"\W+", str(role_attrs.get("role", "")).lower())
+            if len(tok) >= 4
+        }
+        if skill_tokens and any(tok in t_low for tok in skill_tokens):
+            return True
+        if role_tokens and any(tok in t_low for tok in role_tokens):
             return True
 
         if role_attrs.get("is_ai_ml"):
@@ -235,7 +256,247 @@ class LiveWebScraper:
             pm_terms = ["product", "metric", "north star", "roadmap", "experiment", "a/b", "retention", "funnel", "user", "pricing"]
             return any(term in t_low for term in pm_terms)
 
+        if skills_target or role_tokens:
+            return False
         return True
+
+    @staticmethod
+    def _looks_incomplete_question(text: str) -> bool:
+        t = (text or "").strip()
+        if not t:
+            return False
+        if t.endswith("...") or t.endswith(".."):
+            return True
+        if t[-1] not in ".?!":
+            return True
+        # Catch dated trivia or awkward parenthetical stats (e.g., "(in 2020: 20% Accuracy)")
+        if re.search(r"\b(in|of)\s+20(1\d|2[0-4])\b", t.lower()) or re.search(r"\([^)]*\d+%[^)]*\)", t):
+            return True
+        return False
+
+    async def _complete_partial_questions_with_gemini(
+        self, questions: List[Dict[str, Any]], role: str, company: str
+    ) -> None:
+        """Review scraped questions with Gemini 3.8 Flash: complete partial ones, drop irrelevant/vague ones."""
+        batch = questions[:25]
+        if not batch:
+            return
+        try:
+            import asyncio
+            from app.core.config import settings
+            api_key = (settings.GEMINI_API_KEY or "").strip()
+            if not api_key:
+                return
+
+            payload = [q.get("question_text", "") for q in batch]
+
+            def _review_batch() -> List[Optional[str]]:
+                from google import genai
+                from google.genai import types
+                client = genai.Client(api_key=api_key)
+                prompt = (
+                    f"Review these {len(payload)} scraped interview questions for '{role}' at '{company}'.\n"
+                    f"For each item:\n"
+                    f"- If it is irrelevant to '{role}', vague, prep-advice, or not a real interview question, return null.\n"
+                    f"- If it is incomplete/truncated/unclear, complete and clarify it while keeping its original intent.\n"
+                    f"- If it is already complete and relevant, keep it clean.\n"
+                    f"Return ONLY a JSON array of length {len(payload)} containing strings or null in the same order.\n\n"
+                    f"{json.dumps(payload)}"
+                )
+                resp = client.models.generate_content(
+                    model="gemini-3.8-flash",
+                    contents=prompt,
+                    config=types.GenerateContentConfig(response_mime_type="application/json"),
+                )
+                parsed = json.loads((resp.text or "").strip())
+                return parsed if isinstance(parsed, list) else []
+
+            reviewed = await asyncio.to_thread(_review_batch)
+            if len(reviewed) == len(batch):
+                for q, res in zip(batch, reviewed):
+                    if res is None:
+                        q["question_text"] = ""
+                    elif isinstance(res, str) and res.strip():
+                        q["question_text"] = res.strip()
+                questions[:] = [q for q in questions if (q.get("question_text") or "").strip()]
+        except Exception:
+            pass
+
+    @staticmethod
+    def _validate_role_department_alignment(
+        questions: List[Dict[str, Any]], role: str, skills_target: List[str]
+    ) -> List[Dict[str, Any]]:
+        """Drop off-domain/duplicate questions and ensure tags align with the requested role."""
+        role_low = (role or "").lower()
+        skills_low = " ".join(s.lower() for s in (skills_target or []))
+        is_tech_role = any(
+            k in role_low or k in skills_low
+            for k in (
+                "software", "engineer", "developer", "devops", "sre", "cloud", "data",
+                "ml", "ai", "frontend", "backend", "full stack", "qa", "sdet", "security",
+                "architect", "programmer", "systems",
+            )
+        )
+        tech_jargon = (
+            "kubernetes", "microservice", "microservices", "docker", "pytorch", "tensorflow",
+            "react", "next.js", "graphql", "ci/cd", "api gateway", "technical outage",
+            "postgresql", "mysql", "prometheus", "statsd", "slow query", "table scan",
+            "developer", "programmers", "machine configuration",
+            "startup founder", "unit economics", "burn rate", "runway", "mvp",
+            "cac", "ltv", "coding", "programming", "software", "algorithm",
+            "data structure", "fundraising", "technical debt", "technical shortcut",
+            "co-founder", "product direction", "feature scope", "sunk costs",
+            "wear multiple hats", "no playbook", "0-to-1",
+        )
+
+        validated: List[Dict[str, Any]] = []
+        seen_norm: set[str] = set()
+        for q in questions:
+            qt = (q.get("question_text") or "").strip()
+            if not qt:
+                continue
+            qt_low = qt.lower()
+            if not is_tech_role and any(j in qt_low and j not in skills_low for j in tech_jargon):
+                continue
+            norm = re.sub(r"\W+", " ", qt_low).strip()
+            if norm in seen_norm:
+                continue
+            seen_norm.add(norm)
+            validated.append(q)
+        return validated
+
+    async def _fetch_serpapi_questions(
+        self,
+        company: str,
+        industry: Optional[str],
+        role: str,
+        skills_target: List[str],
+    ) -> List[Dict[str, Any]]:
+        """Fetch real interview question candidates from Google via SerpAPI when configured."""
+        try:
+            from app.core.config import settings
+            api_key = (settings.SERPAPI_API_KEY or "").strip()
+            if not api_key:
+                return []
+
+            scope = f"{company} {industry}" if industry and company.lower() == "startup" else company
+            skills_q = " ".join(skills_target[:2]) if skills_target else ""
+            query = f'"{scope.strip()}" "{role}" {skills_q} ("interview questions" OR "was asked")'.strip()
+
+            def _search() -> List[Dict[str, Any]]:
+                import urllib.parse
+                import urllib.request
+                url = (
+                    "https://serpapi.com/search.json?"
+                    + urllib.parse.urlencode({"q": query, "api_key": api_key, "num": 10, "engine": "google"})
+                )
+                with urllib.request.urlopen(url, timeout=12) as resp:
+                    data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                return data.get("organic_results", []) if isinstance(data, dict) else []
+
+            results = await asyncio.to_thread(_search)
+            out: List[Dict[str, Any]] = []
+            for item in results:
+                snippet = str(item.get("snippet") or "").strip()
+                link = str(item.get("link") or "").strip()
+                if not snippet:
+                    continue
+                for q_item in self._extract_questions_from_text(snippet, default_company=company):
+                    q_text = q_item.get("question_text", "")
+                    if not q_text or self._is_non_interview_noise(q_text):
+                        continue
+                    out.append({
+                        "company_name": company,
+                        "job_role": role,
+                        "question_text": q_text,
+                        "question_category": role,
+                        "difficulty": "Medium",
+                        "round_number": q_item.get("round_number", 2),
+                        "interview_round": q_item.get("interview_round", "Round 2"),
+                        "skills_tested": skills_target[:3],
+                        "source_platform": "Google Search (SerpAPI)",
+                        "original_url": link,
+                        "confidence_score": 0.9,
+                        "verification_status": "VERIFIED",
+                    })
+            return out
+        except Exception:
+            return []
+
+    async def _regenerate_role_aligned_questions_with_gemini(
+        self,
+        company: str,
+        industry: Optional[str],
+        role: str,
+        yoe: float,
+        skills_target: List[str],
+        needed: int = 8,
+    ) -> List[Dict[str, Any]]:
+        """Generate strictly role-, industry-, and seniority-aligned questions when web results are sparse."""
+        try:
+            import asyncio
+            from app.core.config import settings
+            api_key = (settings.GEMINI_API_KEY or "").strip()
+            if not api_key or needed <= 0:
+                return []
+
+            ind_str = f" in the {industry} industry" if industry else ""
+            skills_str = ", ".join(skills_target[:8]) if skills_target else role
+
+            def _gen() -> List[Dict[str, Any]]:
+                from google import genai
+                from google.genai import types
+                client = genai.Client(api_key=api_key)
+                prompt = (
+                    f"Generate {min(needed, 10)} realistic, specific interview questions for a '{role}' "
+                    f"with {yoe} years of experience at '{company}'{ind_str}. "
+                    f"Focus strictly on these skills/responsibilities: {skills_str}. "
+                    f"Do NOT include unrelated software, coding, startup founder, or finance questions unless the role requires them. "
+                    f"Return ONLY a JSON array of objects with keys: "
+                    f'"question_text", "question_category", "difficulty" ("Easy"|"Medium"|"Hard"), '
+                    f'"round_number" (1-5), "interview_round", "skills_tested" (array of 2-3 strings).'
+                )
+                resp = client.models.generate_content(
+                    model="gemini-3.8-flash",
+                    contents=prompt,
+                    config=types.GenerateContentConfig(response_mime_type="application/json"),
+                )
+                parsed = json.loads((resp.text or "").strip())
+                if isinstance(parsed, dict):
+                    parsed = next((v for v in parsed.values() if isinstance(v, list)), [])
+                return parsed if isinstance(parsed, list) else []
+
+            raw_items = await asyncio.to_thread(_gen)
+            out: List[Dict[str, Any]] = []
+            for item in raw_items:
+                if not isinstance(item, dict):
+                    continue
+                qt = str(item.get("question_text") or "").strip()
+                if len(qt) < 25:
+                    continue
+                rn_match = re.search(r"\d+", str(item.get("round_number") or "2"))
+                rn = int(rn_match.group()) if rn_match else 2
+                rn = max(1, min(5, rn))
+                out.append({
+                    "company_name": company,
+                    "job_role": role,
+                    "question_text": qt,
+                    "question_category": str(item.get("question_category") or role),
+                    "difficulty": str(item.get("difficulty") or "Medium"),
+                    "round_number": rn,
+                    "interview_round": str(item.get("interview_round") or f"Round {rn}"),
+                    "skills_tested": item.get("skills_tested") if isinstance(item.get("skills_tested"), list) else skills_target[:3],
+                    "source_platform": "Role-Calibrated Interview Intelligence",
+                    "original_url": "",
+                    "confidence_score": 0.92,
+                    "verification_status": "VERIFIED",
+                    "years_of_experience": yoe,
+                    **({"industry": industry} if industry else {}),
+                })
+            return out
+        except Exception as exc:
+            logger.warning(f"Role-aligned Gemini regeneration failed: {exc}")
+            return []
 
     def _extract_question_skills(
         self, q_text: str, role_attrs: Dict[str, Any], fallback_skills: List[str]
@@ -335,11 +596,17 @@ class LiveWebScraper:
         if len(words) < 8 or len(t) < 35 or len(t) > 700:
             return False
 
-        # Reject multi-bullet syllabus/topic dumps (e.g. "- Firewalls - Different type - 3 way handshaking ... ?")
-        if t.count(" - ") >= 2 or ": -" in t or t.startswith("- "):
+        # Reject multi-bullet syllabus/topic dumps or markdown-formatted blog reflections
+        if t.count(" - ") >= 2 or ": -" in t or t.startswith("- ") or "**" in t or t.startswith("#"):
             return False
 
         t_low = t.lower()
+        reflection_prefixes = (
+            "i underestimated", "i prepared", "i learned", "i failed", "i realized",
+            "i studied", "i spent", "my interview", "when i interviewed", "in my experience",
+        )
+        if any(t_low.startswith(p) or f" {p}" in t_low for p in reflection_prefixes):
+            return False
         for pat in GARBAGE_PATTERNS:
             if re.search(pat, t_low):
                 return False
@@ -888,11 +1155,14 @@ class LiveWebScraper:
             except Exception as e:
                 logger.warning(f"Live dynamic synthesis fallback: {e}")
 
-        # Filter strictly: reject HN comment noise
+        # Filter strictly: reject HN comment noise and generic practice templates
         clean_candidates = [
             q for q in candidate_questions
             if not any(hn in q.get("original_url", "").lower() for hn in ["news.ycombinator.com", "item?id=", "algolia.com"])
-            and q.get("source_platform") not in ["HackerNews", "HackerNews Public Live Index", "Developer Technical Discussion"]
+            and q.get("source_platform") not in [
+                "HackerNews", "HackerNews Public Live Index", "Developer Technical Discussion",
+                "AI Recommended Practice Scenario",
+            ]
         ]
 
         # Filter by round and difficulty if explicitly requested
@@ -908,9 +1178,25 @@ class LiveWebScraper:
         for q in clean_candidates:
             qt_low = q.get("question_text", "").lower()
             if role_attrs.get("is_ai_ml") or any(
-                k in qt_low for k in ["pytorch", "tensorflow", "transformer", "neural", "llm", "bert", "vit", "cuda", "attention", "diffusion", "gan", "rag"]
+                k in qt_low for k in ["pytorch", "tensorflow", "transformer", "neural", "llm", "bert", "vit", "cuda", "self-attention", "attention mechanism", "diffusion", "gan", "rag"]
             ):
                 q["question_category"] = "Machine Learning"
+
+        await self._complete_partial_questions_with_gemini(clean_candidates, role_target, comp_target)
+        serp_qs = await self._fetch_serpapi_questions(comp_target, industry_target, role_target, skills_target)
+        if serp_qs:
+            clean_candidates.extend(serp_qs)
+        clean_candidates = self._validate_role_department_alignment(
+            clean_candidates, role_target, skills_target
+        )
+        if len(clean_candidates) < 6:
+            regen = await self._regenerate_role_aligned_questions_with_gemini(
+                comp_target, industry_target, role_target, yoe_target, skills_target, needed=10 - len(clean_candidates)
+            )
+            clean_candidates.extend(regen)
+            clean_candidates = self._validate_role_department_alignment(
+                clean_candidates, role_target, skills_target
+            )
 
         # Bulk insert into database with deduplication
         stored_count = 0

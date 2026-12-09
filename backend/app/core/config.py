@@ -97,6 +97,7 @@ class Settings(BaseSettings):
     ATS_ACCESS_PRICE_PAISE: int = 0
     RESUME_TEMPLATES_PRICE_PAISE: int = 0
     GEMINI_API_KEY: str = ""
+    SERPAPI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.8-flash"
     AI_REQUEST_TIMEOUT_SECONDS: int = 45
     AI_MAX_RETRIES: int = 2

@@ -132,6 +132,9 @@ class InterviewIntelligenceBridge:
         offset = (page - 1) * limit
         clauses = [
             "verification_status = 'VERIFIED'",
+            "source_platform != 'AI Recommended Practice Scenario'",
+            "LOWER(question_text) NOT LIKE 'preparing for %'",
+            "LOWER(question_text) NOT LIKE 'how to prepare %'",
             "LENGTH(question_text) >= 50",
             "question_text NOT LIKE '%in Data Structures, Algorithms, System Design%'",
             "question_text NOT LIKE '%calibrated for %'",
@@ -171,6 +174,13 @@ class InterviewIntelligenceBridge:
             clauses.append("job_role LIKE ?")
             params.append(f"%{role.strip()}%")
             r_low = role.strip().lower()
+            is_tech_role = any(
+                k in r_low
+                for k in ("software", "engineer", "developer", "devops", "sre", "cloud", "data", "ml", "ai", "frontend", "backend", "full stack", "qa", "sdet", "security", "architect", "programmer", "systems")
+            )
+            if not is_tech_role:
+                clauses.append("source_platform NOT LIKE '%softwareengineering%'")
+                clauses.append("LOWER(question_category) NOT IN ('data structures and algorithms', 'machine learning')")
             if not any(k in r_low for k in ["product", "pm", "marketing", "sales", "growth"]):
                 clauses.append("question_text NOT LIKE 'Sense: %'")
                 clauses.append("question_text NOT LIKE 'CAC: %'")
@@ -324,6 +334,55 @@ class InterviewIntelligenceBridge:
         c_clean = company_name.strip()
         c_lower = c_clean.lower()
 
+        # Try dynamic role-calibrated blueprint via Gemini 3.8 Flash
+        try:
+            from app.core.config import settings
+            api_key = (settings.GEMINI_API_KEY or "").strip()
+            if api_key:
+                from google import genai
+                from google.genai import types
+                client = genai.Client(api_key=api_key)
+                prompt = (
+                    f"Generate a realistic 5-round hiring blueprint for the role '{role}' at '{c_clean}' "
+                    f"for a candidate with {yoe} years of experience. Do NOT use software engineering terms "
+                    f"(like DSA, LLD, HLD, coding) unless the role is software/engineering.\n"
+                    f"Return ONLY valid JSON with:\n"
+                    f'{{"hiring_philosophy": "1-2 sentences", "rounds": ['
+                    f'{{"round_number": 1, "round_name": "Round 1: ...", "round_type": "...", '
+                    f'"weightage_percent": 15, "focus_areas": ["..."], "sample_topics": ["..."], '
+                    f'"preparation_tips": "...", "typical_duration_minutes": 45}}]}}'
+                )
+                resp = client.models.generate_content(
+                    model="gemini-3.8-flash",
+                    contents=prompt,
+                    config=types.GenerateContentConfig(response_mime_type="application/json"),
+                )
+                parsed = json.loads((resp.text or "").strip())
+                raw_rounds = parsed.get("rounds") if isinstance(parsed, dict) else None
+                if isinstance(raw_rounds, list) and len(raw_rounds) >= 3:
+                    dyn_rounds = [
+                        RoundBlueprintDTO(
+                            round_number=int(r.get("round_number", idx + 1)),
+                            round_name=str(r.get("round_name", f"Round {idx + 1}")),
+                            round_type=str(r.get("round_type", "Role Assessment")),
+                            weightage_percent=int(r.get("weightage_percent", 20)),
+                            focus_areas=[str(x) for x in (r.get("focus_areas") or [])[:4]],
+                            sample_topics=[str(x) for x in (r.get("sample_topics") or [])[:4]],
+                            preparation_tips=str(r.get("preparation_tips", "")),
+                            typical_duration_minutes=int(r.get("typical_duration_minutes", 45)),
+                        )
+                        for idx, r in enumerate(raw_rounds[:5])
+                    ]
+                    return CompanyBlueprintDTO(
+                        company_name=c_clean,
+                        target_role=role,
+                        yoe=yoe,
+                        hiring_philosophy=str(parsed.get("hiring_philosophy") or f"{c_clean} evaluates {role} candidates on role execution, domain depth, and collaboration."),
+                        rounds=dyn_rounds,
+                    )
+        except Exception:
+            pass
+
         # Dynamic hiring philosophy
         philosophies = {
             "google": "Google evaluates problem solving (DSA), low-level machine design, distributed systems, and Googleyness & Leadership. Emphasis is placed on algorithmic elegance, Big-O trade-offs, and collaborative clarity.",
@@ -340,6 +399,26 @@ class InterviewIntelligenceBridge:
             c_lower,
             f"{c_clean} evaluates foundational algorithmic fluency, scalable systems design, clean code architecture, and high-ownership teamwork."
         )
+
+        role_low = (role or "").lower()
+        is_tech_role = any(
+            k in role_low
+            for k in ("software", "engineer", "developer", "devops", "sre", "cloud", "data", "ml", "ai", "frontend", "backend", "full stack", "qa", "sdet", "security", "architect", "programmer", "systems")
+        )
+        if not is_tech_role:
+            return CompanyBlueprintDTO(
+                company_name=c_clean,
+                target_role=role,
+                yoe=yoe,
+                hiring_philosophy=f"{c_clean} evaluates {role} candidates on domain execution, communication, stakeholder alignment, and practical problem solving.",
+                rounds=[
+                    RoundBlueprintDTO(round_number=1, round_name=f"Round 1: {c_clean} Screening & Fundamentals", round_type="Initial Screening", weightage_percent=15, focus_areas=["Role Motivation", "Core Fundamentals"], sample_topics=["Background", "Domain Basics"], preparation_tips="Prepare concise examples of past impact.", typical_duration_minutes=45),
+                    RoundBlueprintDTO(round_number=2, round_name="Round 2: Core Craft & Execution", round_type="Functional Assessment", weightage_percent=25, focus_areas=["Day-to-Day Execution", "Domain Workflows"], sample_topics=["Role Scenarios", "Best Practices"], preparation_tips="Walk through real workflows you have owned.", typical_duration_minutes=60),
+                    RoundBlueprintDTO(round_number=3, round_name="Round 3: Applied Case Study & Problem Solving", round_type="Case Study", weightage_percent=25, focus_areas=["Decision Making", "Trade-offs"], sample_topics=["Practical Case", "Metrics"], preparation_tips="Structure your reasoning clearly before concluding.", typical_duration_minutes=60),
+                    RoundBlueprintDTO(round_number=4, round_name="Round 4: Strategy & Domain Depth", round_type="Seniority & Strategy", weightage_percent=20, focus_areas=["Cross-Functional Alignment", "Scaling Impact"], sample_topics=["Strategy", "Stakeholders"], preparation_tips="Highlight measurable outcomes and ownership.", typical_duration_minutes=45),
+                    RoundBlueprintDTO(round_number=5, round_name="Round 5: Behavioral & Leadership", round_type="Culture & Leadership", weightage_percent=15, focus_areas=["Collaboration", "Conflict Resolution"], sample_topics=["STAR Stories", "Leadership"], preparation_tips="Use the STAR framework with clear metrics.", typical_duration_minutes=45),
+                ],
+            )
 
         rounds = [
             RoundBlueprintDTO(
@@ -776,3 +855,147 @@ class InterviewIntelligenceBridge:
             max_pages=max_pages,
         )
         return res
+
+    @classmethod
+    async def discover_role_skills(
+        cls,
+        role: str,
+        company: str = "",
+    ) -> List[str]:
+        """Discover core skills for any typed role using indexed evidence and DynamicRoleIntelligenceEngine."""
+        clean_role = role.strip()
+        clean_company = company.strip() or "Target Company"
+        if not clean_role:
+            return []
+
+        discovered: List[str] = []
+        seen_lower: set[str] = set()
+
+        def _add_skill(val: str) -> None:
+            s = val.strip()
+            if s and s.lower() not in seen_lower:
+                seen_lower.add(s.lower())
+                discovered.append(s)
+
+        # 1. Check indexed questions in SQLite for this role
+        try:
+            conn = cls.get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    """
+                    SELECT skills_tested_json
+                    FROM company_interview_questions
+                    WHERE LOWER(job_role) LIKE LOWER(?)
+                      AND skills_tested_json IS NOT NULL
+                    LIMIT 40
+                    """,
+                    (f"%{clean_role}%",),
+                )
+                counts: Dict[str, int] = {}
+                for (raw_json,) in cur.fetchall():
+                    try:
+                        items = json.loads(raw_json) if raw_json else []
+                    except Exception:
+                        items = []
+                    if isinstance(items, list):
+                        for item in items:
+                            name = str(item).strip()
+                            if name and len(name) <= 45:
+                                counts[name] = counts.get(name, 0) + 1
+                for name, _ in sorted(counts.items(), key=lambda kv: kv[1], reverse=True)[:8]:
+                    _add_skill(name)
+            finally:
+                conn.close()
+        except Exception:
+            pass
+
+        # 2. Query DynamicRoleIntelligenceEngine (Qwen3 / Nemotron / Gemma router)
+        try:
+            import sys
+            from pathlib import Path
+            intel_path = Path(__file__).resolve().parent.parent / "intelligence"
+            if str(intel_path) not in sys.path:
+                sys.path.insert(0, str(intel_path))
+            from agents.role_intelligence import DynamicRoleIntelligenceEngine
+            from models.llm_router import UnifiedLLMRouter
+
+            router = UnifiedLLMRouter()
+            engine = DynamicRoleIntelligenceEngine(llm_router=router)
+            profile = await engine.discover_role_profile(company=clean_company, role=clean_role)
+            for s in (profile.skills or [])[:10]:
+                _add_skill(str(s))
+        except Exception:
+            pass
+
+        # 3. Gemini 3.8 Flash primary skill discovery (always enrich/prioritize clean role skills)
+        try:
+            import asyncio
+            from app.core.config import settings
+            api_key = (settings.GEMINI_API_KEY or "").strip()
+            if api_key:
+                def _ask_gemini() -> List[str]:
+                    from google import genai
+                    from google.genai import types
+                    client = genai.Client(api_key=api_key)
+                    prompt = (
+                        f"List 6 to 8 core, realistic interview skills or competencies for the role '{clean_role}' "
+                        f"at '{clean_company}'. Return ONLY a JSON array of short skill strings."
+                    )
+                    resp = client.models.generate_content(
+                        model="gemini-3.8-flash",
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            response_mime_type="application/json",
+                        ),
+                    )
+                    raw = (resp.text or "").strip()
+                    parsed = json.loads(raw)
+                    return [str(x).strip() for x in parsed if str(x).strip()] if isinstance(parsed, list) else []
+
+                gemini_skills = await asyncio.to_thread(_ask_gemini)
+                if gemini_skills:
+                    return gemini_skills[:10]
+        except Exception:
+            pass
+
+        return discovered[:10]
+
+    @classmethod
+    async def discover_industry_roles(
+        cls,
+        industry: str,
+        company: str = "",
+    ) -> List[str]:
+        """Discover 8-10 relevant job roles dynamically for a given industry/company via Gemini 3.8 Flash."""
+        clean_ind = (industry or "").strip()
+        clean_comp = (company or "").strip()
+        if not clean_ind and not clean_comp:
+            return []
+        try:
+            import asyncio
+            from app.core.config import settings
+            api_key = (settings.GEMINI_API_KEY or "").strip()
+            if not api_key:
+                return []
+
+            def _ask_gemini() -> List[str]:
+                from google import genai
+                from google.genai import types
+                client = genai.Client(api_key=api_key)
+                context = f"the '{clean_ind}' industry" if clean_ind else f"'{clean_comp}'"
+                prompt = (
+                    f"List 8 to 10 realistic, common job roles hiring in {context}. "
+                    f"Return ONLY a JSON array of short role title strings."
+                )
+                resp = client.models.generate_content(
+                    model="gemini-3.8-flash",
+                    contents=prompt,
+                    config=types.GenerateContentConfig(response_mime_type="application/json"),
+                )
+                parsed = json.loads((resp.text or "").strip())
+                return [str(x).strip() for x in parsed if str(x).strip()][:10] if isinstance(parsed, list) else []
+
+            return await asyncio.to_thread(_ask_gemini)
+        except Exception:
+            return []

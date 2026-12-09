@@ -102,6 +102,18 @@ export const companyIntelApi = {
   listRoles: async (company?: string) =>
     apiClient<string[]>(`/questions/company-intel/roles${company ? `?company=${encodeURIComponent(company)}` : ''}`),
 
+  discoverRoleSkills: async (role: string, company?: string) => {
+    const query = new URLSearchParams({ role });
+    if (company) query.set('company', company);
+    return apiClient<string[]>(`/questions/company-intel/role-skills?${query.toString()}`);
+  },
+
+  discoverIndustryRoles: async (industry: string, company?: string) => {
+    const query = new URLSearchParams({ industry });
+    if (company) query.set('company', company);
+    return apiClient<string[]>(`/questions/company-intel/industry-roles?${query.toString()}`);
+  },
+
   listCategories: async (company?: string) =>
     apiClient<string[]>(`/questions/company-intel/categories${company ? `?company=${encodeURIComponent(company)}` : ''}`),
 

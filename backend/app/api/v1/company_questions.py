@@ -152,6 +152,34 @@ async def list_roles(
     )
 
 
+@router.get("/role-skills", response_model=APIResponse[List[str]])
+async def discover_role_skills(
+    role: str = Query(..., min_length=1, description="Target job role"),
+    company: Optional[str] = Query("", description="Optional target company"),
+    _candidate: Optional[CandidateProfile] = Depends(get_optional_candidate_profile),
+):
+    """Discover core skills dynamically for any typed job role."""
+    skills = await InterviewIntelligenceBridge.discover_role_skills(role=role, company=company or "")
+    return APIResponse(
+        data=skills,
+        message=f"Skills discovered for {role}",
+    )
+
+
+@router.get("/industry-roles", response_model=APIResponse[List[str]])
+async def discover_industry_roles(
+    industry: str = Query("", description="Target industry"),
+    company: Optional[str] = Query("", description="Optional target company"),
+    _candidate: Optional[CandidateProfile] = Depends(get_optional_candidate_profile),
+):
+    """Discover relevant job roles dynamically for an industry or company."""
+    roles = await InterviewIntelligenceBridge.discover_industry_roles(industry=industry, company=company or "")
+    return APIResponse(
+        data=roles,
+        message=f"Roles discovered for {industry or company}",
+    )
+
+
 @router.get("/categories", response_model=APIResponse[List[str]])
 async def list_categories(
     company: Optional[str] = Query(None, description="Optional company filter"),
