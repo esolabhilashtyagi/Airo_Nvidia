@@ -74,9 +74,14 @@ export function CoachLoadingWorkspace({ onSelectPrompt }: CoachLoadingWorkspaceP
       });
     }, 120);
 
+    const tipInterval = setInterval(() => {
+      setTipIndex((prev) => (prev + 1) % COACHING_TIPS.length);
+    }, 2500);
+
     return () => {
       clearInterval(stepInterval);
       clearInterval(progressInterval);
+      clearInterval(tipInterval);
     };
   }, []);
 
