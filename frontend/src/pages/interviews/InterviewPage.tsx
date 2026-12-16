@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { interviewsApi, type InterviewReport, type InterviewSession } from '../../api/interviews';
 import { industriesApi } from '../../api/candidates';
 import { RequiredLabel } from '../../components/common/RequiredMark';
+import { getDynamicInterviewRounds, getIndustryRoleOptions } from '../../utils/roleCatalog';
 import type { Industry } from '../../types';
 
 export function InterviewPage() {
@@ -119,11 +120,20 @@ export function InterviewPage() {
           <RequiredLabel>Target role</RequiredLabel>
           <input
             required
+            list="interview-role-suggestions"
             value={role}
             placeholder="e.g. Associate AI Engineer"
             onChange={(event) => setRole(event.target.value)}
-            className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-slate-800 outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 transition-all placeholder:text-slate-400"
+            className="mt-1 block w-full rounded-xl border border-slate-300 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-slate-800 outline-none focus:border-[#8A36A7] focus:ring-2 focus:ring-[#8A36A7]/20 transition-all placeholder:text-slate-400"
           />
+          <datalist id="interview-role-suggestions">
+            {getIndustryRoleOptions(
+              industries.find((i) => i.id === industryId)?.name,
+              industries.find((i) => i.id === industryId)?.job_roles ?? [],
+            ).map((opt) => (
+              <option key={opt.key} value={opt.title} />
+            ))}
+          </datalist>
         </label>
         <label className="text-xs font-semibold text-slate-700">
           <RequiredLabel>Interview round</RequiredLabel>
@@ -135,7 +145,10 @@ export function InterviewPage() {
               className="block w-full appearance-none rounded-xl border border-slate-300 bg-white py-2.5 pl-3.5 pr-10 text-xs sm:text-sm text-slate-800 outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-500/20 cursor-pointer transition-all"
             >
               <option value="">Choose interview round</option>
-              {['Technical', 'Behavioral', 'HR', 'System Design', 'General'].map((item) => <option key={item}>{item}</option>)}
+              {getDynamicInterviewRounds(
+                industries.find((i) => i.id === industryId)?.name,
+                role,
+              ).map((item) => <option key={item}>{item}</option>)}
             </select>
             <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           </div>

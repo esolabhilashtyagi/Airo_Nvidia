@@ -200,6 +200,21 @@ class DashboardService:
                 key = created_at.astimezone(timezone.utc).date().isoformat()
                 if key in activity_by_date:
                     activity_by_date[key]["questions"] += 1
+        assess_dates_q = (
+            select(AssessmentAttempt.completed_at, Assessment.num_questions)
+            .join(Assessment, AssessmentAttempt.assessment_id == Assessment.id)
+            .where(
+                AssessmentAttempt.candidate_profile_id == candidate_profile_id,
+                AssessmentAttempt.completed_at.is_not(None),
+                AssessmentAttempt.completed_at >= datetime.combine(today - timedelta(days=6), datetime.min.time(), tzinfo=timezone.utc),
+            )
+        )
+        for completed_at, num_q in (await db.execute(assess_dates_q)).all():
+            if completed_at:
+                dt_utc = completed_at.replace(tzinfo=timezone.utc) if completed_at.tzinfo is None else completed_at.astimezone(timezone.utc)
+                key = dt_utc.date().isoformat()
+                if key in activity_by_date:
+                    activity_by_date[key]["questions"] += int(num_q or 1)
 
         # 14-day and 6-month accurate activity buckets (practice logs + completed assessments)
         activity_14d = [
@@ -247,13 +262,20 @@ class DashboardService:
 
         # Assessment results
         res_q = (
-            select(AssessmentResult.percentage, AssessmentAttempt.completed_at)
+            select(
+                AssessmentResult.percentage,
+                AssessmentResult.passed,
+                AssessmentAttempt.id,
+                AssessmentAttempt.completed_at,
+                Assessment.title,
+            )
             .join(AssessmentAttempt, AssessmentResult.assessment_attempt_id == AssessmentAttempt.id)
+            .join(Assessment, AssessmentAttempt.assessment_id == Assessment.id)
             .where(AssessmentAttempt.candidate_profile_id == candidate_profile_id)
             .order_by(AssessmentAttempt.completed_at.asc())
         )
         res_results = await db.execute(res_q)
-        for pct, dt in res_results.all():
+        for pct, passed, att_id, dt, title in res_results.all():
             if pct is None:
                 continue
             timestamp = dt.replace(tzinfo=timezone.utc) if dt and dt.tzinfo is None else dt
@@ -262,6 +284,9 @@ class DashboardService:
                 timestamp=timestamp,
                 score=pct,
                 type="assessment",
+                attempt_id=str(att_id),
+                title=title,
+                passed=passed,
             )))
 
         # Interview evaluations

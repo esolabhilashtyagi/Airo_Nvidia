@@ -410,6 +410,8 @@ export interface AssessmentResult {
   evaluation_provenance: string;
   question_feedback: Array<{
     question_id: string;
+    question_text?: string;
+    options?: Array<{ id: string; text: string; is_correct?: boolean }>;
     topic: string;
     question_type: string;
     status: string;

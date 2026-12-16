@@ -70,12 +70,12 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onNavigate?: () => void }
     { name: 'Question Hub', to: '/question-bank', icon: Package2 },
   ];
 
-  const myLearningSubItems = [
+  const myLearningSubItems: Array<{ name: string; to: string; disabled?: boolean }> = [
     { name: 'Learning Hub', to: '/modules' },
     { name: 'Testing Hub', to: '/testing' },
-    { name: 'Mock Interview', to: '/interviews' },
+    { name: 'Mock Interview', to: '/interviews', disabled: true },
   ];
-  const isMyLearningChildActive = myLearningSubItems.some((sub) => pathname.startsWith(sub.to));
+  const isMyLearningChildActive = myLearningSubItems.some((sub) => !sub.disabled && pathname.startsWith(sub.to));
 
   const preparationBottomItems = [
     { name: 'My Performance', to: '/reports', icon: SquareUser },
@@ -161,21 +161,35 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onNavigate?: () => void }
 
             {myLearningOpen && (
               <div className="ml-5 my-1 pl-4 border-l border-slate-200 space-y-0.5">
-                {myLearningSubItems.map((sub) => (
-                  <NavLink
-                    key={sub.name}
-                    to={sub.to}
-                    onClick={handleModuleClick}
-                    className={({ isActive }) =>
-                      `block px-2.5 py-1.5 rounded-lg text-[15px] font-medium text-[#334155] transition-colors ${isActive
-                        ? 'cursor-default'
-                        : 'cursor-pointer hover:bg-slate-100/80 hover:text-[#334155]'
-                      }`
-                    }
-                  >
-                    {sub.name}
-                  </NavLink>
-                ))}
+                {myLearningSubItems.map((sub) =>
+                  sub.disabled ? (
+                    <span
+                      key={sub.name}
+                      aria-disabled="true"
+                      title={`${sub.name} is currently disabled`}
+                      className="flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[15px] font-medium text-slate-400 cursor-not-allowed opacity-75"
+                    >
+                      <span>{sub.name}</span>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-400">
+                        Disabled
+                      </span>
+                    </span>
+                  ) : (
+                    <NavLink
+                      key={sub.name}
+                      to={sub.to}
+                      onClick={handleModuleClick}
+                      className={({ isActive }) =>
+                        `block px-2.5 py-1.5 rounded-lg text-[15px] font-medium text-[#334155] transition-colors ${isActive
+                          ? 'cursor-default'
+                          : 'cursor-pointer hover:bg-slate-100/80 hover:text-[#334155]'
+                        }`
+                      }
+                    >
+                      {sub.name}
+                    </NavLink>
+                  ),
+                )}
               </div>
             )}
 

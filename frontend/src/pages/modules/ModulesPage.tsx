@@ -292,17 +292,20 @@ export function ModulesPage() {
             aria-label="Broad topic"
             className="min-w-[240px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#8A36A7] focus:bg-white focus:ring-1 focus:ring-[#8A36A7] focus:outline-none"
           />
-          <select
-            value={subtopicCount}
-            onChange={(e) => setSubtopicCount(Number(e.target.value))}
-            aria-label="Number of subtopics"
-            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-[#8A36A7] focus:bg-white focus:ring-1 focus:ring-[#8A36A7] focus:outline-none cursor-pointer"
-          >
-            <option value={3}>3 subtopics</option>
-            <option value={5}>5 subtopics</option>
-            <option value={7}>7 subtopics</option>
-            <option value={10}>10 subtopics</option>
-          </select>
+          <div className="relative inline-block">
+            <select
+              value={subtopicCount}
+              onChange={(e) => setSubtopicCount(Number(e.target.value))}
+              aria-label="Number of subtopics"
+              className="appearance-none rounded-lg border border-slate-200 bg-slate-50 py-2 pl-3.5 pr-9 text-sm text-slate-800 focus:border-[#8A36A7] focus:bg-white focus:ring-1 focus:ring-[#8A36A7] focus:outline-none cursor-pointer"
+            >
+              <option value={3}>3 subtopics</option>
+              <option value={5}>5 subtopics</option>
+              <option value={7}>7 subtopics</option>
+              <option value={10}>10 subtopics</option>
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          </div>
           <button
             type="submit"
             disabled={exploringTopic}

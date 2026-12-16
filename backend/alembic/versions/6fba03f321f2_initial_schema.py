@@ -325,7 +325,7 @@ def upgrade() -> None:
     sa.Column('job_role_id', sa.UUID(), nullable=True),
     sa.Column('subject', sa.String(length=255), nullable=False),
     sa.Column('topic', sa.String(length=255), nullable=False),
-    sa.Column('difficulty', sa.Enum('beginner', 'intermediate', 'advanced', 'expert', name='difficulty_level_enum'), nullable=False),
+    sa.Column('difficulty', sa.Enum('Beginner', 'Intermediate', 'Advanced', 'Expert', name='difficulty_level_enum'), nullable=False),
     sa.Column('interview_round', sa.String(length=100), nullable=False),
     sa.Column('options', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
     sa.Column('expected_answer', sa.Text(), nullable=False),

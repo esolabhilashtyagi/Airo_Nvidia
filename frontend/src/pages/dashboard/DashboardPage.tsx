@@ -100,7 +100,6 @@ export const DashboardPage: React.FC = () => {
     if (t.includes('learning') || t.includes('module')) return '/modules';
     if (t.includes('resume')) return '/resume';
     if (t.includes('test')) return '/testing';
-    if (t.includes('interview')) return '/interviews';
     if (t.includes('practice') || t.includes('question')) return '/question-bank';
     return undefined;
   };
@@ -521,17 +520,26 @@ export const DashboardPage: React.FC = () => {
           </Link>
         </div>
 
-        <div className="p-5 bg-white rounded-xl border border-slate-200 flex flex-col justify-between">
+        <div
+          aria-disabled="true"
+          title="Mock Interview is currently disabled"
+          className="p-5 bg-slate-50/70 rounded-xl border border-slate-200/80 flex flex-col justify-between opacity-65 cursor-not-allowed"
+        >
           <div>
-            <div className="w-10 h-10 rounded-lg bg-violet-50 text-violet-700 flex items-center justify-center mb-3">
-              <Video className="w-5 h-5" />
+            <div className="flex items-center justify-between mb-3">
+              <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center">
+                <Video className="w-5 h-5" />
+              </div>
+              <span className="rounded-full bg-slate-200/80 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                Disabled
+              </span>
             </div>
-            <h4 className="font-semibold text-slate-900 text-sm">Mock Interview</h4>
+            <h4 className="font-semibold text-slate-700 text-sm">Mock Interview</h4>
             <p className="text-xs text-slate-500 mt-1">Practice role-focused technical and behavioral interview questions.</p>
           </div>
-          <Link to="/interviews" className="mt-4 text-xs font-bold text-violet-700 hover:text-violet-800 flex items-center gap-1.5">
-            Launch Simulation <ArrowRight className="w-4 h-4" />
-          </Link>
+          <span className="mt-4 text-xs font-semibold text-slate-400 flex items-center gap-1.5">
+            Currently Unavailable
+          </span>
         </div>
       </div>
 

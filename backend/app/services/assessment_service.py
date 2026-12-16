@@ -589,7 +589,31 @@ class AssessmentService:
 
     @staticmethod
     def _serialize_result(result: AssessmentResult, attempt: AssessmentAttempt) -> AssessmentResultResponse:
+        q_map: Dict[str, Any] = {}
+        if attempt.assessment and getattr(attempt.assessment, "questions", None):
+            for aq in attempt.assessment.questions:
+                if aq.question:
+                    q_map[str(aq.question.id)] = aq.question
+
+        enriched_feedback = []
+        for item in (result.question_feedback or []):
+            entry = dict(item)
+            q = q_map.get(str(entry.get("question_id", "")))
+            if q:
+                entry.setdefault("question_text", q.question_text)
+                if "options" not in entry and q.options:
+                    entry["options"] = [
+                        {
+                            "id": str(opt.get("id", "")),
+                            "text": str(opt.get("text", "")),
+                            "is_correct": bool(opt.get("is_correct")),
+                        }
+                        for opt in q.options
+                    ]
+            enriched_feedback.append(entry)
+
         return AssessmentResultResponse.model_validate(result).model_copy(update={
+            "question_feedback": enriched_feedback,
             "time_spent_seconds": attempt.time_spent_seconds,
             "completed_at": attempt.completed_at,
         })
@@ -881,7 +905,12 @@ class AssessmentService:
                 AssessmentAttempt.id == attempt_id,
                 AssessmentAttempt.candidate_profile_id == candidate_profile_id,
                 AssessmentAttempt.status.in_([AttemptStatus.COMPLETED, AttemptStatus.TIMED_OUT]),
-            ).options(selectinload(AssessmentAttempt.result))
+            ).options(
+                selectinload(AssessmentAttempt.result),
+                selectinload(AssessmentAttempt.assessment)
+                .selectinload(Assessment.questions)
+                .selectinload(AssessmentQuestion.question),
+            )
         )
         if not attempt or not attempt.result:
             raise HTTPException(status_code=404, detail="Assessment result not found")

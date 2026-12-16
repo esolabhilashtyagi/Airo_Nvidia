@@ -16,6 +16,9 @@ class ScoreHistoryItem(BaseModel):
     timestamp: Optional[datetime] = None
     score: Optional[float] = None
     type: str # "assessment" or "mock_interview"
+    attempt_id: Optional[str] = None
+    title: Optional[str] = None
+    passed: Optional[bool] = None
 
 
 class TopicPerformanceItem(BaseModel):

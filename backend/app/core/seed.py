@@ -20,9 +20,22 @@ INITIAL_INDUSTRIES = [
         "categories": ["Software Development", "Cloud & DevOps", "Data & AI", "Cybersecurity"],
         "roles": [
             ("Software Engineer", "Full-stack and backend systems engineering", "Mid-Level"),
+            ("Backend Engineer", "Distributed APIs, databases, and scalable microservices", "Mid-Level"),
             ("Frontend Developer", "Web and client applications engineering", "Mid-Level"),
+            ("Full Stack Engineer", "End-to-end web, API, and database engineering", "Mid-Level"),
+            ("Associate AI Engineer", "LLM integrations, RAG pipelines, and AI product engineering", "Associate"),
+            ("AI / ML Engineer", "Production machine learning, deep learning, and model serving", "Mid-Level"),
+            ("GenAI / LLM Engineer", "Prompt engineering, RAG, fine-tuning, and agentic workflows", "Mid-Level"),
             ("Data Scientist", "Statistical modeling and machine learning applications", "Mid-Level"),
-            ("DevOps Engineer", "CI/CD, container orchestration, and cloud infrastructure", "Senior")
+            ("Data Engineer", "ETL pipelines, data warehouses, and streaming architectures", "Mid-Level"),
+            ("DevOps Engineer", "CI/CD, container orchestration, and cloud infrastructure", "Senior"),
+            ("Site Reliability Engineer (SRE)", "Observability, incident response, and high-availability systems", "Senior"),
+            ("Cloud Architect", "Multi-region cloud design, networking, and security", "Senior"),
+            ("Cybersecurity Engineer", "AppSec, threat modeling, IAM, and penetration testing", "Mid-Level"),
+            ("QA / SDET Engineer", "Test automation frameworks, API testing, and quality gates", "Mid-Level"),
+            ("Mobile Developer (iOS / Android)", "Native and cross-platform mobile application engineering", "Mid-Level"),
+            ("Product Manager", "Product strategy, roadmapping, metrics, and user research", "Mid-Level"),
+            ("Solutions Architect", "Enterprise architecture, integrations, and technical pre-sales", "Senior"),
         ]
     },
     {
