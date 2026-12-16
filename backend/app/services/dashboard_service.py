@@ -321,13 +321,52 @@ class DashboardService:
         for _, event in score_events:
             score_history.append(event)
 
+        topic_agg: Dict[str, Dict[str, float]] = {}
+
         topic_rows = await db.execute(select(
             Question.topic, func.avg(QuestionPracticeLog.score_percentage), func.count(QuestionPracticeLog.id)
         ).join(Question, Question.id == QuestionPracticeLog.question_id).where(
             QuestionPracticeLog.candidate_profile_id == candidate_profile_id,
             QuestionPracticeLog.score_percentage.is_not(None),
-        ).group_by(Question.topic).order_by(func.count(QuestionPracticeLog.id).desc()).limit(12))
-        topic_performance = [TopicPerformanceItem(topic=topic or "Uncategorized", proficiency=round(float(avg), 1) if avg is not None else None, total_questions=count) for topic, avg, count in topic_rows.all()]
+        ).group_by(Question.topic))
+        for topic, avg, count in topic_rows.all():
+            name = topic or "Uncategorized"
+            cnt = int(count or 0)
+            if cnt <= 0 or avg is None:
+                continue
+            bucket = topic_agg.setdefault(name, {"weighted_sum": 0.0, "count": 0.0})
+            bucket["weighted_sum"] += float(avg) * cnt
+            bucket["count"] += cnt
+
+        assess_topics_res = await db.execute(
+            select(AssessmentResult.topic_breakdown)
+            .join(AssessmentAttempt, AssessmentResult.assessment_attempt_id == AssessmentAttempt.id)
+            .where(AssessmentAttempt.candidate_profile_id == candidate_profile_id)
+        )
+        for (tb,) in assess_topics_res.all():
+            if not isinstance(tb, dict):
+                continue
+            for topic_name, stats in tb.items():
+                if not isinstance(stats, dict):
+                    continue
+                evaluated = int(stats.get("evaluated") or stats.get("total") or 0)
+                correct = int(stats.get("correct") or 0)
+                if evaluated <= 0:
+                    continue
+                pct = (correct / evaluated) * 100.0
+                name = str(topic_name or "Uncategorized")
+                bucket = topic_agg.setdefault(name, {"weighted_sum": 0.0, "count": 0.0})
+                bucket["weighted_sum"] += pct * evaluated
+                bucket["count"] += evaluated
+
+        topic_performance = [
+            TopicPerformanceItem(
+                topic=name,
+                proficiency=round(bucket["weighted_sum"] / bucket["count"], 1) if bucket["count"] else None,
+                total_questions=int(bucket["count"]),
+            )
+            for name, bucket in sorted(topic_agg.items(), key=lambda kv: kv[1]["count"], reverse=True)[:12]
+        ]
 
         # 4. Module completion percentage (published, non-archived modules in candidate industry)
         profile_industry_id = await db.scalar(
