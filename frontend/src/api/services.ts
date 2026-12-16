@@ -295,8 +295,10 @@ export const coachApi = {
 };
 
 export const testingApi = {
-  suggestTopics: async (subject: string) => {
+  suggestTopics: async (subject: string, industry?: string, jobRole?: string) => {
     const query = new URLSearchParams({ subject });
+    if (industry?.trim()) query.set('industry', industry.trim());
+    if (jobRole?.trim()) query.set('job_role', jobRole.trim());
     return apiClient<{ suggestions: Array<{ subject: string; topic: string; rationale: string; source: string; understanding_percentage?: number | null; evidence_status: string; suggested_difficulty: string }>; ai_status: string; target_role?: string | null }>(`/testing/suggestions?${query.toString()}`);
   },
   generateQuiz: async (topic: string, numQuestions: number) => apiClient<{

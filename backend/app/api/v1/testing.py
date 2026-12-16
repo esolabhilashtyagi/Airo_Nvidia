@@ -21,10 +21,18 @@ router = APIRouter(prefix="/testing", tags=["Testing Mode"])
 @router.get("/suggestions", response_model=APIResponse[dict])
 async def suggest_testing_topics(
     subject: str | None = Query(default=None, min_length=2, max_length=255),
+    industry: str | None = Query(default=None, max_length=255),
+    job_role: str | None = Query(default=None, max_length=255),
     candidate_profile: CandidateProfile = Depends(get_current_candidate_profile),
     db: AsyncSession = Depends(get_async_db),
 ):
-    suggestions = await TestingSuggestionService.suggest(db, candidate_profile, subject=subject)
+    suggestions = await TestingSuggestionService.suggest(
+        db,
+        candidate_profile,
+        subject=subject,
+        industry_name=industry,
+        job_role=job_role,
+    )
     return APIResponse(data=suggestions, message="Topic recommendations returned with evidence status")
 
 

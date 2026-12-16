@@ -110,6 +110,10 @@ export function TestingPage() {
     return () => { mounted = false; };
   }, [loadAttempt, userSessionKey, requestedAssessmentId, requestedAttemptId]);
 
+  const selectedIndustry = industries.find((item) => item.id === industryId);
+  const industryRoleOptions = getIndustryRoleOptions(selectedIndustry?.name, selectedIndustry?.job_roles ?? []);
+  const selectedRoleTitle = industryRoleOptions.find((opt) => opt.key === (roleKey || roleId))?.title ?? '';
+
   useEffect(() => {
     if (!industryId || subject.trim().length < 2 || active || result) {
       return;
@@ -117,7 +121,7 @@ export function TestingPage() {
     let current = true;
     const timer = window.setTimeout(() => {
       setSuggestionsLoading(true);
-      void testingApi.suggestTopics(subject.trim()).then((response) => {
+      void testingApi.suggestTopics(subject.trim(), selectedIndustry?.name, selectedRoleTitle).then((response) => {
         if (!current) return;
         setTopicSuggestions(response.suggestions);
       }).catch(() => {
@@ -125,7 +129,7 @@ export function TestingPage() {
       }).finally(() => { if (current) setSuggestionsLoading(false); });
     }, 350);
     return () => { current = false; window.clearTimeout(timer); };
-  }, [industryId, subject, active, result]);
+  }, [industryId, selectedIndustry?.name, selectedRoleTitle, subject, active, result]);
 
   useEffect(() => {
     if (!active || !attemptId || result) return;
@@ -256,9 +260,6 @@ export function TestingPage() {
 
   const currentQuestion = active?.questions[index];
   const currentAnswer = currentQuestion ? answers[currentQuestion.id] ?? { selected_options: [], text_response: '', is_marked_for_review: false } : null;
-  const selectedIndustry = industries.find((item) => item.id === industryId);
-  const industryRoleOptions = getIndustryRoleOptions(selectedIndustry?.name, selectedIndustry?.job_roles ?? []);
-  const selectedRoleTitle = industryRoleOptions.find((opt) => opt.key === (roleKey || roleId))?.title ?? '';
   const hasIndustryAndRole = Boolean(industryId && (roleKey || roleId));
   const baseSubjectSuggestions = hasIndustryAndRole
     ? getDynamicSubjectSuggestions(

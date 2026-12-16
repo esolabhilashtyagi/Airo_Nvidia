@@ -115,11 +115,24 @@ export function getDynamicSubjectSuggestions(
   const ind = (industryName || '').toLowerCase();
   let roleSubjects: string[] = [];
 
+  const isTechIndustry =
+    !ind ||
+    ind.includes('information technology') ||
+    ind.includes('software') ||
+    ind.includes('tech') ||
+    ind.includes('it ');
+
   if (ind.includes('human resources')) {
     roleSubjects = [
       'Technical Recruiting', 'Sourcing & Talent Pipelines', 'Structured Interviewing',
       'Employer Branding', 'Candidate Experience', 'Compensation & Total Rewards',
       'HR Compliance & Labor Law', 'People Analytics & Metrics', 'Stakeholder Management',
+    ];
+  } else if (ind.includes('hospitality') || ind.includes('hotel') || ind.includes('tourism')) {
+    roleSubjects = [
+      'Hotel Operations & Front Office', 'Revenue Management (RevPAR & ADR)', 'Guest Experience & Service Recovery',
+      'F&B Operations & Cost Control', 'P&L Management & Budgeting', 'Hospitality Leadership & Staffing',
+      'Housekeeping & Quality Standards', 'Event & Banquet Management', 'Safety, Hygiene & Compliance',
     ];
   } else if (ind.includes('finance') || ind.includes('bank')) {
     roleSubjects = [
@@ -141,44 +154,64 @@ export function getDynamicSubjectSuggestions(
       'Case Frameworks & Profitability', 'Market Sizing & Guesstimates', 'Market Entry Strategy',
       'Operational Restructuring', 'Executive Synthesis', 'Data & Financial Analysis',
     ];
-  } else if (/\b(ai|ml|genai|llm|nlp|scientist|rag)\b/.test(role) || /machine learning|artificial intelligence/.test(role)) {
+  } else if (ind.includes('retail') || ind.includes('ecommerce') || ind.includes('e-commerce')) {
+    roleSubjects = [
+      'Merchandising & Assortment', 'Inventory & Supply Chain', 'Store Operations & P&L',
+      'Omnichannel & E-Commerce Growth', 'Customer Experience & Loyalty', 'Pricing & Promotions',
+    ];
+  } else if (ind.includes('education') || ind.includes('edtech')) {
+    roleSubjects = [
+      'Curriculum Design', 'Instructional Strategy', 'Learning Outcomes & Assessment',
+      'Classroom & Cohort Management', 'EdTech & Student Engagement', 'Academic Leadership',
+    ];
+  } else if (ind.includes('legal')) {
+    roleSubjects = [
+      'Contract Drafting & Review', 'Corporate & Regulatory Compliance', 'Risk Assessment & Governance',
+      'Intellectual Property', 'Dispute Resolution', 'Legal Research & Analysis',
+    ];
+  } else if (ind.includes('operations') || ind.includes('supply chain') || ind.includes('logistics') || ind.includes('manufacturing')) {
+    roleSubjects = [
+      'Supply Chain & Logistics', 'Inventory & Demand Planning', 'Lean & Six Sigma',
+      'Vendor & Procurement Management', 'Quality Control & Safety', 'Process Optimization & KPIs',
+    ];
+  } else if (isTechIndustry && (/\b(ai|ml|genai|llm|nlp|scientist|rag)\b/.test(role) || /machine learning|artificial intelligence/.test(role))) {
     roleSubjects = [
       'LLMs & Transformers', 'RAG & Vector Search', 'Prompt Engineering', 'Python & FastAPI',
       'MLOps & Evaluation', 'Fine-Tuning (LoRA/QLoRA)', 'Agentic Workflows', 'Embeddings & Retrieval',
       'PyTorch & Deep Learning', 'NLP & Tokenization', 'AI Guardrails & Safety', 'System Design',
     ];
-  } else if (/\b(frontend|react|ui|ux|web)\b|ui\/ux/.test(role)) {
+  } else if (isTechIndustry && /\b(frontend|react|ui|ux|web)\b|ui\/ux/.test(role)) {
     roleSubjects = [
       'React & State Management', 'TypeScript', 'JavaScript Internals', 'Web Performance',
       'Browser & DOM', 'CSS Architecture', 'Next.js & SSR', 'Accessibility (a11y)',
       'Frontend System Design', 'Testing (Vitest/Playwright)', 'REST & GraphQL',
     ];
-  } else if (/\b(devops|sre|cloud|platform)\b|site reliability/.test(role)) {
+  } else if (isTechIndustry && (/\b(devops|sre|cloud|platform)\b|site reliability/.test(role))) {
     roleSubjects = [
       'Kubernetes', 'Docker & Containers', 'CI/CD & GitHub Actions', 'Terraform & IaC',
       'AWS / GCP / Azure', 'Linux & Networking', 'Observability (Prometheus/Grafana)',
       'Ansible & Config Management', 'Helm & Service Mesh', 'Shell Scripting & Python',
       'DevSecOps & IAM', 'Load Balancing, DNS & TLS', 'Incident Response & SLAs',
     ];
-  } else if (/\b(data|analytics|bi)\b/.test(role)) {
+  } else if (isTechIndustry && /\b(data|analytics|bi)\b/.test(role)) {
     roleSubjects = [
       'SQL & Query Optimization', 'Data Warehousing', 'ETL & ELT Pipelines', 'Apache Spark',
       'Kafka & Streaming', 'Python & Pandas', 'Data Modeling', 'dbt & Airflow',
       'Statistics & A/B Testing', 'NoSQL & Columnar DBs',
     ];
-  } else if (/\b(security|cyber|infosec)\b/.test(role)) {
+  } else if (isTechIndustry && /\b(security|cyber|infosec)\b/.test(role)) {
     roleSubjects = [
       'OWASP Top 10', 'IAM & OAuth2 / OIDC', 'Cryptography & TLS', 'Network Security',
       'Threat Modeling', 'Cloud Security', 'Kubernetes Security', 'SIEM & Incident Response',
     ];
-  } else if (/\b(software|backend|full stack|architect|mobile|qa|sdet|product|manager)\b/.test(role)) {
+  } else if (isTechIndustry && /\b(software|backend|full stack|architect|mobile|qa|sdet|developer|engineer|product)\b/.test(role)) {
     roleSubjects = [
       'System Design', 'Data Structures & Algorithms', 'Distributed Systems', 'Databases & SQL',
       'REST & GraphQL APIs', 'Concurrency & OS', 'Caching (Redis)', 'Message Queues (Kafka)',
       'Microservices', 'Testing & CI/CD', 'Design Patterns & OOP', 'Cloud Fundamentals',
     ];
   } else if (industryName) {
-    roleSubjects = ['Core Domain Fundamentals', 'Problem Solving', 'System & Process Design', 'Case Studies'];
+    roleSubjects = ['Core Domain Fundamentals', 'Operations & Strategy', 'Problem Solving', 'Leadership & Stakeholder Management', 'Case Studies'];
   }
 
   const seen = new Set<string>();
@@ -295,6 +328,15 @@ export function getDynamicInterviewRounds(
       'Case Scenario',
       'Compliance & Regulatory',
       'Operations & Problem Solving',
+      'Behavioral',
+      'HR',
+    ];
+  } else if (ind.includes('hospitality') || ind.includes('hotel') || ind.includes('tourism')) {
+    contextual = [
+      'Operations & Guest Experience',
+      'Revenue Management & P&L',
+      'Situational & Service Recovery',
+      'Leadership & Team Management',
       'Behavioral',
       'HR',
     ];
