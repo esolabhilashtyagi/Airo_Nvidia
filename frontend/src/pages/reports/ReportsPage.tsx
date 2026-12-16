@@ -105,7 +105,13 @@ export function ReportsPage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-5"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-50 text-violet-700"><Activity className="h-5 w-5" /></span><div><h2 className="font-semibold text-slate-950">Score history</h2><p className="mt-1 text-sm text-slate-500">Click an assessment to open its full question-by-question report.</p></div></div>
         {data.score_history.length ? (
           <div className="mt-4 divide-y divide-slate-100">
-            {data.score_history.map((item, index) => {
+            {[...data.score_history]
+              .sort((a, b) => {
+                const ta = a.timestamp ? new Date(a.timestamp).getTime() : 0;
+                const tb = b.timestamp ? new Date(b.timestamp).getTime() : 0;
+                return tb - ta;
+              })
+              .map((item, index) => {
               const label = item.title || item.type.replaceAll('_', ' ');
               const content = (
                 <>

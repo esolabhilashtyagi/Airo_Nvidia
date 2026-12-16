@@ -3,7 +3,7 @@ from typing import Any, Dict, List
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.assessment import AssessmentAttempt, AssessmentResult
+from app.models.assessment import Assessment, AssessmentAttempt, AssessmentResult
 from app.models.candidate import CandidateProfile
 from app.models.interview import InterviewEvaluation, InterviewStatus, MockInterview
 from app.models.module import CandidateModuleProgress, Module
@@ -201,7 +201,7 @@ class DashboardService:
                 if key in activity_by_date:
                     activity_by_date[key]["questions"] += 1
         assess_dates_q = (
-            select(AssessmentAttempt.completed_at, Assessment.num_questions)
+            select(AssessmentAttempt.completed_at, Assessment.total_questions)
             .join(Assessment, AssessmentAttempt.assessment_id == Assessment.id)
             .where(
                 AssessmentAttempt.candidate_profile_id == candidate_profile_id,
@@ -209,12 +209,12 @@ class DashboardService:
                 AssessmentAttempt.completed_at >= datetime.combine(today - timedelta(days=6), datetime.min.time(), tzinfo=timezone.utc),
             )
         )
-        for completed_at, num_q in (await db.execute(assess_dates_q)).all():
+        for completed_at, total_q in (await db.execute(assess_dates_q)).all():
             if completed_at:
                 dt_utc = completed_at.replace(tzinfo=timezone.utc) if completed_at.tzinfo is None else completed_at.astimezone(timezone.utc)
                 key = dt_utc.date().isoformat()
                 if key in activity_by_date:
-                    activity_by_date[key]["questions"] += int(num_q or 1)
+                    activity_by_date[key]["questions"] += int(total_q or 1)
 
         # 14-day and 6-month accurate activity buckets (practice logs + completed assessments)
         activity_14d = [
