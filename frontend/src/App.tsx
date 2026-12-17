@@ -25,21 +25,21 @@ const ModuleManagementPage = lazy(() => import('./pages/admin/ModuleManagementPa
 const QuestionTaxonomyPage = lazy(() => import('./pages/admin/QuestionTaxonomyPage').then((module) => ({ default: module.QuestionTaxonomyPage })));
 
 const ROUTE_TITLES: Array<[RegExp, string]> = [
-  [/^\/login$/, 'Sign In — AAIRO'],
-  [/^\/register$/, 'Create Account — AAIRO'],
-  [/^\/forgot-password$/, 'Forgot Password — AAIRO'],
-  [/^\/reset-password$/, 'Reset Password — AAIRO'],
-  [/^\/dashboard$/, 'Overview — AAIRO'],
-  [/^\/onboarding$/, 'Candidate Setup — AAIRO'],
-  [/^\/profile$/, 'Candidate Profile — AAIRO'],
-  [/^\/resume(?:\/.*)?$/, 'Resume Studio — AAIRO'],
-  [/^\/question-bank$/, 'Question Bank — AAIRO'],
-  [/^\/modules$/, 'Learning Modules — AAIRO'],
-  [/^\/coach$|^\/roadmap$/, 'Career Coach — AAIRO'],
-  [/^\/testing$/, 'Timed Assessments — AAIRO'],
-  [/^\/interviews$/, 'Mock Interviews — AAIRO'],
-  [/^\/reports$/, 'Reports — AAIRO'],
-  [/^\/admin(?:\/.*)?$/, 'Admin Console — AAIRO'],
+  [/^\/login$/, 'Sign In — Shikvya'],
+  [/^\/register$/, 'Create Account — Shikvya'],
+  [/^\/forgot-password$/, 'Forgot Password — Shikvya'],
+  [/^\/reset-password$/, 'Reset Password — Shikvya'],
+  [/^\/dashboard$/, 'Overview — Shikvya'],
+  [/^\/onboarding$/, 'Candidate Setup — Shikvya'],
+  [/^\/profile$/, 'Candidate Profile — Shikvya'],
+  [/^\/resume(?:\/.*)?$/, 'Resume Studio — Shikvya'],
+  [/^\/question-bank$/, 'Question Bank — Shikvya'],
+  [/^\/modules$/, 'Learning Modules — Shikvya'],
+  [/^\/coach$|^\/roadmap$/, 'Career Coach — Shikvya'],
+  [/^\/testing$/, 'Timed Assessments — Shikvya'],
+  [/^\/interviews$/, 'Mock Interviews — Shikvya'],
+  [/^\/reports$/, 'Reports — Shikvya'],
+  [/^\/admin(?:\/.*)?$/, 'Admin Console — Shikvya'],
 ];
 
 function RouteTitleSync() {

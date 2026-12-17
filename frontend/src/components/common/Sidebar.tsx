@@ -77,7 +77,7 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onNavigate?: () => void }
   ];
   const isMyLearningChildActive = myLearningSubItems.some((sub) => !sub.disabled && pathname.startsWith(sub.to));
 
-  const preparationBottomItems = [
+  const preparationBottomItems: Array<{ name: string; to: string; icon: typeof SquareUser; disabled?: boolean }> = [
     { name: 'My Performance', to: '/reports', icon: SquareUser },
     { name: 'Settings', to: '/profile', icon: Settings2 },
   ];
@@ -100,12 +100,8 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onNavigate?: () => void }
         {/* Brand Header */}
         <div className="h-16 flex items-center px-5 border-b border-slate-200/80 gap-3">
           <div className="min-w-0">
-            <img
-              src="/aairo-edu-logo.png"
-              alt="AAIRO edu"
-              className="h-7 w-auto max-w-[150px] object-contain object-left"
-            />
-            <p className="text-[10px] leading-tight text-slate-500 mt-0.5">Career Learning Platform</p>
+            <span className="block text-2xl font-extrabold tracking-tight leading-none bg-gradient-to-r from-[#6F2DBD] to-[#8A36A7] bg-clip-text text-transparent">Shikvya</span>
+            <p className="text-[11px] font-medium leading-tight text-slate-500 mt-1">Master Skills. Ace Every Interview.</p>
           </div>
           <button type="button" aria-label="Close navigation menu" onClick={onNavigate} className="ml-auto rounded-lg p-2 text-slate-500 hover:bg-violet-50 hover:text-violet-700 md:hidden">
             <X className="h-4 w-4" />
@@ -193,17 +189,29 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onNavigate?: () => void }
               </div>
             )}
 
-            {preparationBottomItems.map((item) => (
-              <NavLink
-                key={item.name}
-                to={item.to}
-                onClick={handleModuleClick}
-                className={({ isActive }) => topLevelLinkClass(isActive)}
-              >
-                <item.icon strokeWidth={1.75} className="h-[18px] w-[18px] shrink-0" />
-                <span>{item.name}</span>
-              </NavLink>
-            ))}
+            {preparationBottomItems.map((item) =>
+              item.disabled ? (
+                <div
+                  key={item.name}
+                  aria-disabled="true"
+                  title="Coming soon"
+                  className="flex items-center gap-3 px-3 py-2 rounded-lg text-[15px] font-medium text-slate-400 opacity-60 cursor-not-allowed select-none"
+                >
+                  <item.icon strokeWidth={1.75} className="h-[18px] w-[18px] shrink-0" />
+                  <span>{item.name}</span>
+                </div>
+              ) : (
+                <NavLink
+                  key={item.name}
+                  to={item.to}
+                  onClick={handleModuleClick}
+                  className={({ isActive }) => topLevelLinkClass(isActive)}
+                >
+                  <item.icon strokeWidth={1.75} className="h-[18px] w-[18px] shrink-0" />
+                  <span>{item.name}</span>
+                </NavLink>
+              )
+            )}
           </div>
 
           {/* Administrator Section */}

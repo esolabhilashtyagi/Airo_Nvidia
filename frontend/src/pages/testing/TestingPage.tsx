@@ -115,6 +115,26 @@ export function TestingPage() {
   const selectedRoleTitle = industryRoleOptions.find((opt) => opt.key === (roleKey || roleId))?.title ?? '';
 
   useEffect(() => {
+    if (!requestedTopic || industries.length === 0) return;
+    if (!industryId) {
+      const matchedInd =
+        industries.find((ind) => ind.id === profile?.industry_id) ??
+        industries[0];
+      if (matchedInd) {
+        setIndustryId(matchedInd.id);
+        if (!roleId) {
+          const targetRoleLow = (profile?.target_role ?? '').trim().toLowerCase();
+          const matchedRole = matchedInd.job_roles.find((r) => r.title.toLowerCase() === targetRoleLow) ?? matchedInd.job_roles[0];
+          if (matchedRole) setRoleId(matchedRole.id);
+        }
+      }
+    }
+    if (!subject) setSubject('Core Domain Fundamentals');
+    if (!difficulty) setDifficulty('intermediate');
+    if (!roundChoice) setRoundChoice('Technical');
+  }, [requestedTopic, industries, profile, industryId, roleId, subject, difficulty, roundChoice]);
+
+  useEffect(() => {
     if (!industryId || subject.trim().length < 2 || active || result) {
       return;
     }
@@ -199,9 +219,11 @@ export function TestingPage() {
     }
     try {
       setConfiguring(true);
+      const isUuid = (val: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+      const fallbackRoleId = selectedIndustry?.job_roles[0]?.id ?? null;
       const configured = await testingApi.configure({
         industry_id: industryId,
-        job_role_id: roleId || null,
+        job_role_id: roleId && isUuid(roleId) ? roleId : fallbackRoleId,
         subject: subject || null,
         topic: topic || null,
         difficulty: difficulty || null,

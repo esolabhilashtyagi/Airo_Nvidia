@@ -142,9 +142,9 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 4 Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {overview?.metrics?.map((metric, i) => {
+      {/* 3 Metric Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        {overview?.metrics?.filter((metric) => !metric.title.toLowerCase().includes('mock interview')).map((metric, i) => {
           const isReadiness = metric.title.toLowerCase().includes('interview readiness');
           const isLearning = metric.title.toLowerCase().includes('learning') || isReadiness;
           const title = isReadiness ? 'Learning Progress' : metric.title;
@@ -450,8 +450,10 @@ export const DashboardPage: React.FC = () => {
           Weighted average of available evidence. Missing assessments are excluded, not counted as zero. Current evidence coverage: {overview?.readiness_factors?.coverage_percent ?? 0}%.
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-          {Object.entries(overview?.readiness_factors?.components ?? {}).map(([key, component]) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {Object.entries(overview?.readiness_factors?.components ?? {})
+            .filter(([key, component]) => !key.toLowerCase().includes('mock') && !component.label.toLowerCase().includes('mock'))
+            .map(([key, component]) => {
             const pct = component.included && component.score_percent !== null ? Math.round(component.score_percent) : 0;
             return (
               <div key={key} className="flex flex-col justify-between p-3.5 bg-slate-50/70 rounded-xl border border-slate-200/70">

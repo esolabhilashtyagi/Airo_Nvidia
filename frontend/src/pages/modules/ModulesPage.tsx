@@ -21,12 +21,13 @@ export function ModulesPage() {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQuery = searchParams.get('q') ?? '';
+  const initialExploreTopic = searchParams.get('explore') ?? '';
   const [modules, setModules] = useState<Module[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [savingLesson, setSavingLesson] = useState('');
-  const [broadTopic, setBroadTopic] = useState('');
+  const [broadTopic, setBroadTopic] = useState(initialExploreTopic);
   const [subtopicCount, setSubtopicCount] = useState<number>(5);
   const [moduleSearch, setModuleSearch] = useState(initialQuery);
   const [debouncedSearch, setDebouncedSearch] = useState(initialQuery);
@@ -112,7 +113,25 @@ export function ModulesPage() {
   );
   const showCatalogModules = true;
   const showSidebar = true;
-  const filteredModules = modules.filter((m) => !dismissedModuleIds.includes(m.id));
+  const filteredModules = modules.filter((m) => {
+    if (dismissedModuleIds.includes(m.id)) return false;
+    if (debouncedSearch) {
+      const q = debouncedSearch.toLowerCase();
+      const matchesText =
+        m.title.toLowerCase().includes(q) ||
+        (m.description ?? '').toLowerCase().includes(q);
+      if (!matchesText) return false;
+    }
+    if (statusFilter) {
+      const pct = Math.round(m.completion_percentage);
+      const isCompleted = pct >= 100 || m.progress_status === 'completed';
+      const isNotStarted = pct === 0 && m.progress_status !== 'completed' && m.progress_status !== 'in_progress';
+      if (statusFilter === 'completed' && !isCompleted) return false;
+      if (statusFilter === 'not_started' && !isNotStarted) return false;
+      if (statusFilter === 'in_progress' && (isCompleted || isNotStarted)) return false;
+    }
+    return true;
+  });
   const hasMoreModules = modules.length >= limit;
 
   // Re-hydrate user-scoped storage when auth user loads/changes (prevents anon->userKey from wiping saved topics)
@@ -593,9 +612,16 @@ export function ModulesPage() {
 
                 const gridClass = hasSelection
                   ? 'space-y-3'
-                  : 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3';
+                  : 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4';
 
-                    return (
+                    return !hasSelection ? (
+                      <div className={gridClass}>
+                        {notDoneTopics.map(renderTopicCard)}
+                        {notDoneModules.map(renderModuleCard)}
+                        {doneTopics.map(renderTopicCard)}
+                        {doneModules.map(renderModuleCard)}
+                      </div>
+                    ) : (
                       <>
                         {(notDoneTopics.length > 0 || notDoneModules.length > 0) && (
                           <div className="space-y-3">

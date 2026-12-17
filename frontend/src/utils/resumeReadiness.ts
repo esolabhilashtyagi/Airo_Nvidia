@@ -114,7 +114,7 @@ export function calculateResumeReadiness(rawText: string, parsed: ResumeParsedDa
       maxScore: 15,
       evidence: `${wordCount} words · ${lines.length} non-empty lines${hasCorruption ? ' · replacement characters found' : ''}${duplicateLines ? ' · duplicate lines found' : ''}${hasOverlongLine ? ' · unusually long line found' : ''}`,
       explanation: readabilityDeductions.length === 0
-        ? null
+        ? undefined
         : `Deducted for ${readabilityDeductions.join(', ')}.`,
     },
     {
@@ -123,7 +123,7 @@ export function calculateResumeReadiness(rawText: string, parsed: ResumeParsedDa
       maxScore: 10,
       evidence: `${email ? 'Email found' : 'Email not detected'} · ${phone ? 'Phone found' : 'Phone not detected'}`,
       explanation: email && phone
-        ? null
+        ? undefined
         : `Missing ${!email && !phone ? 'email & phone' : !email ? 'email' : 'phone'} — add contact & profile links at the top.`,
     },
     {
@@ -132,7 +132,7 @@ export function calculateResumeReadiness(rawText: string, parsed: ResumeParsedDa
       maxScore: 15,
       evidence: `${sectionNames.length}/5 detected${sectionNames.length ? `: ${sectionNames.join(', ')}` : ''}`,
       explanation: missingSections.length === 0
-        ? null
+        ? undefined
         : `Missing ${missingSections.join(', ')} — add clear reverse-chronological section headings.`,
     },
     {
@@ -141,7 +141,7 @@ export function calculateResumeReadiness(rawText: string, parsed: ResumeParsedDa
       maxScore: impactMax,
       evidence: `${measurableLines} line${measurableLines === 1 ? '' : 's'} with numeric evidence detected`,
       explanation: measurableLines >= 3
-        ? null
+        ? undefined
         : `${measurableLines}/3 quantified bullets — add real metrics (%, time, scale) and action verbs.`,
     },
     {
@@ -150,7 +150,7 @@ export function calculateResumeReadiness(rawText: string, parsed: ResumeParsedDa
       maxScore: skillsMax,
       evidence: `${skillCount} extracted skill${skillCount === 1 ? '' : 's'}`,
       explanation: skillCount >= 5
-        ? null
+        ? undefined
         : `${skillCount}/5 skills detected — categorize skills and support them in bullets.`,
     },
   ];

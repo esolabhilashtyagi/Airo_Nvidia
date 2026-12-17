@@ -1050,7 +1050,7 @@ export function CoachPage() {
                                       to={
                                         task.module_id
                                           ? `/modules?moduleId=${encodeURIComponent(task.module_id)}`
-                                          : `/modules?q=${encodeURIComponent(task.title)}`
+                                          : `/modules?explore=${encodeURIComponent(task.title)}`
                                       }
                                       className="inline-flex items-center gap-1 rounded-md bg-violet-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-violet-800"
                                     >
@@ -1061,13 +1061,7 @@ export function CoachPage() {
                                       to={`/testing?topic=${encodeURIComponent(task.title)}`}
                                       className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                                     >
-                                      Practice
-                                    </Link>
-                                    <Link
-                                      to={`/question-bank?q=${encodeURIComponent(task.title)}`}
-                                      className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                                    >
-                                      Quick quiz
+                                      Practice Quiz
                                     </Link>
                                     <button
                                       type="button"
