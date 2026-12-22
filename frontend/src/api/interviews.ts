@@ -18,6 +18,8 @@ export interface InterviewReport {
     question: string;
     candidate_answer: string;
     refined_answer?: string | null;
+    model_answer_summary?: string | null;
+    score?: number | null;
   }>;
 }
 export const interviewsApi = {

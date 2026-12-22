@@ -16,6 +16,9 @@ class InterviewSetupRequest(BaseModel):
     duration_minutes: int = Field(default=15, ge=5, le=60)
     number_of_questions: int = Field(default=5, ge=1, le=20)
     mode: str = Field(default="text", pattern="^(text|voice)$")
+    years_of_experience: Optional[int] = Field(default=None, ge=0, le=50)
+    question_source_mode: str = Field(default="standard", pattern="^(standard|live_scrape|gemini_hunt)$")
+    job_description: Optional[str] = Field(default=None, max_length=10000)
 
 
 class InterviewSessionResponse(BaseModel):
@@ -47,6 +50,8 @@ class InterviewResponseReview(BaseModel):
     question: str
     candidate_answer: str
     refined_answer: Optional[str] = None
+    model_answer_summary: Optional[str] = None
+    score: Optional[float] = None
 
 
 class InterviewReportResponse(BaseModel):

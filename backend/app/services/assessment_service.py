@@ -155,33 +155,124 @@ class AssessmentService:
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail="Difficulty is invalid") from exc
 
-        query = query.order_by(func.random() if request.randomize_questions else Question.created_at, Question.id).limit(request.num_questions)
-        result = await db.execute(query)
-        selected_questions = result.scalars().all()
-
+        selected_questions = []
         generated_questions: List[GeneratedAssessmentQuestion] = []
-        missing_count = request.num_questions - len(selected_questions)
-        if missing_count:
-            provider = get_ai_provider()
-            if not provider.is_available():
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Only {len(selected_questions)} published questions match this configuration; {request.num_questions} were requested.",
+        source_mode = getattr(request, "question_source_mode", "standard") or "standard"
+        role_title = role.title if role else target_role or "General role"
+
+        if source_mode in {"live_scrape", "gemini_hunt"}:
+            from app.services.interview_intelligence_bridge import InterviewIntelligenceBridge
+            jd_text = (getattr(request, "job_description", None) or "").strip()
+            if not jd_text:
+                jd_payload = await InterviewIntelligenceBridge.generate_job_description(
+                    role=role_title,
+                    company=getattr(request, "company_name", None),
+                    years_of_experience=getattr(request, "years_of_experience", None),
+                    industry=industry.name,
                 )
-            practice_performance = await AssessmentService._candidate_topic_practice_context(
-                db, candidate_profile.id
-            )
-            generated_questions = await AssessmentService.generate_assessment_questions(
-                request=request,
-                industry_name=industry.name,
-                role_title=role.title if role else target_role or "General role",
-                existing_questions=[question.question_text for question in selected_questions],
-                number_of_questions=missing_count,
-                candidate_experience=AssessmentService._candidate_experience_context(candidate_profile),
-                candidate_skills=[str(skill) for skill in (candidate_profile.key_skills or [])[:30]],
-                practice_performance=practice_performance,
-                required_skill=required_skill.name[:255] if required_skill else None,
-            )
+                jd_text = jd_payload.get("job_description", "")
+
+            if source_mode == "live_scrape":
+                try:
+                    await InterviewIntelligenceBridge.trigger_live_scrape(
+                        company=getattr(request, "company_name", None),
+                        role=role_title,
+                        category=request.subject or request.interview_round,
+                        max_results=request.num_questions,
+                    )
+                except Exception:
+                    pass
+                scraped_items, _ = InterviewIntelligenceBridge.list_questions(
+                    company=getattr(request, "company_name", None),
+                    role=role_title,
+                    limit=request.num_questions,
+                )
+                for item in scraped_items[:request.num_questions]:
+                    diff_str = (item.difficulty or "medium").strip().lower()
+                    diff_enum = DifficultyLevel(diff_str) if diff_str in {"easy", "medium", "hard"} else DifficultyLevel.MEDIUM
+                    generated_questions.append(
+                        GeneratedAssessmentQuestion(
+                            question_text=item.question_text,
+                            question_type=QuestionType.SHORT_ANSWER,
+                            difficulty=diff_enum,
+                            subject=request.subject or item.category or role_title,
+                            topic=request.topic or item.category or (request.interview_round or "Live Interview"),
+                            options=[],
+                            correct_answer=item.sample_answer or "Evaluate candidate's explanation of key concepts, trade-offs, and practical examples.",
+                            explanation=f"Live scraped from {item.source_platform}" + (f" ({item.company})" if item.company else ""),
+                        )
+                    )
+                missing_count = request.num_questions - len(generated_questions)
+                if missing_count > 0:
+                    provider = get_ai_provider()
+                    if provider.is_available():
+                        extra = await AssessmentService.generate_assessment_questions(
+                            request=request,
+                            industry_name=industry.name,
+                            role_title=role_title,
+                            existing_questions=[q.question_text for q in generated_questions],
+                            number_of_questions=missing_count,
+                            candidate_experience=AssessmentService._candidate_experience_context(candidate_profile),
+                            candidate_skills=[str(skill) for skill in (candidate_profile.key_skills or [])[:30]],
+                            required_skill=required_skill.name[:255] if required_skill else None,
+                            job_description=jd_text,
+                        )
+                        generated_questions.extend(extra)
+                    elif not generated_questions:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail="No live scraped questions found for this role/company and AI fallback is unavailable.",
+                        )
+            else:
+                # gemini_hunt mode
+                provider = get_ai_provider()
+                if not provider.is_available():
+                    raise HTTPException(
+                        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                        detail="Gemini AI hunt is unavailable; check the configured AI provider.",
+                    )
+                practice_performance = await AssessmentService._candidate_topic_practice_context(
+                    db, candidate_profile.id
+                )
+                generated_questions = await AssessmentService.generate_assessment_questions(
+                    request=request,
+                    industry_name=industry.name,
+                    role_title=role_title,
+                    existing_questions=[],
+                    number_of_questions=request.num_questions,
+                    candidate_experience=AssessmentService._candidate_experience_context(candidate_profile),
+                    candidate_skills=[str(skill) for skill in (candidate_profile.key_skills or [])[:30]],
+                    practice_performance=practice_performance,
+                    required_skill=required_skill.name[:255] if required_skill else None,
+                    job_description=jd_text,
+                )
+        else:
+            query = query.order_by(func.random() if request.randomize_questions else Question.created_at, Question.id).limit(request.num_questions)
+            result = await db.execute(query)
+            selected_questions = result.scalars().all()
+
+            missing_count = request.num_questions - len(selected_questions)
+            if missing_count:
+                provider = get_ai_provider()
+                if not provider.is_available():
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"Only {len(selected_questions)} published questions match this configuration; {request.num_questions} were requested.",
+                    )
+                practice_performance = await AssessmentService._candidate_topic_practice_context(
+                    db, candidate_profile.id
+                )
+                generated_questions = await AssessmentService.generate_assessment_questions(
+                    request=request,
+                    industry_name=industry.name,
+                    role_title=role_title,
+                    existing_questions=[question.question_text for question in selected_questions],
+                    number_of_questions=missing_count,
+                    candidate_experience=AssessmentService._candidate_experience_context(candidate_profile),
+                    candidate_skills=[str(skill) for skill in (candidate_profile.key_skills or [])[:30]],
+                    practice_performance=practice_performance,
+                    required_skill=required_skill.name[:255] if required_skill else None,
+                )
 
         new_assessment = Assessment(
             title=f"{request.difficulty or 'Mixed difficulty'} Assessment — {request.interview_round or 'General practice'}",

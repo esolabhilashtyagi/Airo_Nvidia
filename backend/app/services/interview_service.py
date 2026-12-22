@@ -67,8 +67,6 @@ class InterviewService:
         candidate_profile: CandidateProfile,
         request: InterviewSetupRequest,
     ) -> InterviewSessionResponse:
-        if request.mode == "voice":
-            raise HTTPException(status_code=503, detail="Voice interview is unavailable because no speech provider is configured. Text mode is available.")
         industry_id = request.industry_id or candidate_profile.industry_id
         if not industry_id:
             raise HTTPException(status_code=422, detail="Select an industry before starting an interview.")
@@ -103,7 +101,112 @@ class InterviewService:
         # approved match, create interview-scoped questions through the configured AI provider;
         # never insert generated content into the editorial question bank.
         question_sources: List[tuple[str, Optional[uuid.UUID], str]]
-        if bank_questions:
+        source_mode = getattr(request, "question_source_mode", "standard") or "standard"
+
+        if source_mode in {"live_scrape", "gemini_hunt"}:
+            from app.services.interview_intelligence_bridge import InterviewIntelligenceBridge
+            jd_text = (getattr(request, "job_description", None) or "").strip()
+            if not jd_text:
+                jd_payload = await InterviewIntelligenceBridge.generate_job_description(
+                    role=request.job_role.strip(),
+                    company=request.target_company,
+                    years_of_experience=getattr(request, "years_of_experience", None),
+                    industry=industry.name,
+                )
+                jd_text = jd_payload.get("job_description", "")
+
+            if source_mode == "live_scrape":
+                try:
+                    await InterviewIntelligenceBridge.trigger_live_scrape(
+                        company=request.target_company,
+                        role=request.job_role.strip(),
+                        category=request.interview_round,
+                        max_results=request.number_of_questions,
+                    )
+                except Exception:
+                    pass
+                scraped_items, _ = InterviewIntelligenceBridge.list_questions(
+                    company=request.target_company,
+                    role=request.job_role.strip(),
+                    limit=request.number_of_questions * 3,
+                )
+                non_coding_items = [
+                    item for item in scraped_items
+                    if "coding" not in (item.category or "").lower()
+                    and "dsa" not in (item.category or "").lower()
+                    and "leetcode" not in (item.source_platform or "").lower()
+                    and "write a function" not in (item.question_text or "").lower()
+                    and "implement a" not in (item.question_text or "").lower()
+                ]
+                question_sources = [
+                    (item.question_text, None, "ai_generated")
+                    for item in non_coding_items[:request.number_of_questions]
+                ]
+                if len(question_sources) < request.number_of_questions:
+                    missing = request.number_of_questions - len(question_sources)
+                    provider = get_ai_provider()
+                    if provider.is_available():
+                        prompt = PromptManager.get_interview_questions_prompt(
+                            role=request.job_role.strip(),
+                            industry=industry.name,
+                            round_type=request.interview_round,
+                            difficulty=request.difficulty,
+                            experience_level=request.experience_level,
+                            number_of_questions=missing,
+                        )
+                        if jd_text:
+                            prompt += f"\n\nJob Description & Needed Skills:\n{jd_text[:3000]}"
+                        response = await provider.generate_structured(
+                            prompt=prompt,
+                            response_schema=GeneratedInterviewQuestionSet,
+                        )
+                        if response.is_success and response.structured_data:
+                            generated = GeneratedInterviewQuestionSet.model_validate(response.structured_data)
+                            for item in generated.questions:
+                                question_sources.append((" ".join(item.question_text.split()), None, "ai_generated"))
+                    if not question_sources:
+                        raise HTTPException(
+                            status_code=400,
+                            detail="No live scraped questions found for this role/company and AI fallback is unavailable.",
+                        )
+            else:
+                # gemini_hunt mode
+                provider = get_ai_provider()
+                if not provider.is_available():
+                    raise HTTPException(
+                        status_code=503,
+                        detail="Gemini AI hunt is unavailable; check the configured AI provider.",
+                    )
+                prompt = PromptManager.get_interview_questions_prompt(
+                    role=request.job_role.strip(),
+                    industry=industry.name,
+                    round_type=request.interview_round,
+                    difficulty=request.difficulty,
+                    experience_level=request.experience_level,
+                    number_of_questions=request.number_of_questions,
+                )
+                if request.target_company:
+                    prompt += f"\nTarget Company: {request.target_company.strip()} — tailor questions to this company's interview style."
+                if getattr(request, "years_of_experience", None) is not None:
+                    prompt += f"\nYears of Experience (YOE): {request.years_of_experience} years."
+                if jd_text:
+                    prompt += f"\n\nJob Description & Needed Skills:\n{jd_text[:3000]}"
+                try:
+                    response = await provider.generate_structured(
+                        prompt=prompt,
+                        response_schema=GeneratedInterviewQuestionSet,
+                    )
+                    if not response.is_success or not response.structured_data:
+                        raise ValueError("AI provider returned no valid generated question set")
+                    generated = GeneratedInterviewQuestionSet.model_validate(response.structured_data)
+                    texts = [" ".join(item.question_text.split()) for item in generated.questions]
+                    question_sources = [(text, None, "ai_generated") for text in texts]
+                except Exception as exc:
+                    raise HTTPException(
+                        status_code=503,
+                        detail="Gemini AI hunt could not produce a valid interview question set.",
+                    ) from exc
+        elif bank_questions:
             question_sources = [
                 (question.question_text, question.id, question.source_provenance.value)
                 for question in bank_questions
@@ -434,11 +537,26 @@ class InterviewService:
                 continue
             item = evaluations_by_question.get(question_number, {})
             refined_answer = item.get("refined_answer") if isinstance(item, dict) else None
+            model_answer_summary = item.get("model_answer_summary") if isinstance(item, dict) else None
+            raw_score = item.get("score") if isinstance(item, dict) else None
+            score = float(raw_score) if isinstance(raw_score, (int, float)) and not isinstance(raw_score, bool) else None
+            cleaned_refined = refined_answer.strip() if isinstance(refined_answer, str) and refined_answer.strip() else None
+            cleaned_model = model_answer_summary.strip() if isinstance(model_answer_summary, str) and model_answer_summary.strip() else None
+            clamped_score = max(0.0, min(100.0, score)) if score is not None else None
+            refined_lower = (cleaned_refined or "").lower()
+            is_non_answer = any(
+                phrase in refined_lower
+                for phrase in ("i don't know", "i do not know", "can't hear", "cannot hear", "no answer", "not sure")
+            )
+            if cleaned_model and (not cleaned_refined or is_non_answer or (clamped_score is not None and clamped_score <= 20 and len(cleaned_refined) < 80)):
+                cleaned_refined = cleaned_model
             responses.append(InterviewResponseReview(
                 question_number=question_number,
                 question=question.question_text,
                 candidate_answer=question.response.candidate_answer,
-                refined_answer=refined_answer.strip() if isinstance(refined_answer, str) and refined_answer.strip() else None,
+                refined_answer=cleaned_refined or cleaned_model,
+                model_answer_summary=cleaned_model,
+                score=clamped_score,
             ))
         return InterviewReportResponse(
             id=evaluation.id,

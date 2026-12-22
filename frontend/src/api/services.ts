@@ -350,6 +350,31 @@ export const testingApi = {
 };
 
 export const interviewsApi = {
+  generateJd: async (payload: { job_role: string; target_company?: string; years_of_experience?: number; industry?: string }) =>
+    apiClient<{ job_description: string; needed_skills: string[]; source: string }>('/interviews/generate-jd', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  initVoiceSession: async (interviewId: string, payload: { jd_data?: string; resume_data?: string; interview_time?: number }) =>
+    apiClient<{
+      voice_agent_enabled: boolean;
+      base_url?: string;
+      session_id?: string;
+      session_token?: string;
+      voice_name?: string;
+      language?: string;
+      ice_servers?: RTCIceServer[];
+      reason?: string;
+      message?: string;
+    }>(`/interviews/${interviewId}/voice-session`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  bindVoiceInputHook: async (interviewId: string, payload: { webrtc_id: string; session_id?: string; voice_name?: string; language?: string }) =>
+    apiClient<{ status: string; voice_agent_enabled?: boolean }>(`/interviews/${interviewId}/voice-input-hook`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   setup: async (config: any) => {
     return apiClient<MockInterviewSession>('/interviews/setup', {
       method: 'POST',

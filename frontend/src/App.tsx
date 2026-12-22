@@ -19,6 +19,7 @@ const ModulesPage = lazy(() => import('./pages/modules/ModulesPage').then((modul
 const QuestionManagementPage = lazy(() => import('./pages/admin/QuestionManagementPage').then((module) => ({ default: module.QuestionManagementPage })));
 const CoachPage = lazy(() => import('./pages/coach/CoachPage').then((module) => ({ default: module.CoachPage })));
 const TestingPage = lazy(() => import('./pages/testing/TestingPage').then((module) => ({ default: module.TestingPage })));
+const InterviewPage = lazy(() => import('./pages/interviews/InterviewPage').then((module) => ({ default: module.InterviewPage })));
 const AdminConsolePage = lazy(() => import('./pages/admin/AdminConsolePage').then((module) => ({ default: module.AdminConsolePage })));
 const ReportsPage = lazy(() => import('./pages/reports/ReportsPage').then((module) => ({ default: module.ReportsPage })));
 const ModuleManagementPage = lazy(() => import('./pages/admin/ModuleManagementPage').then((module) => ({ default: module.ModuleManagementPage })));
@@ -100,7 +101,7 @@ export default function App() {
                 <Route path="/coach" element={<CoachPage />} />
                 <Route path="/roadmap" element={<CoachPage />} />
                 <Route path="/testing" element={<TestingPage />} />
-                <Route path="/interviews" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/interviews" element={<InterviewPage />} />
                 <Route path="/admin" element={<AdminConsolePage />} />
                 <Route path="/admin/modules" element={<ModuleManagementPage />} />
                 <Route path="/admin/question-taxonomy" element={<QuestionTaxonomyPage />} />

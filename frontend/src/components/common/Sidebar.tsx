@@ -73,7 +73,7 @@ export const Sidebar: React.FC<{ mobileOpen?: boolean; onNavigate?: () => void }
   const myLearningSubItems: Array<{ name: string; to: string; disabled?: boolean }> = [
     { name: 'Learning Hub', to: '/modules' },
     { name: 'Testing Hub', to: '/testing' },
-    { name: 'Mock Interview', to: '/interviews', disabled: true },
+    { name: 'Mock Interview', to: '/interviews' },
   ];
   const isMyLearningChildActive = myLearningSubItems.some((sub) => !sub.disabled && pathname.startsWith(sub.to));
 

@@ -999,3 +999,72 @@ class InterviewIntelligenceBridge:
             return await asyncio.to_thread(_ask_gemini)
         except Exception:
             return []
+
+    @classmethod
+    async def generate_job_description(
+        cls,
+        role: str,
+        company: Optional[str] = None,
+        years_of_experience: Optional[int] = None,
+        industry: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Generate a structured Job Description (JD) with needed skills for a role, company, and YOE."""
+        clean_role = (role or "Software Engineer").strip()
+        clean_comp = (company or "").strip() or "a leading technology company"
+        yoe_label = f"{years_of_experience}+ years of experience" if years_of_experience is not None else "relevant industry experience"
+        clean_ind = (industry or "").strip()
+
+        fallback_skills = await cls.discover_role_skills(clean_role, company=company)
+        if not fallback_skills:
+            fallback_skills = ["Problem Solving", "System Design", "Data Structures & Algorithms", "Communication", "Testing & Debugging"]
+
+        fallback_jd = (
+            f"Role: {clean_role}\n"
+            f"Company: {clean_comp}\n"
+            f"Experience: {yoe_label}\n"
+            + (f"Industry: {clean_ind}\n" if clean_ind else "")
+            + "\nKey Responsibilities:\n"
+            f"- Design, build, and maintain scalable solutions for {clean_role} initiatives at {clean_comp}.\n"
+            f"- Collaborate across engineering and product teams to deliver reliable, high-quality systems.\n"
+            f"- Apply strong analytical and debugging skills to solve complex production challenges.\n\n"
+            f"Required Skills:\n" + ", ".join(fallback_skills)
+        )
+
+        try:
+            import asyncio
+            from app.core.config import settings
+            api_key = (settings.GEMINI_API_KEY or "").strip()
+            if not api_key:
+                return {"job_description": fallback_jd, "needed_skills": fallback_skills, "source": "fallback"}
+
+            def _ask_gemini() -> Dict[str, Any]:
+                from google import genai
+                from google.genai import types
+                client = genai.Client(api_key=api_key)
+                prompt = (
+                    f"Create a concise, realistic Job Description (JD) for a '{clean_role}' position "
+                    f"at '{clean_comp}' requiring {yoe_label}"
+                    + (f" in the '{clean_ind}' industry" if clean_ind else "")
+                    + ".\nReturn ONLY a JSON object with keys:\n"
+                    "- 'job_description': string (well-formatted JD with overview, responsibilities, and qualifications)\n"
+                    "- 'needed_skills': array of 6-10 specific technical and domain skill strings\n"
+                )
+                resp = client.models.generate_content(
+                    model="gemini-3.8-flash",
+                    contents=prompt,
+                    config=types.GenerateContentConfig(response_mime_type="application/json"),
+                )
+                parsed = json.loads((resp.text or "").strip())
+                jd_text = str(parsed.get("job_description") or "").strip()
+                skills = [str(s).strip() for s in (parsed.get("needed_skills") or []) if str(s).strip()]
+                if not jd_text:
+                    return {"job_description": fallback_jd, "needed_skills": fallback_skills, "source": "fallback"}
+                return {
+                    "job_description": jd_text,
+                    "needed_skills": skills or fallback_skills,
+                    "source": "gemini",
+                }
+
+            return await asyncio.to_thread(_ask_gemini)
+        except Exception:
+            return {"job_description": fallback_jd, "needed_skills": fallback_skills, "source": "fallback"}

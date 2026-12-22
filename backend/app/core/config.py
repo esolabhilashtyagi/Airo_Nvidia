@@ -99,6 +99,10 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     SERPAPI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.8-flash"
+    VOICE_AGENT_BASE_URL: str = ""
+    WEBRTC_TURN_URLS: str = ""
+    WEBRTC_TURN_USERNAME: str = ""
+    WEBRTC_TURN_CREDENTIAL: str = ""
     AI_REQUEST_TIMEOUT_SECONDS: int = 45
     AI_MAX_RETRIES: int = 2
 
