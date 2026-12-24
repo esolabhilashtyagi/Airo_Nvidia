@@ -44,12 +44,12 @@ export function useVoiceAgentWebRTC({
 
   const cleanup = useCallback(() => {
     if (pcRef.current) {
-      try { pcRef.current.close(); } catch {}
+      try { pcRef.current.close(); } catch { }
       pcRef.current = null;
     }
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach((t) => {
-        try { t.stop(); } catch {}
+        try { t.stop(); } catch { }
       });
       localStreamRef.current = null;
     }
@@ -62,7 +62,13 @@ export function useVoiceAgentWebRTC({
       cleanup();
 
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          sampleRate: 16000,
+          channelCount: 1,
+        },
         video: false,
       });
       localStreamRef.current = stream;
@@ -95,24 +101,28 @@ export function useVoiceAgentWebRTC({
 
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
 
-      // FastRTC's official client creates a 'text' data channel for session/end events.
+      // Match the working FastRTC client: create a 'text' data channel and call
+      // POST /input_hook ONLY after the server sends {"type": "send_input"}.
       const dc = pc.createDataChannel('text');
       let bindInFlight = false;
-      let inputHookBound = false;
       let bindInputHookFn: (() => Promise<void>) | null = null;
       dc.onopen = () => console.log('[WebRTC] dataChannel open');
       dc.onmessage = (evt) => {
         console.log('[WebRTC] dataChannel msg:', evt.data);
         try {
           const msg = JSON.parse(String(evt.data || '{}'));
-          if (msg?.type === 'send_input' && bindInputHookFn && !bindInFlight && !inputHookBound) {
+          if (msg?.type === 'error' && msg?.message) {
+            setErrorMessage(String(msg.message));
+          } else if (msg?.type === 'send_input' && bindInputHookFn && !bindInFlight) {
             console.log('[WebRTC] Server requested send_input — binding input_hook now!');
             bindInFlight = true;
             void bindInputHookFn().finally(() => {
               bindInFlight = false;
             });
+          } else if (msg?.type === 'interview_end') {
+            console.log('[WebRTC] interview_end received from server');
           }
-        } catch {}
+        } catch { }
       };
 
       const attachRemoteStream = (remoteStream: MediaStream) => {
@@ -131,7 +141,7 @@ export function useVoiceAgentWebRTC({
             console.warn('[WebRTC] Autoplay blocked or play() failed:', err);
             setErrorMessage('Click anywhere on the page to enable AI voice audio.');
             const unlock = () => {
-              el.play().catch(() => {});
+              el.play().catch(() => { });
               setErrorMessage('');
               window.removeEventListener('click', unlock);
             };
@@ -143,7 +153,7 @@ export function useVoiceAgentWebRTC({
           if (AudioCtx) {
             const ctx = new AudioCtx();
             if (ctx.state === 'suspended') {
-              ctx.resume().catch(() => {});
+              ctx.resume().catch(() => { });
             }
             const analyser = ctx.createAnalyser();
             analyser.fftSize = 256;
@@ -152,7 +162,7 @@ export function useVoiceAgentWebRTC({
             const bins = new Uint8Array(analyser.frequencyBinCount);
             const poll = () => {
               if (!pcRef.current) {
-                ctx.close().catch(() => {});
+                ctx.close().catch(() => { });
                 return;
               }
               analyser.getByteFrequencyData(bins);
@@ -162,7 +172,7 @@ export function useVoiceAgentWebRTC({
             };
             poll();
           }
-        } catch {}
+        } catch { }
       };
 
       pc.ontrack = (event) => {
@@ -193,36 +203,54 @@ export function useVoiceAgentWebRTC({
         });
       }
 
-      const webrtcId = `${sessionId}_${Math.random().toString(36).slice(2, 10)}`;
-      const offerRes = await fetch(`${baseUrl}/webrtc/offer`, {
+      // Use Vite's same-origin proxy in dev so the browser preserves the
+      // `airo_webrtc_pod` sticky-session cookie across /webrtc/offer and /input_hook.
+      let effectiveBaseUrl = baseUrl;
+      if (import.meta.env.DEV) {
+        try {
+          effectiveBaseUrl = new URL(baseUrl).pathname.replace(/\/+$/, '');
+        } catch {
+          effectiveBaseUrl = baseUrl;
+        }
+      }
+
+      const webrtcId = Math.random().toString(36).substring(7);
+      const rawSessionId = sessionId.replace(/^interview_/, '');
+      const offerRes = await fetch(`${effectiveBaseUrl}/webrtc/offer`, {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sdp: pc.localDescription?.sdp,
           type: pc.localDescription?.type,
           webrtc_id: webrtcId,
+          interview_id: rawSessionId,
         }),
       });
       if (!offerRes.ok) {
         throw new Error(`WebRTC offer failed (${offerRes.status})`);
       }
       const answer = await offerRes.json();
-      await pc.setRemoteDescription(new RTCSessionDescription(answer));
+      await pc.setRemoteDescription(new RTCSessionDescription({
+        type: answer.type || 'answer',
+        sdp: answer.sdp,
+      }));
       const targetWebrtcId = answer.webrtc_id || webrtcId;
-      console.log('[WebRTC] Remote SDP answer set; binding input_hook…', { sessionId, targetWebrtcId });
+      console.log('[WebRTC] Remote SDP answer set; waiting for send_input…', { rawSessionId, targetWebrtcId });
 
       const bindInputHook = async () => {
         // Send input_hook directly from the browser so sticky-session routing keeps
         // /webrtc/offer and /input_hook on the same FastRTC pod (PDF page 3).
         // Fall back to the backend proxy only if CORS blocks the direct call.
         try {
-          const hookRes = await fetch(`${baseUrl}/input_hook`, {
+          const hookRes = await fetch(`${effectiveBaseUrl}/input_hook`, {
             method: 'POST',
+            credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               webrtc_id: targetWebrtcId,
-              session_id: sessionId.replace(/^interview_/, ''),
               voice_name: 'Gacrux',
+              session_id: rawSessionId,
               language,
             }),
           });
@@ -230,22 +258,19 @@ export function useVoiceAgentWebRTC({
             throw new Error(`Direct input_hook failed (${hookRes.status})`);
           }
           console.log('[WebRTC] Direct input_hook bound:', await hookRes.json());
-          inputHookBound = true;
         } catch (directErr) {
           console.warn('[WebRTC] Direct input_hook failed, trying backend proxy:', directErr);
           const proxyRes = await servicesInterviewsApi.bindVoiceInputHook(interviewId, {
             webrtc_id: targetWebrtcId,
-            session_id: sessionId,
+            session_id: rawSessionId,
             voice_name: 'Gacrux',
             language,
           });
           console.log('[WebRTC] Proxy input_hook bound:', proxyRes);
-          inputHookBound = true;
         }
       };
 
       bindInputHookFn = bindInputHook;
-      await bindInputHook();
 
       // Log inbound audio RTP stats so we can verify bytes are actually arriving.
       let statTicks = 0;
@@ -274,7 +299,7 @@ export function useVoiceAgentWebRTC({
               );
             }
           });
-        } catch {}
+        } catch { }
       }, 2500);
 
       setConnectionMode('webrtc');
